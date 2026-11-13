@@ -1,0 +1,97 @@
+name: Build Manhunt Mod
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-manhunt-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build and test
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon build 2>&1 | tee build-output.log
+
+      - name: Check and checksum the mod JAR
+        id: artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          jar_path=build/libs/yet-another-bingo-manhunt-0.1.0+mc26.3.jar
+          test -s "$jar_path"
+          python3 - "$jar_path" <<'PY'
+          import json, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as jar:
+              metadata = json.loads(jar.read('fabric.mod.json'))
+              assert metadata['id'] == 'bingo_manhunt'
+              assert metadata['version'] == '0.1.0+mc26.3'
+              assert metadata['depends']['minecraft'] == '26.3'
+              assert 'dev/yksir/bingomanhunt/ManhuntMod.class' in jar.namelist()
+              assert 'dev/yksir/bingomanhunt/client/ManhuntClient.class' in jar.namelist()
+              for name in ('bingo_manhunt.mixins.json', 'bingo_manhunt.client.mixins.json'):
+                  jar.read(name)
+          print('Mod metadata, entrypoint classes and Mixin manifests verified')
+          PY
+          sha256sum "$jar_path" > "$jar_path.sha256"
+          echo "path=$jar_path" >> "$GITHUB_OUTPUT"
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: bingo-manhunt-mc26.3-${{ github.run_number }}
+          path: |
+            ${{ steps.artifact.outputs.path }}
+            ${{ steps.artifact.outputs.path }}.sha256
+          if-no-files-found: error
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.run_number }}
+          path: build-output.log
+          if-no-files-found: ignore
+
+      - name: Publish development prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MOD_JAR: ${{ steps.artifact.outputs.path }}
+          RELEASE_TAG: dev-${{ github.run_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > release-notes.md <<'EOF'
+          Yet Another Bingo_Manhunt 开发预发行构建。
+
+          适用于 Minecraft 26.3、Fabric Loader 0.19.5+、Fabric API 0.165.0+26.3，依赖 Yet Another Bingo 2.15.1+mc26.3。客户端和服务端均需安装。
+
+          此构建已通过编译、规则测试和 JAR 结构检查；不代表已经通过 Minecraft 客户端启动或多人实测。请先备份测试世界，并参考仓库 docs/VALIDATION.md。
+          EOF
+          gh release create "$RELEASE_TAG" "$MOD_JAR" "$MOD_JAR.sha256" \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Yet Another Bingo_Manhunt dev build $GITHUB_RUN_NUMBER (MC 26.3)" \
+            --notes-file release-notes.md

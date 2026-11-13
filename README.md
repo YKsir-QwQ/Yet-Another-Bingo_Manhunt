@@ -43,6 +43,8 @@
 
 ## 构建与测试
 
+GitHub 自动构建入口：[Build Manhunt Mod](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/actions/workflows/build-mod.yml)。推送 `main` 或手动运行流程后，将依次编译、运行规则测试、检查 JAR 结构，再将成功产物上传到 Actions 附件和 [开发预发行版本](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases)。失败的构建只保留日志，不发布 JAR。开发预发行构建不代表完成游戏内验收。
+
 已有 Java 25 时：
 
 ```sh
