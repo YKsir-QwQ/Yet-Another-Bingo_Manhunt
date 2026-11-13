@@ -2,7 +2,7 @@
 
 为 [Yet Another Bingo](https://gitlab.com/horrificdev/bingo) 添加猎人游戏的 Fabric 附属 Mod。当前为开发测试版，已通过完整 Gradle 构建和 27 项规则测试，**尚未完成游戏内联机验证**。
 
-版本基线来自所提供的 `Yet Another Bingo_ Ultimate-2.15.1.mrpack`：Minecraft **26.3**、Fabric Loader **0.19.5**、Fabric API **0.165.0+26.3**、Bingo **2.15.1+mc26.3**、Java **25**。清单与校验值见 [pack-baseline.json](docs/pack-baseline.json)。附属 Mod 需要同时安装在服务端和客户端；不捆绑原 Mod 或整合包。
+版本基线来自所提供的 `Yet Another Bingo_ Ultimate-2.15.1.mrpack`：Minecraft **26.3**、Fabric Loader **0.19.5**、Fabric API **0.165.0+26.3**、Bingo **2.15.1+mc26.3**、Java **25**。配置界面使用整合包自带的 **YACL 3.9.7+26.3-fabric**，并适配 **Mod Menu 21.0.0**。清单与校验值见 [pack-baseline.json](docs/pack-baseline.json)。附属 Mod 需要同时安装在服务端和客户端；不捆绑原 Mod 或整合包。
 
 文档导航：[工程结构](docs/ARCHITECTURE.md) · [验证记录](docs/VALIDATION.md) · [后续工作](docs/ROADMAP.md) · [更新记录](CHANGELOG.md)
 
@@ -21,18 +21,27 @@
 
 指南针不能作为掉落物被丢弃，普通物品栏点击禁止移动该格；服务端会修复副手交换等路径造成的位置变化。若第九格被其他物品占用，会先将原物品移入空格；物品栏完全满时提示腾出空间，避免覆盖玩家物品。猎人死亡后重新发放，结算后移除。
 
-**Bingo 游戏大厅 → 游戏目标 → 更多… → 得分信息 → 显示定位栏**。此处使用与原 Mod 其他大厅选项一致的原生开关，默认开启，由具有大厅配置权限的玩家调整，作为世界级选项统一作用于本局所有玩家。状态保存在世界目录的 `bingo-manhunt.json`，切换会沿用原 Mod 的选项变更流程，重置准备状态，并立即同步客户端。关闭会隐藏快捷栏上方的目标信息以及附属 Mod 添加到 Bingo 信息面板的追踪文字；指南针功能和封印显示不受影响。整合包的坐标 HUD 属于另一个 Mod，本项目的定位栏显示在其附近，不修改它的设置。
+**原 Bingo YACL 配置 → 猎人游戏 → 当前大厅 → 显示定位栏**。默认开启，由具有原大厅配置权限的玩家调整，统一作用于本局所有玩家。状态保存在世界目录的 `bingo-manhunt.json`，保存后会沿用原 Mod 的选项变更流程，重置准备状态，并同步客户端。关闭会隐藏附属 Mod 添加的目标追踪文字；指南针功能和封印显示不受影响，不修改原版定位栏或整合包其他 HUD Mod 的设置。
 
 猎物卡片上的封印以红色覆盖和剩余秒数显示。猎人连线仅作为封印触发条件，原 Bingo 分数中的猎人连线数保持为零，以避免原胜利判定触发。
 
 ## 进入与配置
 
 1. 通过原 Mod 的 `BINGO!` 入口进入原 Bingo 大厅。
-2. 点击大厅“游戏模式”面板中的“猎人游戏”，或由房主/管理员执行 `/manhunt lobby`，将当前大厅切换为猎人模式并打开专属大厅界面。在该界面选择阵营，也可用 `/manhunt join hunter` 或 `/manhunt join prey`，分别映射到原 Bingo 红、蓝队。
-3. 房主或管理员通过大厅按钮或命令分别修改难度；支持 `easy`、`medium`、`hard`、`extreme`、`impossible`。修改难度会重新生成双方卡片。
+2. 点击大厅“游戏模式”面板中的“猎人游戏”，或由房主/管理员执行 `/manhunt lobby`。保持在原世界和原大厅，打开原 Bingo 的 YACL 配置并自动选中新增的“猎人游戏”分类，保留原有所有配置分类。
+3. 在“当前大厅”分组中选择阵营、调整双方难度和追踪信息开关，保存后关闭配置，回到原大厅准备并开始。也可用 `/manhunt join hunter`、`/manhunt join prey`，分别映射到原 Bingo 红、蓝队。难度支持 `easy`、`medium`、`hard`、`extreme`、`impossible`；修改难度会重新生成任务卡片。
 4. 按原 Bingo 的准备流程开始，或使用原 Mod 的开始命令。两个阵营均需有人；其他队伍的玩家应转为旁观。局中锁定阵营，不能通过换队或加入旁观规避淘汰规则。
 
-该入口使用原大厅的配置权限检查；游戏开始后不能切换模式。再次点击已启用的“猎人游戏”会打开专属大厅界面，不会重新生成卡片或重置配置。专属服务器也可使用 `/manhunt lobby`，随后按原 Bingo 流程开局。
+该入口使用原大厅的配置权限检查；游戏开始后不能切换模式。再次打开配置不会重新生成卡片。没有独立的猎人大厅世界、弹出式大厅窗口或暂停菜单大厅入口；专属服务器也使用原大厅及原开局流程。
+
+## Mod Menu 配置
+
+在 Mod Menu 的 Mod 列表中选择本附属 Mod，点击配置按钮，即可打开同一个原 Bingo YACL 配置界面并选中“猎人游戏”分类。也可从原 Bingo 自己的配置入口找到该分类。
+
+- **当前大厅**：由服务器同步当前难度和追踪信息设置；仅原大厅管理员可在赛前修改，普通玩家不能借客户端配置绕过权限。多项修改会合并为一个请求提交，避免只保存其中一项。
+- **默认设置**：保存到本地 `config/bingo-manhunt.json`，用于新世界的初始难度和追踪信息设置；已有世界继续使用自己的存档配置，不会被默认值覆盖。
+
+Mod Menu 是可选的配置入口；大厅按钮仍可直接打开 YACL。配置界面需要安装 YACL，未安装时会提示所需版本；专属服务器不需要安装这两个客户端配置 Mod。
 
 ```text
 /manhunt difficulty hunter medium
@@ -59,7 +68,7 @@ bash scripts/cloud-build.sh build
 bash scripts/cloud-build.sh runClient
 ```
 
-该脚本将工具下载至 `/workspace/toolchains`，校验官方 SHA-256，沿用环境代理和系统 Java CA 信任库；不会将代理配置或凭据写入仓库。Gradle Wrapper 也固定了发行包 SHA-256。开发运行依赖指定的 Bingo Modrinth 版本，不会将其打入附属 Mod JAR。构建产物应为 `build/libs/yet-another-bingo-manhunt-0.1.1+mc26.3.jar`。
+该脚本将工具下载至 `/workspace/toolchains`，校验官方 SHA-256，沿用环境代理和系统 Java CA 信任库；不会将代理配置或凭据写入仓库。Gradle Wrapper 也固定了发行包 SHA-256。开发运行依赖指定的 Bingo、YACL 与 Mod Menu 版本，不会将它们打入附属 Mod JAR。构建产物应为 `build/libs/yet-another-bingo-manhunt-0.1.2+mc26.3.jar`。
 
 不需要 Minecraft 依赖的规则测试：
 
@@ -67,7 +76,7 @@ bash scripts/cloud-build.sh runClient
 bash scripts/test-core.sh
 ```
 
-已执行 **27 项规则测试，全部通过**，并完成主端、客户端编译与 JAR 打包。Gradle 默认 `test` 任务包含规则测试入口和大厅 Mixin 二进制签名检查；也可以单独执行 `coreTest` 或上述脚本运行规则测试。Fabric 服务端基础启动及 10 个服务端目标类加载检查通过，但这不等于实际大厅界面或多人玩法已验证。详见 [验证记录](docs/VALIDATION.md)。
+已执行 **27 项规则测试，全部通过**，并完成主端、客户端编译与 JAR 打包。Gradle `test` 还检查真实 Bingo 的小写状态标识与 YACL 分类注入契约。临时探针验证了服务端目标类、客户端 YACL/Mod Menu 适配类的加载与 YACL 分类构造，但这不等于实际大厅画面或多人玩法已验证。详见 [验证记录](docs/VALIDATION.md)。
 
 ## 适配范围
 

@@ -93,6 +93,8 @@ jobs:
 
           适用于 Minecraft 26.3、Fabric Loader 0.19.5+、Fabric API 0.165.0+26.3，依赖 Yet Another Bingo 2.15.1+mc26.3。客户端和服务端均需安装。
 
+          配置界面使用 Yet Another Config Lib 3.9.7+26.3-fabric，并适配 Mod Menu 21.0.0。保持在原 Bingo 大厅，通过“猎人游戏”按钮或 `/manhunt lobby` 打开原 YACL 配置中的猎人游戏分类。
+
           此构建已通过编译、规则测试和 JAR 结构检查；不代表已经通过 Minecraft 客户端启动或多人实测。请先备份测试世界，并参考仓库 docs/VALIDATION.md。
           EOF
           gh release create "$RELEASE_TAG" "$MOD_JAR" "$MOD_JAR.sha256" \

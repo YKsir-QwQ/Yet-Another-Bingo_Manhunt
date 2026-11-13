@@ -15,7 +15,6 @@ import net.minecraft.core.registries.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.*;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import org.slf4j.*;
@@ -26,6 +25,7 @@ public final class ManhuntMod implements ModInitializer {
     public static final Logger LOG = LoggerFactory.getLogger("bingo_manhunt");
     public static Item TRACKER;
     @Override public void onInitialize() {
+        ManhuntDefaults.load();
         var id = Identifier.fromNamespaceAndPath("bingo_manhunt", "tracking_compass");
         var key = ResourceKey.create(Registries.ITEM, id);
         TRACKER = Registry.register(BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key).stacksTo(1)));
@@ -62,11 +62,10 @@ public final class ManhuntMod implements ModInitializer {
             root.then(literal("lobby").requires(ManhuntMod::operator).executes(c -> {
                 try {
                     var runtime = requireRuntime();
-                    runtime.enable();
-                    if (c.getSource().getPlayer() != null) runtime.openLobby(c.getSource().getPlayer());
+                    runtime.openOptions(c.getSource().getPlayer());
                 }
                 catch (IllegalStateException e) { throw error(e.getMessage()); }
-                c.getSource().sendSuccess(() -> Component.literal("已启用猎人游戏大厅：红队为猎人，蓝队为猎物"), true); return 1;
+                c.getSource().sendSuccess(() -> Component.literal("已打开原大厅中的猎人游戏选项卡"), true); return 1;
             }));
             root.then(literal("join").then(argument("role", StringArgumentType.word())
                     .suggests((c, b) -> { b.suggest("hunter"); b.suggest("prey"); return b.buildFuture(); })
@@ -82,18 +81,17 @@ public final class ManhuntMod implements ModInitializer {
                             .suggests((c, b) -> { for (String d : List.of("easy", "medium", "hard", "extreme", "impossible")) b.suggest(d); return b.buildFuture(); })
                             .executes(c -> {
                                 var runtime = requireRuntime();
-                                if (!runtime.enabled() || !BingoBridge.lobby()) throw error("只能在猎人游戏大厅修改难度");
+                                if (!runtime.enabled() || !BingoBridge.lobby()) throw error("请先在原大厅启用猎人模式，且只能在赛前修改难度");
                                 String role = StringArgumentType.getString(c, "role"), difficulty = StringArgumentType.getString(c, "difficulty");
                                 if (!List.of("hunter", "prey").contains(role) || !List.of("easy", "medium", "hard", "extreme", "impossible").contains(difficulty)) throw error("无效的阵营或难度");
-                                if (role.equals("hunter")) runtime.data.hunterDifficulty = difficulty; else runtime.data.preyDifficulty = difficulty;
-                                BingoBridge.configureCards(); runtime.save();
+                                runtime.setDifficulty(role, difficulty);
                                 c.getSource().sendSuccess(() -> Component.literal("已重新生成双方卡片，" + role + " 难度：" + difficulty), true); return 1;
                             }))));
             dispatcher.register(root);
         });
     }
     private static boolean operator(CommandSourceStack source) {
-        return source.getEntity() == null || source.getEntity() instanceof ServerPlayer p && p.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+        return source.getEntity() == null || source.getEntity() instanceof ServerPlayer p && BingoBridge.mayConfigure(p.getUUID());
     }
     private static ManhuntRuntime requireRuntime() throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         var runtime = ManhuntRuntime.current(); if (runtime == null || !BingoBridge.available()) throw error("Bingo 尚未初始化"); return runtime;

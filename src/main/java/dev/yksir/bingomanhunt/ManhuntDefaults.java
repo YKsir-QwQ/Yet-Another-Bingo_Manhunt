@@ -1,0 +1,43 @@
+package dev.yksir.bingomanhunt;
+
+import com.google.gson.*;
+import java.io.*;
+import java.nio.file.*;
+import java.util.List;
+import net.fabricmc.loader.api.FabricLoader;
+
+/** Process-level defaults. Existing worlds retain their own saved settings. */
+public final class ManhuntDefaults {
+    public static final List<String> DIFFICULTIES = List.of("easy", "medium", "hard", "extreme", "impossible");
+    public static final class Settings {
+        public String hunterDifficulty = "easy", preyDifficulty = "easy";
+        public boolean showTrackingBar = true;
+    }
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("bingo-manhunt.json");
+    private static Settings settings = new Settings();
+    private ManhuntDefaults() {}
+    public static Settings get() { return settings; }
+    public static String next(String difficulty) {
+        return DIFFICULTIES.get((DIFFICULTIES.indexOf(difficulty) + 1) % DIFFICULTIES.size());
+    }
+    public static void load() {
+        if (!Files.exists(FILE)) return;
+        try (Reader reader = Files.newBufferedReader(FILE)) {
+            Settings loaded = GSON.fromJson(reader, Settings.class);
+            if (loaded != null) {
+                if (loaded.hunterDifficulty == null || !DIFFICULTIES.contains(loaded.hunterDifficulty)) loaded.hunterDifficulty = "easy";
+                if (loaded.preyDifficulty == null || !DIFFICULTIES.contains(loaded.preyDifficulty)) loaded.preyDifficulty = "easy";
+                settings = loaded;
+            }
+        } catch (IOException | JsonParseException e) { ManhuntMod.LOG.error("Cannot read Manhunt defaults", e); }
+    }
+    public static void save() {
+        try {
+            Files.createDirectories(FILE.getParent());
+            Path temp = FILE.resolveSibling("bingo-manhunt.json.tmp");
+            Files.writeString(temp, GSON.toJson(settings));
+            Files.move(temp, FILE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) { throw new UncheckedIOException("Cannot save Manhunt defaults", e); }
+    }
+}

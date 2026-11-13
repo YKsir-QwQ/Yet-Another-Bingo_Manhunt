@@ -12,7 +12,7 @@ final class LobbyMixinContractTest {
     private static final String ARGS = "Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;";
     @Test
     void lobbyArgumentInjectorsMatchBingoBinary() throws IOException {
-        for (String name : List.of("LobbyScoreInfoMixin", "LobbyGameModesMixin")) {
+        for (String name : List.of("LobbyGameModesMixin")) {
             ClassNode mixin = read("dev/yksir/bingomanhunt/mixin/" + name);
             AnnotationNode definition = annotation(mixin.invisibleAnnotations, "Lorg/spongepowered/asm/mixin/Mixin;");
             if (definition == null) definition = annotation(mixin.visibleAnnotations, "Lorg/spongepowered/asm/mixin/Mixin;");
@@ -45,6 +45,26 @@ final class LobbyMixinContractTest {
             }
             assertTrue(checked > 0, "No argument injection checked for " + name);
         }
+    }
+    @Test
+    void yaclHookMatchesBingoAndKeepsItsBuilder() throws IOException {
+        ClassNode integration = read("me/jfenn/bingo/client/integrations/YetAnotherConfigLibIntegrationImpl");
+        MethodNode build = integration.methods.stream().filter(m -> m.name.equals("buildConfigScreen")).findFirst().orElseThrow();
+        long calls = 0, categories = 0;
+        for (AbstractInsnNode instruction : build.instructions) if (instruction instanceof MethodInsnNode method) {
+            if (method.owner.equals("dev/isxander/yacl3/api/YetAnotherConfigLib$Builder") && method.name.equals("build")) calls++;
+            if (method.owner.equals("dev/isxander/yacl3/api/YetAnotherConfigLib$Builder") && method.name.equals("category")) categories++;
+        }
+        assertEquals(1, calls, "The YACL redirect must match exactly one build call");
+        assertTrue(categories > 0, "Original Bingo categories must exist");
+        ClassNode mixin = read("dev/yksir/bingomanhunt/mixin/YaclIntegrationMixin");
+        MethodNode handler = mixin.methods.stream().filter(m -> m.name.equals("manhunt$category")).findFirst().orElseThrow();
+        long appended = 0;
+        for (AbstractInsnNode instruction : handler.instructions) if (instruction instanceof MethodInsnNode method) {
+            assertFalse(method.name.equals("createBuilder"), "The original YACL builder must not be replaced");
+            if (method.name.equals("category") && method.owner.equals("dev/isxander/yacl3/api/YetAnotherConfigLib$Builder")) appended++;
+        }
+        assertEquals(1, appended, "Append one Manhunt category to the original builder");
     }
     private static ClassNode read(String name) throws IOException {
         try (var stream = LobbyMixinContractTest.class.getClassLoader().getResourceAsStream(name + ".class")) {

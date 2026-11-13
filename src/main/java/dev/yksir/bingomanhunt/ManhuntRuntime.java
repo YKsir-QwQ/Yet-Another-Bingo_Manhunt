@@ -30,8 +30,9 @@ public final class ManhuntRuntime {
         ManhuntMatch.Snapshot snapshot;
     }
     public record Target(String id, String name, boolean online) {}
-    public record View(boolean enabled, boolean showTrackingBar, String phase, String role, String tracking, List<Target> targets,
-                       long[] seals, boolean[] completed, boolean openSelector, boolean openLobby) {}
+    public record View(boolean enabled, boolean showTrackingBar, boolean lobby, boolean mayConfigure, String phase,
+                       String hunterDifficulty, String preyDifficulty, String role, String tracking, List<Target> targets,
+                       long[] seals, boolean[] completed, boolean openSelector, boolean openOptions) {}
     public final MinecraftServer server;
     public Saved data;
     public ManhuntMatch match;
@@ -43,6 +44,9 @@ public final class ManhuntRuntime {
         this.server = server;
         path = server.getWorldPath(LevelResource.ROOT).resolve("bingo-manhunt.json");
         data = new Saved();
+        data.hunterDifficulty = ManhuntDefaults.get().hunterDifficulty;
+        data.preyDifficulty = ManhuntDefaults.get().preyDifficulty;
+        data.showTrackingBar = ManhuntDefaults.get().showTrackingBar;
         if (Files.exists(path)) {
             try (Reader reader = Files.newBufferedReader(path)) {
                 data = Objects.requireNonNull(GSON.fromJson(reader, Saved.class));
@@ -51,24 +55,51 @@ public final class ManhuntRuntime {
         }
     }
     public static void start(MinecraftServer server) { current = new ManhuntRuntime(server); }
-    public static void stop() { if (current != null) current.save(); current = null; BingoBridge.detach(); LobbyTrackingOption.detach(); }
+    public static void stop() { if (current != null) current.save(); current = null; BingoBridge.detach(); }
     public boolean enabled() { return data.enabled; }
     public void enable() {
-        if (!BingoBridge.lobby()) throw new IllegalStateException("请先进入 Bingo 大厅");
+        BingoBridge.requireLobby();
         if (data.enabled) return;
         data.enabled = true;
-        BingoBridge.configureCards();
-        LobbyTrackingOption.refreshExistingMenu();
-        BingoBridge.optionsChanged();
+        try { BingoBridge.configureCards(); }
+        catch (RuntimeException e) { data.enabled = false; throw e; }
         save();
+    }
+    public void openOptions(ServerPlayer player) {
+        BingoBridge.requireLobby();
+        enable();
+        BingoBridge.optionsChanged();
+        broadcast();
+        if (player != null) send(player, false, true);
+    }
+    public void setDifficulty(String role, String difficulty) {
+        configure(Map.of(role, difficulty));
+    }
+    public void configure(Map<String, String> changes) {
+        BingoBridge.requireLobby();
+        if (!enabled()) throw new IllegalStateException("请先在大厅选择猎人游戏");
+        for (var entry : changes.entrySet()) {
+            if (entry.getKey().equals("tracking")) {
+                if (!Set.of("true", "false").contains(entry.getValue())) throw new IllegalArgumentException("无效的追踪设置");
+            } else if (!Set.of("hunter", "prey").contains(entry.getKey()) || !ManhuntDefaults.DIFFICULTIES.contains(entry.getValue()))
+                throw new IllegalArgumentException("无效的猎人游戏难度设置");
+        }
+        String hunter = changes.getOrDefault("hunter", data.hunterDifficulty), prey = changes.getOrDefault("prey", data.preyDifficulty);
+        boolean regenerate = !hunter.equals(data.hunterDifficulty) || !prey.equals(data.preyDifficulty);
+        data.hunterDifficulty = hunter; data.preyDifficulty = prey;
+        if (changes.containsKey("tracking")) data.showTrackingBar = Boolean.parseBoolean(changes.get("tracking"));
+        if (regenerate) BingoBridge.configureCards();
+        save(); BingoBridge.optionsChanged(); broadcast();
+    }
+    public void broadcast() {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) send(player, false);
     }
-    public void openLobby(ServerPlayer player) {
-        if (!enabled() || !BingoBridge.lobby()) throw new IllegalStateException("请先进入猎人游戏大厅");
-        send(player, false, true);
-    }
     public void tick() {
-        if (!enabled() || !BingoBridge.available()) return;
+        if (!BingoBridge.available()) return;
+        if (!enabled()) {
+            if (server.getTickCount() % 20 == 0) broadcast();
+            return;
+        }
         String phase = BingoBridge.phase();
         if (phase.equals("PREGAME")) {
             if (match != null) { match = null; data.snapshot = null; data.game = null; ending = false; }
@@ -137,13 +168,25 @@ public final class ManhuntRuntime {
             } else if (action.equals("join") && BingoBridge.lobby() && enabled()) {
                 String role = obj.get("role").getAsString();
                 if (role.equals("hunter") || role.equals("prey")) join(player, role);
+            } else if (action.equals("open_options") || action.equals("enable") || action.equals("configure")) {
+                if (!BingoBridge.mayConfigure(player.getUUID())) {
+                    player.sendSystemMessage(Component.literal("你没有修改 Bingo 大厅选项的权限")); return;
+                }
+                if (action.equals("open_options")) { openOptions(player); return; }
+                if (action.equals("enable")) { enable(); BingoBridge.optionsChanged(); broadcast(); return; }
+                BingoBridge.requireLobby();
+                Map<String, String> changes = new HashMap<>();
+                obj.getAsJsonObject("changes").entrySet().forEach(entry -> changes.put(entry.getKey(), entry.getValue().getAsString()));
+                configure(changes);
             }
         } catch (IllegalArgumentException | IllegalStateException | NullPointerException e) {
             ManhuntMod.LOG.debug("Rejected malformed Manhunt request from {}", player.getUUID());
+            player.sendSystemMessage(Component.literal("无法修改猎人游戏选项：" + e.getMessage()));
         }
     }
     public void join(ServerPlayer player, String role) {
-        if (!enabled() || !BingoBridge.lobby()) throw new IllegalStateException("只能在猎人游戏大厅选择阵营");
+        if (!enabled() || !BingoBridge.lobby()) throw new IllegalStateException("只能在原 Bingo 赛前大厅选择阵营");
+        if (!BingoBridge.mayJoin(player.getUUID())) throw new IllegalStateException("你没有加入 Bingo 阵营的权限");
         String command = "join " + (role.equals("hunter") ? "red" : "blue") + " " + player.getUUID();
         // The server validates the requested role above; no client-supplied command text is executed.
         var parsed = server.getCommands().getDispatcher().parse(command, server.createCommandSourceStack());
@@ -185,7 +228,7 @@ public final class ManhuntRuntime {
     public void send(ServerPlayer player, boolean openSelector) {
         send(player, openSelector, false);
     }
-    private void send(ServerPlayer player, boolean openSelector, boolean openLobby) {
+    private void send(ServerPlayer player, boolean openSelector, boolean openOptions) {
         if (!ServerPlayNetworking.canSend(player, ManhuntPayload.TYPE)) return;
         String role = "spectator", tracking = "";
         var targets = new ArrayList<Target>(); long[] seals = new long[25]; boolean[] completed = new boolean[25];
@@ -203,13 +246,12 @@ public final class ManhuntRuntime {
             }
             for (int i = 0; i < 25; i++) { seals[i] = (match.remainingTicks(i) + 19) / 20; completed[i] = match.completed(ManhuntMatch.Role.PREY, i); }
         }
-        ServerPlayNetworking.send(player, new ManhuntPayload(GSON.toJson(new View(enabled(), data.showTrackingBar, BingoBridge.phase(), role, tracking, targets, seals, completed, openSelector, openLobby))));
+        ServerPlayNetworking.send(player, new ManhuntPayload(GSON.toJson(new View(enabled(), data.showTrackingBar,
+                BingoBridge.lobby(), BingoBridge.mayConfigure(player.getUUID()), BingoBridge.phase(), data.hunterDifficulty,
+                data.preyDifficulty, role, tracking, targets, seals, completed, openSelector, openOptions))));
     }
     public void setTrackingBar(boolean visible) {
-        if (!enabled() || !BingoBridge.lobby()) throw new IllegalStateException("只能在猎人游戏大厅修改定位栏选项");
-        data.showTrackingBar = visible;
-        save();
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) send(player, false);
+        configure(Map.of("tracking", Boolean.toString(visible)));
     }
     public void save() {
         if (match != null) data.snapshot = match.snapshot();

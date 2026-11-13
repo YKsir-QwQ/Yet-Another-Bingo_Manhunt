@@ -18,7 +18,10 @@ public final class BingoBridge {
     public static void detach() { checker = null; configuredGame = null; blocked.clear(); }
     public static boolean available() { return checker != null; }
     public static Object state() { return field(checker, "state"); }
-    public static String phase() { return available() ? call(state(), "getState").toString() : "UNINITIALIZED"; }
+    public static String phase() { return available() ? phaseOf(call(state(), "getState")) : "UNINITIALIZED"; }
+    static String phaseOf(Object gameState) {
+        return call(gameState, "getIdentifier").toString().toUpperCase(Locale.ROOT);
+    }
     public static UUID gameId() { return (UUID) call(state(), "getGameId"); }
     public static List<Object> cards() { return list(state(), "getCards"); }
     public static Collection<Object> teams() { return map(state(), "getTeams").values(); }
@@ -32,6 +35,21 @@ public final class BingoBridge {
         return ids;
     }
     public static boolean lobby() { return available() && phase().equals("PREGAME") && (boolean) call(state(), "isLobbyMode"); }
+    public static void requireLobby() {
+        if (!available()) throw new IllegalStateException("Bingo 尚未初始化");
+        if (!(boolean) call(state(), "isLobbyMode")) throw new IllegalStateException("请先通过原 Bingo 入口进入大厅");
+        if (!phase().equals("PREGAME")) throw new IllegalStateException("猎人游戏选项只能在赛前修改");
+    }
+    public static boolean mayConfigure(UUID player) {
+        return hasPermission(player, "getCONFIGURE_GAME");
+    }
+    public static boolean mayJoin(UUID player) { return hasPermission(player, "getCOMMAND_JOIN"); }
+    private static boolean hasPermission(UUID player, String getter) {
+        if (!available()) return false;
+        Object handle = call(field(checker, "playerManager"), "getPlayer", player);
+        Object permission = call(singleton("me.jfenn.bingo.common.Permission"), getter);
+        return handle != null && (boolean) call(field(checker, "permission"), "hasPermission", handle, permission);
+    }
     public static void configureCards() {
         var runtime = ManhuntRuntime.current();
         if (configuring || runtime == null || !runtime.enabled() || !available() || !phase().equals("PREGAME")) return;
