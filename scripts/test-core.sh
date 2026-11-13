@@ -7,5 +7,5 @@ if [[ -z "${JAVA_HOME:-}" ]] && ! command -v javac >/dev/null 2>&1; then
     done
 fi
 mkdir -p build/core-test
-"${JAVA_HOME:+$JAVA_HOME/bin/}javac" -encoding UTF-8 -d build/core-test src/main/java/dev/yksir/bingomanhunt/core/*.java src/test/java/dev/yksir/bingomanhunt/core/*.java
+"${JAVA_HOME:+$JAVA_HOME/bin/}javac" -encoding UTF-8 -d build/core-test src/main/java/dev/yksir/bingomanhunt/core/*.java src/test/java/dev/yksir/bingomanhunt/core/ManhuntMatchTest.java
 "${JAVA_HOME:+$JAVA_HOME/bin/}java" -ea -cp build/core-test dev.yksir.bingomanhunt.core.ManhuntMatchTest

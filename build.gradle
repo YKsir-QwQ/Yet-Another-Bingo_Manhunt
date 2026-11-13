@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.18-SNAPSHOT'
+    id 'net.fabricmc.fabric-loom' version '1.18.4'
 }
 group = 'dev.yksir'
 version = "${mod_version}+mc${minecraft_version}"
@@ -19,12 +19,20 @@ dependencies {
     // Version ID taken from the supplied mrpack, not the latest upstream release.
     compileOnly 'maven.modrinth:mHeNceaH:2tozmqV3'
     runtimeOnly 'maven.modrinth:mHeNceaH:2tozmqV3'
+    testImplementation platform('org.junit:junit-bom:6.0.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
 }
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
 tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
+tasks.named('test') { useJUnitPlatform() }
 processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') { expand version: project.version }
@@ -35,4 +43,3 @@ tasks.register('coreTest', JavaExec) {
     mainClass = 'dev.yksir.bingomanhunt.core.ManhuntMatchTest'
     enableAssertions = true
 }
-check.dependsOn coreTest

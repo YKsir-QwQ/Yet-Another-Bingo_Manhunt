@@ -1,6 +1,6 @@
 # Yet Another Bingo_Manhunt
 
-为 [Yet Another Bingo](https://gitlab.com/horrificdev/bingo) 添加猎人游戏的 Fabric 附属 Mod。当前为首版实现源码，**尚未通过完整 Minecraft 构建与游戏内联机验证，不是已验证的发布版本**。
+为 [Yet Another Bingo](https://gitlab.com/horrificdev/bingo) 添加猎人游戏的 Fabric 附属 Mod。当前为开发测试版，已通过完整 Gradle 构建和 27 项规则测试，**尚未完成游戏内联机验证**。
 
 版本基线来自所提供的 `Yet Another Bingo_ Ultimate-2.15.1.mrpack`：Minecraft **26.3**、Fabric Loader **0.19.5**、Fabric API **0.165.0+26.3**、Bingo **2.15.1+mc26.3**、Java **25**。清单与校验值见 [pack-baseline.json](docs/pack-baseline.json)。附属 Mod 需要同时安装在服务端和客户端；不捆绑原 Mod 或整合包。
 
@@ -67,7 +67,7 @@ bash scripts/cloud-build.sh runClient
 bash scripts/test-core.sh
 ```
 
-已执行 **27 项规则测试，全部通过**。完整 Gradle 构建尚受云环境的 Fabric Maven 下载限制阻塞；尚未生成发布 JAR，未进行客户端启动、专属服务器或整合包多人实测。详见 [验证记录](docs/VALIDATION.md)。
+已执行 **27 项规则测试，全部通过**，并完成主端、客户端编译与 JAR 打包。Gradle 默认 `test` 任务通过一个 JUnit 测试入口运行全部 27 项规则场景；也可以单独执行 `coreTest` 或上述脚本。Fabric 开发服务端的 `--help` 启动检查通过，但这不等于世界加载、全部 Mixin 或多人玩法已验证。详见 [验证记录](docs/VALIDATION.md)。
 
 ## 适配范围
 
