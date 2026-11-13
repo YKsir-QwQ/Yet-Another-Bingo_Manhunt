@@ -8,10 +8,18 @@ import org.junit.jupiter.api.*;
 import org.slf4j.LoggerFactory;
 import static dev.yksir.bingomanhunt.BingoAccess.*;
 import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
+import com.google.gson.*;
+import dev.yksir.bingomanhunt.core.ManhuntMatch;
 
 /** Real Bingo state, presets, roster service and serializers; only the Minecraft platform is simulated. */
 final class BingoLobbyIntegrationTest {
     private Object state, options, service;
+    private Game game;
+    @TempDir Path directory;
+    private ManhuntRuntime previous;
+    private boolean installedRuntime;
     private final Map<UUID, Object> handles = new LinkedHashMap<>();
     private final Map<Object, Object> scoreboard = new HashMap<>();
 
@@ -49,9 +57,111 @@ final class BingoLobbyIntegrationTest {
         service = make("me.jfenn.bingo.common.team.TeamService", LoggerFactory.getLogger("bingo-test"), eventBus, state, data,
                 manager, provider, playerManager, proxy("me.jfenn.bingo.platform.IMapService", (p, m, a) -> null),
                 proxy("me.jfenn.bingo.integrations.permissions.IPermissionsApi", (p, m, a) -> true));
-        BingoBridge.attach(new Fixture(state, options, playerManager, new Game(service), new Cards()));
+        game = new Game(service);
+        BingoBridge.attach(new Fixture(state, options, playerManager, game, new Cards(), new Objectives(), eventBus));
     }
-    @AfterEach void detach() { BingoBridge.detach(); }
+    @AfterEach void detach() throws Exception {
+        BingoBridge.detach();
+        if (installedRuntime) setCurrent(previous);
+    }
+    private void setCurrent(ManhuntRuntime runtime) throws Exception {
+        Field field = ManhuntRuntime.class.getDeclaredField("current"); field.setAccessible(true); field.set(null, runtime);
+    }
+    private ManhuntRuntime hunterMode() throws Exception {
+        UUID hunter = player("Hunter"), prey = player("Prey");
+        BingoBridge.join(hunter, BingoBridge.HUNTERS); BingoBridge.join(prey, BingoBridge.PREY);
+        previous = ManhuntRuntime.current(); installedRuntime = true;
+        var runtime = new GsonBuilder().setExclusionStrategies(new ExclusionStrategy() {
+            public boolean shouldSkipClass(Class<?> type) { return false; }
+            public boolean shouldSkipField(FieldAttributes field) { return field.getDeclaringClass() == ManhuntRuntime.class && !field.getName().equals("data"); }
+        }).create().fromJson("{\"data\":{\"enabled\":true}}", ManhuntRuntime.class);
+        runtime.match = new ManhuntMatch(Set.of(hunter), Set.of(prey)); runtime.data.game = BingoBridge.gameId();
+        Field path = ManhuntRuntime.class.getDeclaredField("path"); path.setAccessible(true); path.set(runtime, directory.resolve("bingo-manhunt.json"));
+        setCurrent(runtime); BingoBridge.configureCards(); return runtime;
+    }
+    @Test void targetAndTimerAndWinConditionSurviveDifficultyRegeneration() throws Exception {
+        hunterMode();
+        Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 17);
+        call(call(BingoBridge.cards().getFirst(), "getOptions"), "setGoal", goal); BingoBridge.syncGoal(BingoBridge.cards().getFirst());
+        call(options, "setTimeLimit", Duration.ofMinutes(30));
+        Object condition = make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 3); call(options, "setWinCondition", condition);
+        BingoBridge.configureCards();
+        for (Object card : BingoBridge.cards()) assertEquals(17, call(call(call(card, "getOptions"), "getGoal"), "getItems"));
+        assertEquals(Duration.ofMinutes(30), call(options, "getTimeLimit")); assertSame(condition, call(options, "getWinCondition"));
+        assertEquals("FirstWin", call(options, "getEndGameWhen").getClass().getSimpleName());
+    }
+    @Test void rerollRefreshesBothIndependentDifficultiesWithoutChangingTargetOrTimer() throws Exception {
+        var runtime = hunterMode(); runtime.data.hunterDifficulty = "hard"; runtime.data.preyDifficulty = "easy";
+        Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 13);
+        call(call(BingoBridge.cards().getFirst(), "getOptions"), "setGoal", goal); BingoBridge.syncGoal(BingoBridge.cards().getFirst());
+        call(options, "setTimeLimit", Duration.ofMinutes(45));
+        var old = BingoBridge.cards().stream().map(card -> call(card, "getId")).toList();
+        assertTrue(BingoBridge.rerollFromLobby());
+        for (int i = 0; i < 2; i++) {
+            Object card = BingoBridge.cards().get(i); assertNotEquals(old.get(i), call(card, "getId"));
+            assertTrue((boolean) call(card, "isInitialized")); assertEquals(13, call(call(call(card, "getOptions"), "getGoal"), "getItems"));
+        }
+        assertEquals(dev.yksir.bingomanhunt.core.BingoDifficulty.preset("hard"), call(call(BingoBridge.cards().get(0), "getOptions"), "getItemDistribution"));
+        assertEquals(dev.yksir.bingomanhunt.core.BingoDifficulty.preset("easy"), call(call(BingoBridge.cards().get(1), "getOptions"), "getItemDistribution"));
+        assertEquals(Duration.ofMinutes(45), call(options, "getTimeLimit"));
+        assertEquals(2, game.optionsService.cardViewService.cleared); assertEquals(2, game.optionsService.cardViewService.refreshed);
+    }
+    @Test void timeoutAwardsHuntersEvenWithZeroTasksAndMultiCardOrInfiniteGoals() throws Exception {
+        var runtime = hunterMode(); call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        Object condition = staticField("me.jfenn.bingo.api.options.BingoWinCondition$Infinite", "INSTANCE");
+        call(options, "setWinCondition", condition);
+        Object timer = singleton("me.jfenn.bingo.common.game.GameEndReason$Timer");
+        assertTrue(BingoBridge.timeout(timer));
+        assertTrue((boolean) call(BingoBridge.team(BingoBridge.HUNTERS), "isFinished"));
+        assertEquals(ManhuntMatch.Winner.HUNTERS, runtime.match.winner()); assertTrue(runtime.match.timedOut());
+        assertEquals(0, runtime.match.items(ManhuntMatch.Role.HUNTER)); assertSame(condition, call(options, "getWinCondition"));
+        assertEquals(List.of(timer), game.endReasons);
+        assertFalse(BingoBridge.timeout(timer), "Do not finalize a timeout twice");
+    }
+    @Test void configuredLineCountAndCardCountDetermineWhetherPreyBeatTheDeadline() throws Exception {
+        var runtime = hunterMode();
+        Object card = BingoBridge.cards().get(1), prey = BingoBridge.team(BingoBridge.PREY);
+        call(call(card, "getOptions"), "setGoal", make("me.jfenn.bingo.api.options.BingoGoal$Lines", 2));
+        call(options, "setWinCondition", make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 2));
+        for (int i = 0; i < 5; i++) runtime.match.preyCapture(i);
+        assertFalse(BingoBridge.preyHasWon(), "One line does not satisfy the configured two lines");
+        for (int i = 5; i < 10; i++) runtime.match.preyCapture(i);
+        assertFalse(BingoBridge.preyHasWon(), "The second required card has not yet been earned");
+        list(prey, "getCompletedCards").add(make("me.jfenn.bingo.common.team.TeamCompletedCard",
+                card(UUID.randomUUID(), call(card, "getOptions")), java.time.Instant.EPOCH, true, null, call(prey, "getScore")));
+        assertTrue(BingoBridge.preyHasWon());
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        assertTrue(BingoBridge.timeout(singleton("me.jfenn.bingo.common.game.GameEndReason$Timer")));
+        assertEquals(ManhuntMatch.Winner.PREY, runtime.match.winner()); assertFalse(runtime.match.timedOut());
+        assertEquals("Bingo", game.endReasons.getFirst().getClass().getSimpleName());
+    }
+    @Test void aSealedLineCannotBeatTheDeadlineAndNativeCardProgressionKeepsItsAssignment() throws Exception {
+        var runtime = hunterMode();
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        call(options, "setWinCondition", make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 1));
+        BingoBridge.beforeObjectives(BingoBridge.cards().get(0)); BingoBridge.beforeObjectives(BingoBridge.cards().get(1));
+        for (int i = 0; i < 5; i++) runtime.match.preyCapture(i);
+        runtime.match.hunterCapture(0); assertFalse(BingoBridge.preyHasWon());
+        Object next = card(UUID.randomUUID(), call(BingoBridge.cards().get(1), "getOptions"));
+        List<Object> entries = list(next, "getEntries");
+        for (int i = 0; i < 25; i++) entries.set(i, make("me.jfenn.bingo.common.card.BingoCardEntry", "next_" + i, null, null, null));
+        BingoBridge.cards().add(next);
+        call(BingoBridge.team(BingoBridge.PREY), "setState", make("me.jfenn.bingo.common.team.TeamState$Playing", call(next, "getId")));
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        BingoBridge.assignCards(); assertSame(next, BingoBridge.activeCard(BingoBridge.PREY));
+        BingoBridge.beforeObjectives(next);
+        assertEquals(0, runtime.match.items(ManhuntMatch.Role.PREY)); assertEquals(0, runtime.match.remainingTicks(0));
+        assertTrue(runtime.match.completed(ManhuntMatch.Role.HUNTER, 0));
+    }
+    @Test void normalModeGoalsAreNotSynchronized() {
+        Object first = BingoBridge.cards().get(0), second = BingoBridge.cards().get(1);
+        second = card(UUID.randomUUID(), make("me.jfenn.bingo.common.options.BingoCardOptions"));
+        BingoBridge.cards().set(1, second);
+        Object original = call(call(second, "getOptions"), "getGoal");
+        call(call(first, "getOptions"), "setGoal", make("me.jfenn.bingo.api.options.BingoGoal$Items", 13));
+        BingoBridge.syncGoal(first);
+        assertSame(original, call(call(second, "getOptions"), "getGoal"));
+    }
 
     @Test void dizzyReordersActualEntriesWithoutReplacingObjectiveProgressOrMetadata() throws Exception {
         var original = card(UUID.randomUUID(), list(options, "getCards").getFirst());
@@ -126,11 +236,50 @@ final class BingoLobbyIntegrationTest {
             ManhuntSpawns.createSpawnpoints(spawn, settings).join();
             assertEquals(Set.of("minecraft:the_nether", "minecraft:the_end"), spawn.spreadPlayersFactory.searched);
             assertEquals(Set.of(BingoBridge.HUNTERS, BingoBridge.PREY), spawn.updated, "Both boxed and unboxed native team keys must update spawnpoints");
+            Object preyPos = call(BingoBridge.team(BingoBridge.PREY), "getSpawnpoint"), hunterPos = call(BingoBridge.team(BingoBridge.HUNTERS), "getSpawnpoint");
+            assertTrue(dev.yksir.bingomanhunt.core.SpawnRing.safeDistance((int) call(preyPos, "getX"), (int) call(preyPos, "getZ"),
+                    (int) call(hunterPos, "getX"), (int) call(hunterPos, "getZ")), "Native chunk spacing cannot override the 300–500 block radius");
         }
         settings.preyDimension = "missing:dimension";
         assertThrows(IllegalStateException.class, () -> ManhuntSpawns.configuredWorld(new SpawnFixture(), BingoBridge.team(BingoBridge.PREY), settings));
     }
-    public record World(String identifier) { public String getIdentifier() { return identifier; } }
+    @Test void everySpawnPresetRespectsItsRadiusAndSharedLocationUsesPreyDimension() throws Exception {
+        UUID hunter = player("Hunter"), prey = player("Prey");
+        BingoBridge.join(hunter, BingoBridge.HUNTERS); BingoBridge.join(prey, BingoBridge.PREY);
+        var settings = new ManhuntRuntime.Saved(); settings.hunterDimension = "minecraft:the_nether"; settings.preyDimension = "minecraft:the_end";
+        for (var range : dev.yksir.bingomanhunt.core.SpawnRing.Preset.values()) {
+            settings.spawnRange = range.id;
+            var service = new SpawnFixture(); ManhuntSpawns.createSpawnpoints(service, settings).join();
+            Object a = call(BingoBridge.team(BingoBridge.PREY), "getSpawnpoint"), b = call(BingoBridge.team(BingoBridge.HUNTERS), "getSpawnpoint");
+            assertTrue(dev.yksir.bingomanhunt.core.SpawnRing.safeDistance((int) call(a, "getX"), (int) call(a, "getZ"), (int) call(b, "getX"), (int) call(b, "getZ"), range), range.id);
+            if (range == dev.yksir.bingomanhunt.core.SpawnRing.Preset.SAME)
+                assertEquals("minecraft:the_end", call(ManhuntSpawns.configuredWorld(service, BingoBridge.team(BingoBridge.HUNTERS), settings), "getIdentifier"));
+        }
+    }
+    @Test void unsafeTerrainDoesNotFallBackOutsideTheSelectedRange() throws Exception {
+        UUID hunter = player("Hunter"), prey = player("Prey");
+        BingoBridge.join(hunter, BingoBridge.HUNTERS); BingoBridge.join(prey, BingoBridge.PREY);
+        var settings = new ManhuntRuntime.Saved(); settings.hunterDimension = "minecraft:the_nether"; settings.preyDimension = "minecraft:the_end";
+        var service = new SpawnFixture(); service.spreadPlayersFactory.reject = true;
+        assertThrows(CompletionException.class, () -> ManhuntSpawns.createSpawnpoints(service, settings).join());
+        assertFalse(service.updated.contains(BingoBridge.HUNTERS));
+    }
+    @Test void safeSpawnCallsMatchTheActualPackBinary() throws Exception {
+        Class<?> spread = Class.forName("me.jfenn.bingo.common.spawn.SpreadPlayers");
+        Class<?> chunk = Class.forName("me.jfenn.bingo.platform.block.ChunkPosition"), loaded = Class.forName("me.jfenn.bingo.platform.world.IChunk"), pos = Class.forName("me.jfenn.bingo.platform.block.BlockPosition");
+        assertNotNull(spread.getDeclaredMethod("processChunkCoords", chunk));
+        assertNotNull(spread.getDeclaredMethod("processChunk", chunk, loaded));
+        assertEquals(boolean.class, spread.getDeclaredMethod("isValidSpawn", loaded, pos).getReturnType());
+    }
+    public record World(String identifier) {
+        public String getIdentifier() { return identifier; }
+        public CompletableFuture<Object> getChunkAsync(Object chunk) { return CompletableFuture.completedFuture(new Chunk()); }
+        public boolean getHasCeiling() { return false; }
+        public Object getBiome(Object pos) { return "safe"; }
+    }
+    public static final class Chunk { public Height getHeightmap(Object type) { return new Height(); } }
+    public static final class Height { public int get(int x, int z) { return 71; } }
+    public static final class Biomes { public boolean contains(Object biome) { return false; } }
     public final class Worlds {
         public List<World> listWorlds() { return List.of(new World("minecraft:the_nether"), new World("minecraft:the_end")); }
         public long getSeed() { return 42L; }
@@ -145,10 +294,18 @@ final class BingoLobbyIntegrationTest {
     }
     public final class SearchFactory {
         final Set<String> searched = new HashSet<>();
-        public Search forWorld(World world, long seed) { searched.add(world.identifier()); return new Search(); }
+        boolean reject;
+        public Search forWorld(World world, long seed) { searched.add(world.identifier()); Search search = new Search(); search.reject = reject; return search; }
     }
     public final class Search {
+        boolean reject;
+        final Biomes invalidSpawnBiomes = new Biomes();
+        public boolean isValidSpawn(Object chunk, Object ground) { return true; }
         public CompletableFuture<Object> findSpawnPosAsync(Object chunk) { return CompletableFuture.completedFuture(make("me.jfenn.bingo.platform.block.BlockPosition", 1, 70, 1)); }
+        public Object processChunkCoords(Object chunk) { return reject ? "unsafe" : new Success(null); }
+        public Success processChunk(Object chunk, Object loaded) {
+            return new Success(make("me.jfenn.bingo.platform.block.BlockPosition", (int) call(chunk, "getX") * 16 + 8, 70, (int) call(chunk, "getZ") * 16 + 8));
+        }
         public CompletableFuture<Map<Object, Object>> spreadAsync(List<Object> teams, int distance) {
             Map<Object, Object> positions = new HashMap<>();
             map(state, "getTeams").forEach((key, team) -> {
@@ -157,6 +314,7 @@ final class BingoLobbyIntegrationTest {
             return CompletableFuture.completedFuture(positions);
         }
     }
+    public record Success(Object result) { public Object getResult() { return result; } }
     @Test void nativePageBranchesDisposeBothChildrenAndKeepOriginalCallbacks() throws Exception {
         Object koin = make("me.jfenn.bingo.koin.core.Koin");
         Object scope = call(call(koin, "getScopeRegistry"), "getRootScope");
@@ -219,9 +377,34 @@ final class BingoLobbyIntegrationTest {
             default -> handler.invoke(p, m, a);
         });
     }
-    private record Fixture(Object state, Object options, Object playerManager, Object gameService, Object cardService) {}
-    private record Game(Object teamService) {}
+    private record Fixture(Object state, Object options, Object playerManager, Object gameService, Object cardService, Object objectiveManager, Object eventBus) {
+        public void onCardCompleted(Object team, Object card, boolean winner, Object stalemate) {
+            list(team, "getCompletedCards").add(make("me.jfenn.bingo.common.team.TeamCompletedCard", card,
+                    java.time.Instant.now(), winner, null, call(team, "getScore")));
+            Object condition = call(options, "getWinCondition");
+            if (condition.getClass().getSimpleName().equals("Cards") && (int) call(team, "countCards") >= (int) call(condition, "getCards"))
+                call(team, "setState", make("me.jfenn.bingo.common.team.TeamState$Finished", java.time.Instant.now()));
+        }
+    }
+    public final class Game {
+        final Object teamService;
+        final List<Object> endReasons = new ArrayList<>();
+        final ViewOptions optionsService = new ViewOptions();
+        Game(Object service) { teamService = service; }
+        public void end(Object reason) {
+            endReasons.add(reason); call(state, "setEndedAt", java.time.Instant.now());
+            call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "POSTGAME"));
+        }
+    }
+    public final class ViewOptions { final Views cardViewService = new Views(); }
+    public final class Views {
+        int cleared, refreshed;
+        public void sendClearDisplayPacket(Object player) { cleared++; }
+        public void sendUpdatePackets(Object player) { refreshed++; }
+    }
+    public final class Objectives { public void init(Object card) { call(card, "setInitialized", true); } }
     public final class Cards {
+        public Object generate(UUID id, long seed, Object options, Set<?> excluded) { return card(id, options); }
         public void createInitialCards() {
             BingoBridge.cards().clear();
             for (Object opts : list(options, "getCards")) BingoBridge.cards().add(card(UUID.randomUUID(), opts));

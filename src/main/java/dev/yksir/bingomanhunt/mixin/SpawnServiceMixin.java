@@ -10,6 +10,12 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 
 @Mixin(targets = "me.jfenn.bingo.common.spawn.SpawnService", remap = false)
 public abstract class SpawnServiceMixin {
+    @Redirect(method = "teleportPlayer", at = @At(value = "INVOKE", target =
+            "Lme/jfenn/bingo/common/team/BingoTeam$Player;getRandomOffset()Lorg/joml/Vector3d;"))
+    private org.joml.Vector3d manhunt$exactDistance(@Coerce Object player) {
+        return ManhuntSpawns.active() && ManhuntRuntime.current().data.spawnRange.equals("500")
+                ? new org.joml.Vector3d() : (org.joml.Vector3d) BingoAccess.call(player, "getRandomOffset");
+    }
     @Inject(method = "<init>", at = @At("RETURN"))
     private void manhunt$attach(CallbackInfo ci) { ManhuntSpawns.attach(this); }
     @Inject(method = "createSpawnpoints", at = @At("HEAD"), cancellable = true)

@@ -11,6 +11,8 @@ import static dev.yksir.bingomanhunt.BingoAccess.*;
 public final class ManhuntCards {
     public static final int SEALED_BACKGROUND = 0xffdc143c;
     private static final Map<Object, Integer> renderedMasks = new WeakHashMap<>();
+    private static final Map<Object, String> renderedStats = new WeakHashMap<>();
+    private static final Map<Object, Object> renderedDisplays = new WeakHashMap<>();
     private ManhuntCards() {}
     public static boolean isPrey(Object card) { return BingoBridge.PREY.equals(teamKeyId(call(card, "getTeamKey"))); }
     public static long remaining(Object card, Object tile) {
@@ -25,11 +27,17 @@ public final class ManhuntCards {
     }
     public static List<?> tooltip(List<?> original, Object card, Object tile) {
         long seconds = remaining(card, tile);
-        if (seconds == 0) return original;
+        boolean stats = hunterPreyView(card) && (boolean) call(card, "isGui");
+        if (seconds == 0 && !stats) return original;
         List<Object> result = new ArrayList<>(original);
-        result.add(construct("me.jfenn.bingo.impl.TextImpl", new Class<?>[]{MutableComponent.class},
+        if (seconds > 0) result.add(construct("me.jfenn.bingo.impl.TextImpl", new Class<?>[]{MutableComponent.class},
                 Component.translatable("bingo_manhunt.seal_remaining", seconds).withStyle(ChatFormatting.RED)));
+        if (stats) result.add(NativeLobbyUi.text(Component.translatable("bingo_manhunt.prey_progress", ManhuntClient.view.preyCompletedCount(), ManhuntClient.view.preyLineCount())));
         return result;
+    }
+    private static boolean hunterPreyView(Object card) {
+        var view = ManhuntClient.view;
+        return view != null && view.enabled() && "PLAYING".equals(view.phase()) && "hunter".equals(view.role()) && isPrey(card);
     }
     public static void refresh(Object manager) {
         for (Object card : map(field(manager, "state"), "getCards").values()) {
@@ -39,7 +47,19 @@ public final class ManhuntCards {
                 for (int i = 0; i < 25; i++) if (view.seals()[i] > 0) mask |= 1 << i;
             Integer previous = renderedMasks.put(card, mask);
             if (previous == null || previous != mask) call(card, "setDirty", true);
+            if (hunterPreyView(card)) {
+                String stats = view.preyCompletedCount() + ":" + view.preyLineCount();
+                Object display = call(card, "getDisplay");
+                if (!stats.equals(renderedStats.put(card, stats)) || renderedDisplays.get(card) != display) {
+                    renderedDisplays.put(card, display);
+                    call(display, "setClientTeamName", NativeLobbyUi.text(Component.translatable("bingo_manhunt.prey_progress_short", view.preyCompletedCount(), view.preyLineCount())));
+                    call(card, "setDirty", true);
+                }
+            } else if (renderedStats.remove(card) != null) {
+                renderedDisplays.remove(card);
+                call(call(card, "getDisplay"), "setClientTeamName", (Object) null); call(card, "setDirty", true);
+            }
         }
     }
-    public static void reset() { renderedMasks.clear(); }
+    public static void reset() { renderedMasks.clear(); renderedStats.clear(); renderedDisplays.clear(); }
 }

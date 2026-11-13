@@ -21,7 +21,7 @@
 
 `LobbyManhuntOption` 添加名称固定的模式按钮。`NativeLobbyUi.branchWhole` 保留原实体及生命周期回调，`LobbyNativePages` 在同一大厅面板中切换双方设置和数量自定义页；不会自动打开客户端配置窗口。物品编辑复用原 Bingo 容器工厂，物品保存使用原版 ItemStack codec 保留组件。
 
-`ManhuntYaclConfig` 提供附属 Mod 独立 YACL 页，仅包含模式开关、眩晕及规则；删除对上游配置页的注入。大厅、命令和 Mod Menu 共享服务端权限与配置校验。S/A/B/C/D 数量按阵营保存在世界文件，预设优先级与自定义覆盖关系明确。
+`ManhuntYaclConfig` 提供附属 Mod 独立 YACL 页，包含附属规则、出生范围与两队独立设置；删除对上游配置页的注入。大厅、命令和 Mod Menu 共享服务端权限与配置校验。S/A/B/C/D 数量按阵营保存在世界文件，预设优先级与自定义覆盖关系明确。
 
 `ManhuntSpawns` 按阵营选择出生维度，沿用原安全出生搜索、区块票据及预加载。`ManhuntLoadout` 支持旧文本物品与原版 JSON 编码，使用原自动装备流程。`ManhuntKeepItems` 为实际发放的物品写入专属 custom_data 标记，死亡掉落前暂取出并放回死者存档，重生复制剩余物品；每局发放名单随世界保存，避免复活或重连补满。
 
@@ -35,7 +35,11 @@ Bingo 2.15.1 的 `GameState` 是带小写 identifier 的类，不是大写枚举
 
 两张卡片按猎人、猎物顺序处理。猎人任务触发的封印先于同 tick 的猎物计分；猎人的任务连线只触发封印，不能产生 Bingo 胜利。猎物已完成但被封印的格子保留记录，暂不参与有效连线计算。
 
-`BingoPrivacy` 在 CardViewService、GameMessageService 和 ScoreUpdateService 创建/发送数据前限制猎物访问猎人数据，包含预览、淘汰旁观和历史补发路径。猎物计分板只列自身成绩，隐藏猎人领先信息。
+`SpawnRing` 按所选预设生成有界搜索范围，默认 200–400 格；固定 500 格使用整点圆并单独验证列的安全地形，同地点使用猎物维度与出生点。队伍间距通过服务层与界面权限一起锁定。
+
+`GoalOptionsMixin` 同步两张卡的目标，保留时限与获胜条件；服务层拒绝修改结束、僵局与原队伍间距。超时通过原结束流程生成猎人获胜记录，避免按普通计分领先者结算。
+
+`BingoPrivacy` 在 CardViewService、GameMessageService 和 ScoreUpdateService 创建/发送数据前限制猎物访问猎人数据，包含预览、淘汰旁观和历史补发路径。猎物计分板只列自身成绩，隐藏猎人领先信息。猎人可接收猎物卡片，按 Y 查看完成与有效连线；服务端同步计数，客户端原生卡片标题及提示显示。
 
 眩晕模式用无固定点的随机排列重排每张卡的 entries；保留卡片 ID、seed、ticks、options，以及原 objective 对象和进度映射。规则数组采用同一排列同步，封印按猎物任务移动。通过原 CardViewService 更新卡片并触发 CardShuffledEvent；不调用会重新生成任务的原 shuffleCard。时钟复用持久化的 active ticks，按可配置分钟数 × 1200 tick 触发，默认 12000 tick。
 

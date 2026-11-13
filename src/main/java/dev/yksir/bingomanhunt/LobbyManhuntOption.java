@@ -11,7 +11,11 @@ public final class LobbyManhuntOption {
             NativeLobbyUi.button(component, new Vector3d(origin).add(-0.65, -2.6, 0), 1.2, 0.4,
                     () -> Component.translatable("bingo_manhunt.mode"),
                     () -> ManhuntRuntime.current() != null && ManhuntRuntime.current().enabled(), false,
-                    player -> ManhuntRuntime.current().toggleMode(NativeLobbyUi.player(player)));
+                    player -> ManhuntRuntime.current().toggleMode(NativeLobbyUi.player(player)), () -> java.util.List.of(
+                            Component.translatable("bingo_manhunt.mode").withColor(0x55ff55),
+                            Component.translatable("bingo_manhunt.mode.description"),
+                            Component.translatable("bingo_manhunt.mode.win_hint"),
+                            Component.translatable("bingo_manhunt.mode.seal_hint", ManhuntRuntime.current() == null ? 120 : ManhuntRuntime.current().data.sealSeconds)));
         } catch (RuntimeException e) { ManhuntMod.LOG.error("Could not add the Manhunt tab; preserving the original Bingo options", e); }
     }
 }

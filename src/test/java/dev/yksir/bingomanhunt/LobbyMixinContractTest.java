@@ -56,7 +56,7 @@ final class LobbyMixinContractTest {
                 if (method.name.equals("category") && method.owner.equals("dev/isxander/yacl3/api/YetAnotherConfigLib$Builder")) categories++;
             }
         }
-        assertEquals(1, categories, "Only one add-on category");
+        assertEquals(3, categories, "Only add-on rules and the two independent faction categories");
     }
     private static ClassNode read(String name) throws IOException {
         try (var stream = LobbyMixinContractTest.class.getClassLoader().getResourceAsStream(name + ".class")) {

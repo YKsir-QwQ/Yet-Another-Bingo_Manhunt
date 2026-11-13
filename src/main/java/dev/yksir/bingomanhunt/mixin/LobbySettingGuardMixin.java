@@ -16,11 +16,12 @@ public abstract class LobbySettingGuardMixin {
     @ModifyVariable(method = "registerButtonInteraction", at = @At("HEAD"), argsOnly = true, name = "tooltipProp")
     private static Property<List<IText>> manhunt$disabledHint(Property<List<IText>> tooltip) {
         if (!LobbySettingGuard.sharedControl()) return tooltip;
+        String hintKey = LobbySettingGuard.disabledHintKey();
         return (owner, property) -> {
             List<IText> original = tooltip.getValue(owner, property);
             if (!ManhuntSpawns.active()) return original;
             var lines = original == null ? new ArrayList<IText>() : new ArrayList<>(original);
-            lines.add((IText) NativeLobbyUi.text(Component.translatable("bingo_manhunt.shared_disabled").withColor(0xff6666)));
+            lines.add((IText) NativeLobbyUi.text(Component.translatable("bingo_manhunt." + hintKey).withColor(0xff6666)));
             return lines;
         };
     }

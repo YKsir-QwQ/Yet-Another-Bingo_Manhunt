@@ -18,7 +18,7 @@ public abstract class ManhuntScoreboardMixin {
         if (ManhuntSpawns.active() && key == StringKey.ScoreboardMode && args.length > 0) {
             IText mode = (IText) args[0];
             if (ManhuntRuntime.current().data.dizzy)
-                mode = (IText) NativeLobbyUi.text(Component.translatable("bingo_manhunt.dizzy"));
+                mode = (IText) NativeLobbyUi.text(ManhuntUiText.dizzyLabel());
             args[0] = mode.copy().append((IText) NativeLobbyUi.text(Component.literal(" (猎人游戏)")));
         }
         return text.string(key, args);

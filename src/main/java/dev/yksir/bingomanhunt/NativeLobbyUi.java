@@ -6,6 +6,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import org.joml.Vector3d;
+import org.joml.Matrix4f;
+import me.jfenn.bingo.common.menu.MenuComponent;
+import me.jfenn.bingo.platform.EntityType;
+import me.jfenn.bingo.platform.ITextDisplayEntity;
+import me.jfenn.bingo.platform.text.IText;
 
 /** Calls Bingo's native controls, retaining its permissions, sounds and ready-reset behavior. */
 public final class NativeLobbyUi {
@@ -16,8 +21,14 @@ public final class NativeLobbyUi {
     }
     public static void button(Object component, Vector3d position, double width, double height,
                               Supplier<Component> label, BooleanSupplier active, boolean publicButton, Consumer<Object> click) {
+        button(component, position, width, height, label, active, publicButton, click, java.util.List::of);
+    }
+    public static void button(Object component, Vector3d position, double width, double height,
+                              Supplier<Component> label, BooleanSupplier active, boolean publicButton, Consumer<Object> click,
+                              Supplier<java.util.List<Component>> tooltip) {
         Object labelProperty = BingoAccess.call(component, "computedProperty", function0(() -> text(label.get())));
         Object activeProperty = BingoAccess.call(component, "computedProperty", function0(active::getAsBoolean));
+        Object tooltipProperty = BingoAccess.call(component, "computedProperty", function0(() -> tooltip.get().stream().map(NativeLobbyUi::text).toList()));
         Object callback = function1(player -> {
             try { click.accept(player); }
             catch (RuntimeException e) {
@@ -28,13 +39,13 @@ public final class NativeLobbyUi {
             return BingoAccess.singleton("kotlin.Unit");
         });
         Object permission = publicButton ? function1(player -> true) : null;
-        int defaults = (1 << 4) | (1 << 6) | (1 << 8) | (1 << 9) | (publicButton ? 0 : 1 << 12);
+        int defaults = (1 << 4) | (1 << 8) | (1 << 9) | (publicButton ? 0 : 1 << 12);
         invoke(MENU + "ButtonKt", "registerTileButton$default", new Class<?>[]{type(MENU + "MenuComponent"), Vector3d.class,
                         String.class, type("me.jfenn.bingo.platform.text.IText"), type(MENU + "Property"), float.class,
                         java.util.List.class, type(MENU + "Property"), type(MENU + "Property"), String.class,
                         type("me.jfenn.bingo.platform.IDisplayEntity$Brightness"), double.class, double.class,
                         type("kotlin.jvm.functions.Function1"), type("kotlin.jvm.functions.Function1"), int.class, Object.class},
-                component, position, null, text(label.get()), labelProperty, 0f, null, null, activeProperty, null, null,
+                component, position, null, text(label.get()), labelProperty, 0f, null, tooltipProperty, activeProperty, null, null,
                 width, height, permission, callback, defaults, null);
     }
     public static void title(Object component, Vector3d position, double width, Component title) {
@@ -60,8 +71,18 @@ public final class NativeLobbyUi {
                 String.class, type("me.jfenn.bingo.platform.text.IText"), type(MENU + "Property"), java.util.List.class,
                 type(MENU + "Property"), double.class, double.class, type("kotlin.jvm.functions.Function1"),
                 type("kotlin.jvm.functions.Function1"), int.class, Object.class},
-                component, position, icon, text(label), labelProperty, java.util.List.of(text(hint)), activeProperty,
+                component, position, icon.equals("𖦹") ? "" : icon, text(label), labelProperty,
+                java.util.List.of(text(label.copy().withColor(0x55ff55)), text(hint)), activeProperty,
                 1.2, 0.7, null, callback, 1 << 8, null);
+        if (icon.equals("𖦹")) ((MenuComponent) component).registerEntity(EntityType.Companion.getTEXT_DISPLAY(), display -> {
+            display.setPos(new Vector3d(position).add(0, 0.2, 0));
+            display.setPitch(0); display.setYaw(0);
+            display.setValue((IText) text(ManhuntUiText.dizzyGlyph().withColor(active.getAsBoolean() ? 0 : 0xaaaaaa)));
+            display.setBillboard(ITextDisplayEntity.Billboard.FIXED);
+            display.setAlignment(ITextDisplayEntity.TextAlignment.CENTER);
+            display.setBackground(0); display.setTransformation(new Matrix4f().scale(1.6f));
+            return kotlin.Unit.INSTANCE;
+        });
     }
     @SuppressWarnings("unchecked")
     public static int entityCount(Object component) { return ((java.util.List<?>) BingoAccess.field(component, "entities")).size(); }

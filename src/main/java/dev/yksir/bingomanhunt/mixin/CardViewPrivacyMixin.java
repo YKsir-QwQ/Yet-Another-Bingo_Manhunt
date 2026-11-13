@@ -10,5 +10,6 @@ public abstract class CardViewPrivacyMixin {
     @Inject(method = "isViewingCard", at = @At("HEAD"), cancellable = true)
     private void manhunt$hideHunterCard(@Coerce Object player, @Coerce Object team, CallbackInfoReturnable<Boolean> cir) {
         if (BingoPrivacy.hideCard(player, team)) cir.setReturnValue(false);
+        else if (BingoPrivacy.hunterCanSeePrey(player, team)) cir.setReturnValue(true);
     }
 }

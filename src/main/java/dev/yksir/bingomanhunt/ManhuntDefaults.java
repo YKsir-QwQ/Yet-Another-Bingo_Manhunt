@@ -13,6 +13,9 @@ public final class ManhuntDefaults {
         public String hunterDifficulty = "easy", preyDifficulty = "easy";
         public boolean dizzy;
         public int shuffleMinutes = 10;
+        public int sealSeconds = 120, compassSlot = 9;
+        public boolean sealSingle = true, sealLines = true;
+        public String spawnRange = "200_400";
         public String hunterDimension = "minecraft:overworld", preyDimension = "minecraft:overworld";
         public List<String> hunterItems = List.of(), preyItems = List.of();
     }
@@ -30,6 +33,9 @@ public final class ManhuntDefaults {
             Settings loaded = GSON.fromJson(reader, Settings.class);
             if (loaded != null) {
                 if (loaded.shuffleMinutes < 1 || loaded.shuffleMinutes > 1440) loaded.shuffleMinutes = 10;
+                if (loaded.sealSeconds < 1 || loaded.sealSeconds > 3600) loaded.sealSeconds = 120;
+                if (loaded.compassSlot < 1 || loaded.compassSlot > 9) loaded.compassSlot = 9;
+                if (loaded.spawnRange == null || java.util.Arrays.stream(dev.yksir.bingomanhunt.core.SpawnRing.Preset.values()).noneMatch(p -> p.id.equals(loaded.spawnRange))) loaded.spawnRange = "200_400";
                 if (loaded.hunterDifficulty == null || !DIFFICULTIES.contains(loaded.hunterDifficulty)) loaded.hunterDifficulty = "easy";
                 if (loaded.preyDifficulty == null || !DIFFICULTIES.contains(loaded.preyDifficulty)) loaded.preyDifficulty = "easy";
                 if (loaded.hunterDimension == null) loaded.hunterDimension = "minecraft:overworld";

@@ -1,0 +1,17 @@
+{
+  "providers": [
+    {
+      "type": "minecraft:bitmap",
+      "file": "bingo_manhunt:font/dizzy.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": [
+        "𖦹"
+      ]
+    },
+    {
+      "type": "minecraft:reference",
+      "id": "minecraft:default"
+    }
+  ]
+}

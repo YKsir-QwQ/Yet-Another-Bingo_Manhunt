@@ -6,8 +6,13 @@ import me.jfenn.bingo.platform.text.IText;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "me.jfenn.bingo.common.game.GameService", remap = false)
 public abstract class GameServiceMixin {
+    @Inject(method = "end", at = @At("HEAD"), cancellable = true)
+    private void manhunt$timeout(@Coerce Object reason, CallbackInfo ci) {
+        if (BingoBridge.timeout(reason)) ci.cancel();
+    }
     @Redirect(method = "start", at = @At(value = "INVOKE", target =
             "Lme/jfenn/bingo/platform/IPlayerHandle;sendTitle(Lme/jfenn/bingo/platform/text/IText;Lme/jfenn/bingo/platform/text/IText;)V"))
     private void manhunt$startingTitle(IPlayerHandle player, IText title, IText subtitle) {

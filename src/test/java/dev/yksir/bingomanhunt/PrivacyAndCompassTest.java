@@ -35,6 +35,8 @@ final class PrivacyAndCompassTest {
         assertTrue(BingoPrivacy.hideMessage(player, new Message(BingoBridge.HUNTERS)));
         assertFalse(BingoPrivacy.hideMessage(player, new Message(BingoBridge.PREY)));
         assertFalse(BingoPrivacy.hideCard(new Player(hunter), hunterTeam));
+        assertTrue(BingoPrivacy.hunterCanSeePrey(new Player(hunter), new Team(BingoBridge.PREY)));
+        assertFalse(BingoPrivacy.hunterCanSeePrey(player, hunterTeam));
         assertFalse(BingoPrivacy.hideCard(new Player(UUID.randomUUID()), hunterTeam));
         ManhuntRuntime.current().match.die(prey);
         assertTrue(BingoPrivacy.hideCard(player, hunterTeam), "Eliminated prey retain privacy restrictions");
@@ -42,6 +44,7 @@ final class PrivacyAndCompassTest {
         ManhuntRuntime.current().data.enabled = false;
         assertFalse(BingoPrivacy.hideCard(player, hunterTeam));
         assertFalse(BingoPrivacy.hideMessage(player, new Message(BingoBridge.HUNTERS)));
+        assertFalse(BingoPrivacy.hunterCanSeePrey(new Player(hunter), new Team(BingoBridge.PREY)));
     }
     @Test void needleUsesExactlyTheVanillaLodestoneAngleMapping() throws Exception {
         JsonObject vanilla = json("assets/minecraft/items/compass.json").getAsJsonObject("model").getAsJsonObject("on_true");

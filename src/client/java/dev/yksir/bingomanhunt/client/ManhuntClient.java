@@ -19,6 +19,7 @@ public final class ManhuntClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
         ClientPlayNetworking.registerGlobalReceiver(ManhuntPayload.TYPE, (packet, context) -> context.client().execute(() -> {
             view = GSON.fromJson(packet.json(), ManhuntRuntime.View.class);
+            ManhuntRuntime.clientCompassSlot(view.compassSlot());
             if (hasYacl()) ManhuntYaclConfig.onServerState();
             if (view.openSelector()) context.client().gui.setScreen(new TargetSelectionScreen(context.client().gui.screen()));
             else if (view.openOptions()) {
@@ -30,7 +31,7 @@ public final class ManhuntClient implements ClientModInitializer {
                 }
             }
         }));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { view = null; pendingSettings.clear(); ManhuntCards.reset(); });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { view = null; ManhuntRuntime.clientCompassSlot(9); pendingSettings.clear(); ManhuntCards.reset(); });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (pendingSettings.isEmpty() || client.getConnection() == null) return;
             JsonObject changes = new JsonObject(); pendingSettings.forEach(changes::addProperty); pendingSettings.clear();

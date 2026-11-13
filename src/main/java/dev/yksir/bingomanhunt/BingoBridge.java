@@ -12,6 +12,7 @@ public final class BingoBridge {
     private static UUID configuredGame;
     private static boolean configuring;
     private static boolean deathVictory;
+    private static boolean finishingTimeout;
     private static final IdentityHashMap<Object, Map<String, Object>> blocked = new IdentityHashMap<>();
     private BingoBridge() {}
     public static void attach(Object instance) { checker = instance; configuredGame = null; }
@@ -107,7 +108,7 @@ public final class BingoBridge {
             previous = call(staticCall("me.jfenn.bingo.common.utils.JsonKt", "getJson"), "decodeFromString", serializer, saved);
         }
         Object options = field(checker, "options");
-        for (String property : List.of("Cards", "WinCondition", "EndGameWhen", "TeamAutoShuffle", "TimeLimit"))
+        for (String property : List.of("Cards", "WinCondition", "EndGameWhen", "StalemateBehavior", "TeamAutoShuffle", "TimeLimit"))
             call(options, "set" + property, call(previous, "get" + property));
         for (String property : List.of("PlayerKit", "TeamKit"))
             call(options, "set" + property, call(previous, "is" + property));
@@ -122,18 +123,22 @@ public final class BingoBridge {
             Object options = field(checker, "options");
             Object hunterOptions = newOptions(runtime.data.hunterDifficulty, runtime.data.hunterCounts);
             Object preyOptions = newOptions(runtime.data.preyDifficulty, runtime.data.preyCounts);
-            // Exactly two independent cards, never lockout/inventory/replace-goals mode.
+            List<Object> previous = list(options, "getCards");
+            if (!previous.isEmpty()) {
+                Object goal = call(previous.getFirst(), "getGoal");
+                call(hunterOptions, "setGoal", goal); call(preyOptions, "setGoal", goal);
+            }
+            // Start with one independent card per faction; native multi-card play may append cards.
             call(options, "setCards", new ArrayList<>(List.of(hunterOptions, preyOptions)));
         } finally { configuring = false; }
         configureCardsInternal();
     }
     private static void configureCardsInternal() {
         Object options = field(checker, "options");
-        call(options, "setWinCondition", construct("me.jfenn.bingo.api.options.BingoWinCondition$Cards", new Class<?>[]{int.class}, 1));
         call(options, "setEndGameWhen", singleton("me.jfenn.bingo.api.options.EndWhen$FirstWin"));
+        call(options, "setStalemateBehavior", staticField("me.jfenn.bingo.api.options.StalemateBehavior", "NOTHING"));
         call(options, "setTeamAutoShuffle", false);
         call(options, "setPlayerKit", false); call(options, "setTeamKit", false);
-        call(options, "setTimeLimit", (Object) null);
         Object service = field(checker, "cardService");
         List<Object> cardOptions = list(options, "getCards");
         long seed = (long) call(state(), "getRandomSeed");
@@ -142,6 +147,7 @@ public final class BingoBridge {
         for (Object entry : list(hunter, "getEntries")) exclude.add((String) call(entry, "getObjectiveId"));
         Object prey = call(service, "generate", UUID.randomUUID(), seed + 31, cardOptions.get(1), exclude);
         cards().clear(); cards().add(hunter); cards().add(prey);
+        for (Object card : cards()) call(field(checker, "objectiveManager"), "init", card);
         // Hunt objectives are processed first: a simultaneous capture seals before prey scoring.
         assignCards(); configuredGame = gameId();
     }
@@ -151,7 +157,8 @@ public final class BingoBridge {
         return options;
     }
     public static void assignCards() {
-        if (cards().size() != 2) throw new IllegalStateException("Manhunt requires exactly two Bingo cards");
+        if (cards().size() < 2) throw new IllegalStateException("Manhunt requires two independent Bingo cards");
+        if (phase().equals("PLAYING")) return; // Preserve native multi-card progression and restored assignments.
         for (String id : List.of(HUNTERS, PREY)) {
             Object team = team(id); if (team == null) continue;
             UUID cardId = (UUID) call(cards().get(id.equals(HUNTERS) ? 0 : 1), "getId");
@@ -169,11 +176,54 @@ public final class BingoBridge {
         if (!Objects.equals(configuredGame, gameId())) configureCards();
         Object options = field(checker, "options");
         call(options, "setTeamAutoShuffle", false); call(options, "setPlayerKit", false); call(options, "setTeamKit", false);
+        call(options, "setEndGameWhen", singleton("me.jfenn.bingo.api.options.EndWhen$FirstWin"));
+        call(options, "setStalemateBehavior", staticField("me.jfenn.bingo.api.options.StalemateBehavior", "NOTHING"));
         assignCards(); return null;
     }
     public static void cardsReset() { configuredGame = null; configureCards(); }
+    public static boolean rerollFromLobby() {
+        if (!ManhuntSpawns.active() || !lobby()) return false;
+        call(state(), "resetSeed", java.util.concurrent.ThreadLocalRandom.current().nextLong());
+        configureCards(); refreshCards(); optionsChanged(); ManhuntRuntime.current().save();
+        return true;
+    }
+    public static void abortSpawn(Throwable error) {
+        var runtime = ManhuntRuntime.current();
+        ManhuntMod.LOG.error("Could not find Manhunt spawnpoints in the selected range", error);
+        if (runtime != null && runtime.enabled() && available() && phase().equals("STARTING")) {
+            runtime.server.getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal("所选猎人出生范围内未找到安全位置，已返回大厅；请更换范围、维度或种子。"), false);
+            call(state(), "changeState", field(checker, "eventBus"), staticField("me.jfenn.bingo.api.state.GameState", "PREGAME"));
+        }
+    }
+    public static void refreshCards() {
+        Object views = field(field(field(checker, "gameService"), "optionsService"), "cardViewService");
+        for (Object player : (Collection<?>) call(field(checker, "playerManager"), "getPlayers")) {
+            call(views, "sendClearDisplayPacket", player); call(views, "sendUpdatePackets", player);
+        }
+    }
     public static void optionsChanged() {
         call(field(checker, "eventBus"), "emit", singleton("me.jfenn.bingo.common.event.model.OptionsChangedEvent"), singleton("kotlin.Unit"));
+    }
+    public static void syncGoal(Object changedCard) {
+        if (!ManhuntSpawns.active() || !available() || !phase().equals("PREGAME")) return;
+        Object goal = call(call(changedCard, "getOptions"), "getGoal");
+        for (Object card : cards()) call(call(card, "getOptions"), "setGoal", goal);
+        for (Object options : list(field(checker, "options"), "getCards")) call(options, "setGoal", goal);
+    }
+    public static Object activeCard(String faction) {
+        Object team = team(faction);
+        Object id = team == null ? null : call(team, "getCardId");
+        return id == null ? null : cards().stream().filter(card -> id.equals(call(card, "getId"))).findFirst().orElse(null);
+    }
+    private static void rememberObjectives(Object card, Role role, boolean resetChanged) {
+        var runtime = ManhuntRuntime.current();
+        List<String> ids = list(card, "getEntries").stream().map(entry -> (String) call(entry, "getObjectiveId")).toList();
+        List<String> previous = role == Role.HUNTER ? runtime.data.hunterObjectives : runtime.data.preyObjectives;
+        UUID id = (UUID) call(card, "getId"), oldId = role == Role.HUNTER ? runtime.data.hunterCard : runtime.data.preyCard;
+        if (resetChanged && previous != null && previous.size() == 25)
+            for (int i = 0; i < 25; i++) if ((oldId != null && !id.equals(oldId)) || !ids.get(i).equals(previous.get(i))) runtime.match.resetSlot(role, i);
+        if (role == Role.HUNTER) { runtime.data.hunterObjectives = ids; runtime.data.hunterCard = id; }
+        else { runtime.data.preyObjectives = ids; runtime.data.preyCard = id; }
     }
     /** Reorder existing entries and retain the original objective objects, including partial progress. */
     static Object reorderedCard(Object card, int[] order) {
@@ -189,12 +239,15 @@ public final class BingoBridge {
         return result;
     }
     public static void shuffleCards(ManhuntMatch match) {
+        Object oldHunter = activeCard(HUNTERS), oldPrey = activeCard(PREY);
+        if (oldHunter == null || oldPrey == null) return;
         var random = java.util.concurrent.ThreadLocalRandom.current();
         int[] hunters = ManhuntMatch.shuffleOrder(random), prey = ManhuntMatch.shuffleOrder(random);
-        Object hunterCard = reorderedCard(cards().get(0), hunters);
-        Object preyCard = reorderedCard(cards().get(1), prey);
+        Object hunterCard = reorderedCard(oldHunter, hunters);
+        Object preyCard = reorderedCard(oldPrey, prey);
         match.permute(hunters, prey);
-        cards().set(0, hunterCard); cards().set(1, preyCard);
+        cards().set(cards().indexOf(oldHunter), hunterCard); cards().set(cards().indexOf(oldPrey), preyCard);
+        rememberObjectives(hunterCard, Role.HUNTER, false); rememberObjectives(preyCard, Role.PREY, false);
         Object views = field(field(field(checker, "gameService"), "optionsService"), "cardViewService");
         for (String id : List.of(HUNTERS, PREY)) {
             Object team = team(id);
@@ -207,7 +260,10 @@ public final class BingoBridge {
     }
     public static void beforeObjectives(Object card) {
         var match = match();
-        if (match == null || role(card) != Role.PREY) return;
+        Role role = role(card);
+        if (match == null || role == null) return;
+        rememberObjectives(card, role, true);
+        if (role != Role.PREY) return;
         blocked.clear();
         List<Object> entries = list(card, "getEntries");
         Map<Object, Object> objectives = map(card, "getObjectives");
@@ -236,10 +292,11 @@ public final class BingoBridge {
         }
     }
     public static Role role(Object card) {
-        if (!available() || cards().size() != 2) return null;
+        if (!available() || cards().size() < 2) return null;
         UUID id = (UUID) call(card, "getId");
-        if (id.equals(call(cards().get(0), "getId"))) return Role.HUNTER;
-        if (id.equals(call(cards().get(1), "getId"))) return Role.PREY;
+        Object hunter = team(HUNTERS), prey = team(PREY);
+        if (hunter != null && id.equals(call(hunter, "getCardId"))) return Role.HUNTER;
+        if (prey != null && id.equals(call(prey, "getCardId"))) return Role.PREY;
         return null;
     }
     public static Object score(Object card, Object team) {
@@ -247,15 +304,68 @@ public final class BingoBridge {
         Role role = role(card); if (role == null) return null;
         if (!teamId(team).equals(role == Role.HUNTER ? HUNTERS : PREY)) return null;
         return construct("me.jfenn.bingo.common.team.TeamScore", new Class<?>[]{int.class, int.class, int.class},
-                match.items(role), role == Role.PREY ? match.lines() : 0, 0);
+                match.items(role), role == Role.PREY ? match.lines() : 0, call(team, "countCards"));
     }
     public static void huntersWin() {
+        finishHunters(singleton("me.jfenn.bingo.common.game.GameEndReason$Bingo"));
+    }
+    private static void finishHunters(Object reason) {
         Object hunter = team(HUNTERS);
+        Object options = field(checker, "options"), previous = call(options, "getWinCondition");
         deathVictory = true;
         try {
-            call(checker, "onCardCompleted", hunter, cards().getFirst(), true, null);
-            call(field(checker, "gameService"), "end", singleton("me.jfenn.bingo.common.game.GameEndReason$Bingo"));
-        } finally { deathVictory = false; }
+            // Death/timeout wins apply even if prey need several cards or play an infinite challenge.
+            call(options, "setWinCondition", construct("me.jfenn.bingo.api.options.BingoWinCondition$Cards", new Class<?>[]{int.class}, 1));
+            if (!(boolean) call(hunter, "isFinished")) call(checker, "onCardCompleted", hunter, activeCard(HUNTERS), true, null);
+        } finally { call(options, "setWinCondition", previous); deathVictory = false; }
+        call(field(checker, "gameService"), "end", reason);
+    }
+    static boolean preyHasWon() {
+        Object prey = team(PREY);
+        if (prey == null) return false;
+        if ((boolean) call(prey, "isFinished")) return true;
+        Object card = activeCard(PREY);
+        if (card == null) return false;
+        Object score = call(prey, "getPersistentScore");
+        var match = ManhuntRuntime.current().match;
+        Object goal = call(call(card, "getOptions"), "getGoal");
+        boolean reached = goal.getClass().getSimpleName().equals("Lines")
+                ? match.lines() + (int) call(score, "getLines") >= (int) call(goal, "getLines")
+                : match.items(Role.PREY) + (int) call(score, "getItems") >= (int) call(goal, "getItems");
+        Object condition = call(field(checker, "options"), "getWinCondition");
+        if (!reached || condition.getClass().getSimpleName().equals("Infinite")) return false;
+        int required = condition.getClass().getSimpleName().equals("Cards") ? (int) call(condition, "getCards") : 1;
+        return (int) call(prey, "countCards") + 1 >= required;
+    }
+    public static boolean timeout(Object reason) {
+        if (finishingTimeout || !ManhuntSpawns.active() || !available() || !phase().equals("PLAYING")
+                || !reason.getClass().getSimpleName().equals("Timer") || call(state(), "getEndedAt") != null) return false;
+        var runtime = ManhuntRuntime.current(); runtime.ensureMatch();
+        runtime.match.timeout(preyHasWon()); runtime.save();
+        finishingTimeout = true;
+        try {
+            if (runtime.match.winner() == ManhuntMatch.Winner.PREY) {
+                Object prey = team(PREY);
+                if (!(boolean) call(prey, "isFinished")) call(checker, "onCardCompleted", prey, activeCard(PREY), true, null);
+                call(field(checker, "gameService"), "end", singleton("me.jfenn.bingo.common.game.GameEndReason$Bingo"));
+            } else finishHunters(reason);
+        } finally { finishingTimeout = false; }
+        return true;
+    }
+    public static boolean hunterTimeout() {
+        var runtime = ManhuntRuntime.current();
+        return runtime != null && runtime.enabled() && runtime.match != null && runtime.match.timedOut()
+                && runtime.match.winner() == ManhuntMatch.Winner.HUNTERS;
+    }
+    public static boolean unsealedAchievement(Object objective, String team) {
+        boolean achieved = (boolean) call(objective, "hasTeamAchieved", team);
+        var runtime = ManhuntRuntime.current();
+        if (!achieved || !PREY.equals(team) || runtime == null || !runtime.enabled() || runtime.match == null) return achieved;
+        Object card = activeCard(PREY); if (card == null) return achieved;
+        List<Object> entries = list(card, "getEntries");
+        for (int i = 0; i < entries.size(); i++)
+            if (runtime.match.sealed(i) && call(entries.get(i), "getObjectiveId").equals(call(objective, "getId"))) return false;
+        return true;
     }
     public static boolean blockHunterBingo(Object team) {
         return !deathVictory && match() != null && teamId(team).equals(HUNTERS);

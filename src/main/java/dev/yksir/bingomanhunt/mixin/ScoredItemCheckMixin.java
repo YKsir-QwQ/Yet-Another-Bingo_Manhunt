@@ -1,10 +1,16 @@
 package dev.yksir.bingomanhunt.mixin;
 import dev.yksir.bingomanhunt.BingoBridge;
+import me.jfenn.bingo.common.card.objective.BingoObjective;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "me.jfenn.bingo.common.scoring.ScoredItemCheck", remap = false)
 public abstract class ScoredItemCheckMixin {
+    @Redirect(method = {"updateScores", "updateScores$lambda$5"}, at = @At(value = "INVOKE", desc =
+            @Desc(owner = BingoObjective.class, value = "hasTeamAchieved-DNZx0G4", args = String.class, ret = boolean.class)))
+    private static boolean manhunt$sealedCannotReplace(@Coerce Object objective, String team) {
+        return BingoBridge.unsealedAchievement(objective, team);
+    }
     @Inject(method = "<init>", at = @At("RETURN"))
     private void manhunt$attach(CallbackInfo ci) { BingoBridge.attach(this); }
     @Inject(method = "onCardCompleted", at = @At("HEAD"), cancellable = true)

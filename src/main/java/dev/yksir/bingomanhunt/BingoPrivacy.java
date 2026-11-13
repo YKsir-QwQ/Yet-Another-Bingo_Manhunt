@@ -15,6 +15,13 @@ public final class BingoPrivacy {
         return prey((UUID) BingoAccess.call(player, "getUuid"))
                 && (team == null || BingoBridge.HUNTERS.equals(BingoBridge.teamId(team)));
     }
+    public static boolean hunterCanSeePrey(Object player, Object team) {
+        var runtime = ManhuntRuntime.current();
+        if (runtime == null || !runtime.enabled() || team == null || !BingoBridge.PREY.equals(BingoBridge.teamId(team))) return false;
+        UUID id = (UUID) BingoAccess.call(player, "getUuid");
+        return runtime.match != null && runtime.match.hunters().contains(id)
+                || BingoBridge.available() && BingoBridge.players(BingoBridge.HUNTERS).contains(id);
+    }
     public static boolean hideMessage(Object player, Object message) {
         return prey((UUID) BingoAccess.call(player, "getUuid"))
                 && BingoBridge.HUNTERS.equals(BingoAccess.teamKeyId(BingoAccess.call(message, "getTeam")));

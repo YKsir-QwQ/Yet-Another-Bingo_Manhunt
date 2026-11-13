@@ -11,7 +11,8 @@ public abstract class CompassSlotMixin {
     private void manhunt$lock(int index, int button, ContainerInput input, Player player, CallbackInfo ci) {
         var menu = (AbstractContainerMenu) (Object) this;
         boolean compassSlot = index >= 0 && index < menu.slots.size() && ManhuntRuntime.isCompass(menu.slots.get(index).getItem());
-        // Conservatively block hotbar-key 9 while the reserved slot holds the tracker.
-        if (compassSlot || ManhuntRuntime.isCompass(menu.getCarried()) || button == 8 && ManhuntRuntime.isCompass(player.getInventory().getItem(8))) ci.cancel();
+        // Block swapping with the configured tracker slot, without blocking ordinary mouse buttons.
+        if (compassSlot || ManhuntRuntime.isCompass(menu.getCarried()) || input == ContainerInput.SWAP && button == ManhuntRuntime.compassIndex()
+                && ManhuntRuntime.isCompass(player.getInventory().getItem(ManhuntRuntime.compassIndex()))) ci.cancel();
     }
 }

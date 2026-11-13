@@ -77,7 +77,9 @@ public final class ManhuntRenderProbe implements ModInitializer {
                 return m.getName().equals("getUuid") ? hunterId : primitive(m.getReturnType());
             });
             Object team = uninitialized("me.jfenn.bingo.common.team.BingoTeam"); field(team, "id", "bingo_red");
+            Object preyTeam = uninitialized("me.jfenn.bingo.common.team.BingoTeam"); field(preyTeam, "id", "bingo_blue");
             Object views = uninitialized("me.jfenn.bingo.common.map.CardViewService");
+            if (!Boolean.TRUE.equals(call(views, "isViewingCard", hunter, preyTeam))) throw new IllegalStateException("Hunter cannot inspect prey card");
             Object messages = uninitialized("me.jfenn.bingo.common.scoring.GameMessageService");
             Object message = uninitialized("me.jfenn.bingo.common.scoring.GameMessage$ItemScored"); field(message, "team", "bingo_red");
             for (boolean eliminated : List.of(false, true)) {
@@ -113,12 +115,74 @@ public final class ManhuntRenderProbe implements ModInitializer {
             System.out.println("MANHUNT_REAL_PRIVACY_OK cards, preview, notifications, history, sounds, eliminated prey");
         } finally { current.set(null, previous); }
     }
+    public record SettingsFixture(Object state, Object options) {}
+    void settings() throws Exception {
+        Class<?> runtimeClass = type("dev.yksir.bingomanhunt.ManhuntRuntime");
+        Field current = runtimeClass.getDeclaredField("current"); current.setAccessible(true);
+        Object previousRuntime = current.get(null);
+        Class<?> bridge = type("dev.yksir.bingomanhunt.BingoBridge");
+        Field checker = bridge.getDeclaredField("checker"); checker.setAccessible(true); Object previousChecker = checker.get(null);
+        try {
+            Object runtime = uninitialized(runtimeClass.getName()), saved = defaults("dev.yksir.bingomanhunt.ManhuntRuntime$Saved");
+            field(runtime, "data", saved); saved.getClass().getField("enabled").set(saved, true); current.set(null, runtime);
+            Object serializer = call(type("me.jfenn.bingo.common.state.BingoState").getField("Companion").get(null), "serializer");
+            Object json = type("me.jfenn.bingo.common.utils.JsonKt").getMethod("getJson").invoke(null);
+            Object state = call(json, "decodeFromString", serializer, "{\"options\":{},\"isLobbyMode\":true}");
+            call(state, "setState", type("me.jfenn.bingo.api.state.GameState").getField("PREGAME").get(null));
+            Object options = call(state, "getOptions");
+            Object companion = type("me.jfenn.bingo.common.card.BingoCard").getField("Companion").get(null);
+            Object first = call(companion, "getEMPTY"), second = call(companion, "getEMPTY");
+            ((List<Object>) call(state, "getCards")).addAll(List.of(first, second));
+            call(options, "setCards", new ArrayList<>(List.of(call(first, "getOptions"), call(second, "getOptions"))));
+            bridge.getMethod("attach", Object.class).invoke(null, new SettingsFixture(state, options));
+            Object component = type("net.minecraft.network.chat.Component").getMethod("literal", String.class).invoke(null, "probe");
+            Object literal = make("me.jfenn.bingo.impl.TextImpl", component);
+            Object factory = proxy("me.jfenn.bingo.platform.text.ITextFactory", (p, m, a) -> literal);
+            Object logger = type("org.slf4j.LoggerFactory").getMethod("getLogger", String.class).invoke(null, "manhunt-settings-probe");
+            Object text = make("me.jfenn.bingo.common.text.TextProvider", logger, factory);
+            Object service = uninitialized("me.jfenn.bingo.common.options.OptionsService");
+            field(service, "state", state); field(service, "options", options); field(service, "text", text);
+            field(service, "eventBus", noop("me.jfenn.bingo.platform.event.IEventBus"));
+            field(service, "playerManager", proxy("me.jfenn.bingo.platform.IPlayerManager", (p, m, a) -> m.getName().equals("getPlayers") ? List.of() : null));
+            Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Lines", 2);
+            call(service, "setGoal", first, goal);
+            if (!call(call(first, "getOptions"), "getGoal").equals(call(call(second, "getOptions"), "getGoal"))) throw new IllegalStateException("Prey goal did not update");
+            call(service, "setTimeLimit", 30);
+            if (!java.time.Duration.ofMinutes(30).equals(call(options, "getTimeLimit"))) throw new IllegalStateException("Time limit blocked");
+            Object condition = make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 3);
+            call(service, "setWinCondition", condition);
+            if (!condition.equals(call(options, "getWinCondition"))) throw new IllegalStateException("More win condition blocked");
+            Object end = call(options, "getEndGameWhen"), stalemate = call(options, "getStalemateBehavior");
+            Object allWin = type("me.jfenn.bingo.api.options.EndWhen$AllWin").getField("INSTANCE").get(null);
+            Object otherStalemate = Arrays.stream(type("me.jfenn.bingo.api.options.StalemateBehavior").getEnumConstants()).filter(value -> value != stalemate).findFirst().orElseThrow();
+            Object spacing = call(options, "getSpawnDistance");
+            call(service, "setEndGameWhen", allWin); call(service, "setStalemateBehavior", otherStalemate); call(service, "setSpawnDistance", 12);
+            if (!end.equals(call(options, "getEndGameWhen")) || !stalemate.equals(call(options, "getStalemateBehavior")) || !spacing.equals(call(options, "getSpawnDistance")))
+                throw new IllegalStateException("A locked rule was applied");
+            saved.getClass().getField("enabled").set(saved, false);
+            call(service, "setEndGameWhen", allWin); call(service, "setSpawnDistance", 12);
+            if (!allWin.equals(call(options, "getEndGameWhen")) || !Integer.valueOf(12).equals(call(options, "getSpawnDistance"))) throw new IllegalStateException("Normal Bingo settings blocked");
+            Object newGoal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 9); call(service, "setGoal", first, newGoal);
+            if (call(call(first, "getOptions"), "getGoal").equals(call(call(second, "getOptions"), "getGoal"))) throw new IllegalStateException("Normal cards unexpectedly synchronized");
+            saved.getClass().getField("enabled").set(saved, true);
+            Object match = make("dev.yksir.bingomanhunt.core.ManhuntMatch", Set.of(UUID.randomUUID()), Set.of(UUID.randomUUID()));
+            call(match, "timeout", false); field(runtime, "match", match);
+            Object results = uninitialized("me.jfenn.bingo.common.game.GameOverService");
+            Method reasonHook = Arrays.stream(results.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$timeoutHasWinner")).findFirst().orElseThrow(); reasonHook.setAccessible(true);
+            Object timer = type("me.jfenn.bingo.common.game.GameEndReason$Timer").getField("INSTANCE").get(null);
+            if (!Boolean.FALSE.equals(reasonHook.invoke(results, timer))) throw new IllegalStateException("Hunter timeout treated as forfeit");
+            saved.getClass().getField("enabled").set(saved, false);
+            if (!Boolean.TRUE.equals(reasonHook.invoke(results, timer))) throw new IllegalStateException("Normal timer result changed");
+            System.out.println("MANHUNT_SETTINGS_OK goals, time, More, locked end/stalemate/spacing, normal settings, timeout result");
+        } finally { current.set(null, previousRuntime); checker.set(null, previousChecker); }
+    }
     static void setView(long seconds) throws Exception {
         String json = "{\"enabled\":true,\"phase\":\"PLAYING\",\"seals\":[" + seconds + ",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}";
         Object gson = defaults("com.google.gson.Gson");
         Object view = type("com.google.gson.Gson").getMethod("fromJson", String.class, Class.class).invoke(gson, json, type("dev.yksir.bingomanhunt.ManhuntRuntime$View"));
         type("dev.yksir.bingomanhunt.client.ManhuntClient").getField("view").set(null, view);
     }
+    public record RenderStateHolder(Object state) {}
     void render() throws Exception {
         Object state = defaults("me.jfenn.bingo.client.common.state.BingoHudState");
         Object config = defaults("me.jfenn.bingo.common.config.BingoConfig");
@@ -140,11 +204,12 @@ public final class ManhuntRenderProbe implements ModInitializer {
         Object colors = defaults("me.jfenn.bingo.client.common.hud.BingoCardColors$TeamColors");
         Object display = defaults("me.jfenn.bingo.common.map.CardDisplay");
         Object matrix = noop("me.jfenn.bingo.client.platform.renderer.IMatrixStack");
-        List<List<?>> tooltips = new ArrayList<>(); List<Integer> fills = new ArrayList<>();
+        List<List<?>> tooltips = new ArrayList<>(); List<Integer> fills = new ArrayList<>(); List<Object> drawnText = new ArrayList<>();
         Object service = proxy("me.jfenn.bingo.client.platform.renderer.IDrawService", (p, m, a) -> switch (m.getName()) {
             case "getMatrices" -> matrix;
             case "drawTooltip" -> { tooltips.add(List.copyOf((List<?>) a[0])); yield null; }
             case "fill" -> { fills.add((Integer) a[4]); yield null; }
+            case "drawText" -> { drawnText.add(a[0]); yield primitive(m.getReturnType()); }
             default -> primitive(m.getReturnType());
         });
         for (boolean gui : List.of(false, true)) {
@@ -170,6 +235,25 @@ public final class ManhuntRenderProbe implements ModInitializer {
             call(buffer, "drawCard", service, card);
             call(renderer, "drawTooltip", service, card, tile, 10, 10, 0);
             if (fills.contains(0xffdc143c) || tooltips.getLast().size() != 1) throw new IllegalStateException("Seal did not expire");
+            if (gui) {
+                Object gson = defaults("com.google.gson.Gson");
+                String progress = "{\"enabled\":true,\"phase\":\"PLAYING\",\"role\":\"hunter\",\"preyCompletedCount\":7,\"preyLineCount\":1}";
+                Object view = type("com.google.gson.Gson").getMethod("fromJson", String.class, Class.class).invoke(gson, progress, type("dev.yksir.bingomanhunt.ManhuntRuntime$View"));
+                type("dev.yksir.bingomanhunt.client.ManhuntClient").getField("view").set(null, view);
+                field(display, "teamName", task);
+                ((Map<Object, Object>) call(state, "getCards")).put("bingo_blue", card);
+                type("dev.yksir.bingomanhunt.client.ManhuntCards").getMethod("refresh", Object.class).invoke(null, new RenderStateHolder(state));
+                drawnText.clear(); tooltips.clear();
+                call(buffer, "drawCard", service, card); call(renderer, "drawTooltip", service, card, tile, 10, 10, 0);
+                boolean header = false;
+                for (Object drawn : drawnText) {
+                    Object content = call(call(drawn, "getValue"), "getContents");
+                    if (content.getClass().getSimpleName().contains("Translatable") && "bingo_manhunt.prey_progress_short".equals(call(content, "getKey"))) header = true;
+                }
+                if (!header || tooltips.getLast().size() != 2) throw new IllegalStateException("Missing prey completion/line counters in Y view");
+                ((Map<?, ?>) call(state, "getCards")).clear();
+                System.out.println("MANHUNT_PREY_VIEW_OK Y completion and lines");
+            }
             System.out.println("MANHUNT_REAL_RENDER_OK gui=" + gui);
         }
         type("dev.yksir.bingomanhunt.client.ManhuntClient").getField("view").set(null, null);
@@ -180,13 +264,15 @@ public final class ManhuntRenderProbe implements ModInitializer {
             for (String name : List.of("me.jfenn.bingo.common.menu.MenuPageKt", "me.jfenn.bingo.common.menu.TeamsKt", "me.jfenn.bingo.common.menu.CardDifficultyKt",
 
                     "me.jfenn.bingo.common.game.GameService", "me.jfenn.bingo.common.timer.CountdownService",
+                    "me.jfenn.bingo.common.options.OptionsService", "me.jfenn.bingo.common.game.GameOverService",
+                    "me.jfenn.bingo.common.menu.GoalKt", "me.jfenn.bingo.common.menu.TimerKt", "me.jfenn.bingo.common.menu.SpawnDistanceKt",
                     "me.jfenn.bingo.common.menu.ButtonKt", "me.jfenn.bingo.common.menu.FeaturesKt", "me.jfenn.bingo.common.menu.GameModesKt",
                     "me.jfenn.bingo.common.map.CardViewService", "me.jfenn.bingo.common.scoring.GameMessageService",
                     "me.jfenn.bingo.common.scoring.ScoreUpdateService", "me.jfenn.bingo.common.scoreboard.ScoreboardController",
                     "me.jfenn.bingo.common.spawn.SpawnService", "me.jfenn.bingo.common.spawn.SpawnPreloadingController", "me.jfenn.coordshud.common.hud.HudController")) {
                 Class.forName(name, false, loader); System.out.println("MANHUNT_TARGET_OK " + name);
             }
-            privacy();
+            privacy(); settings();
             if (FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT")) {
                 Object category = type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("category").invoke(null);
                 List<?> groups = ((List<?>) call(category, "groups")).stream().filter(group -> {
@@ -194,6 +280,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
                     catch (Exception e) { throw new RuntimeException(e); }
                 }).toList();
                 if (groups.size() != 3) throw new IllegalStateException("Unexpected add-on config groups: " + groups.size());
+                for (String role : List.of("hunter", "prey")) type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("roleCategory", String.class).invoke(null, role);
                 System.out.println("MANHUNT_YACL_CONFIG_OK");
                 render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
             } else System.out.println("MANHUNT_SERVER_PROBE_COMPLETE");

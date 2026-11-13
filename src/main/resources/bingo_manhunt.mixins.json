@@ -27,7 +27,9 @@
     "LobbySettingGuardMixin",
     "StartingItemDeathMixin",
     "StartingItemRespawnMixin",
-    "CountdownTitleMixin"
+    "CountdownTitleMixin",
+    "GoalOptionsMixin",
+    "TimeoutResultMixin"
   ],
   "injectors": {
     "defaultRequire": 1

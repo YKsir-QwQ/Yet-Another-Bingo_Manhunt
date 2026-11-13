@@ -57,12 +57,30 @@ final class ClientSealRegressionTest {
         ManhuntClient.view = new Gson().fromJson("{\"enabled\":true,\"phase\":\"PLAYING\"}", ManhuntRuntime.View.class);
         assertDoesNotThrow(() -> ManhuntCards.background(new Draw(), prey, tile, 1, 1));
     }
+    @Test void hunterPreySummaryRefreshesWithCountersAndReplacementDisplayPackets() {
+        ManhuntClient.view = new Gson().fromJson("{\"enabled\":true,\"phase\":\"PLAYING\",\"role\":\"hunter\",\"preyCompletedCount\":7,\"preyLineCount\":1}", ManhuntRuntime.View.class);
+        var manager = new Manager(new State(Map.of("prey", prey)));
+        ManhuntCards.refresh(manager); assertNotNull(prey.display.clientTeamName);
+        List<?> tooltip = ManhuntCards.tooltip(List.of("task"), prey, tile); assertEquals(2, tooltip.size());
+        prey.dirty = false; ManhuntCards.refresh(manager); assertFalse(prey.dirty);
+        prey.display = new Display(); ManhuntCards.refresh(manager);
+        assertNotNull(prey.display.clientTeamName); assertTrue(prey.dirty, "A new native display packet must retain the hunter's prey summary");
+        ManhuntClient.view = new Gson().fromJson("{\"enabled\":true,\"phase\":\"PLAYING\",\"role\":\"prey\"}", ManhuntRuntime.View.class);
+        ManhuntCards.refresh(manager); assertNull(prey.display.clientTeamName);
+    }
+    public static final class Display {
+        Object clientTeamName;
+        public void setClientTeamName(Object text) { clientTeamName = text; }
+    }
     public static final class FakeCard {
         final String team; final List<Object> tiles; boolean dirty;
+        Display display = new Display();
         FakeCard(String team, List<Object> tiles) { this.team = team; this.tiles = tiles; }
         public String getTeamKey() { return team; }
         public List<Object> getTiles() { return tiles; }
         public void setDirty(boolean value) { dirty = value; }
+        public boolean isGui() { return true; }
+        public Display getDisplay() { return display; }
     }
     public static final class Draw {
         List<Integer> lastFill;
