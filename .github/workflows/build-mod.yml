@@ -40,23 +40,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          jar_path=build/libs/yet-another-bingo-manhunt-0.1.0+mc26.3.jar
-          test -s "$jar_path"
-          python3 - "$jar_path" <<'PY'
-          import json, sys, zipfile
-          with zipfile.ZipFile(sys.argv[1]) as jar:
+          python3 <<'PY'
+          import hashlib, json, os, pathlib, zipfile
+          props = dict(line.split('=', 1) for line in pathlib.Path('gradle.properties').read_text().splitlines() if '=' in line)
+          version = props['mod_version'] + '+mc' + props['minecraft_version']
+          jar_path = pathlib.Path('build/libs') / ('yet-another-bingo-manhunt-' + version + '.jar')
+          assert jar_path.is_file() and jar_path.stat().st_size > 0
+          with zipfile.ZipFile(jar_path) as jar:
               metadata = json.loads(jar.read('fabric.mod.json'))
               assert metadata['id'] == 'bingo_manhunt'
-              assert metadata['version'] == '0.1.0+mc26.3'
-              assert metadata['depends']['minecraft'] == '26.3'
+              assert metadata['version'] == version
+              assert metadata['depends']['minecraft'] == props['minecraft_version']
               assert 'dev/yksir/bingomanhunt/ManhuntMod.class' in jar.namelist()
               assert 'dev/yksir/bingomanhunt/client/ManhuntClient.class' in jar.namelist()
               for name in ('bingo_manhunt.mixins.json', 'bingo_manhunt.client.mixins.json'):
                   jar.read(name)
-          print('Mod metadata, entrypoint classes and Mixin manifests verified')
+          digest = hashlib.file_digest(jar_path.open('rb'), 'sha256').hexdigest()
+          jar_path.with_suffix('.jar.sha256').write_text(f'{digest}  {jar_path.name}\n')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'path={jar_path}\n')
+          print('Mod metadata, entrypoint classes and Mixin manifests verified:', version)
           PY
-          sha256sum "$jar_path" > "$jar_path.sha256"
-          echo "path=$jar_path" >> "$GITHUB_OUTPUT"
 
       - name: Upload build output
         uses: actions/upload-artifact@v4

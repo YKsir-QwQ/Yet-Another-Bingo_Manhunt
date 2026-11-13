@@ -60,7 +60,11 @@ public final class ManhuntMod implements ModInitializer {
                 return 1;
             });
             root.then(literal("lobby").requires(ManhuntMod::operator).executes(c -> {
-                try { requireRuntime().enable(); }
+                try {
+                    var runtime = requireRuntime();
+                    runtime.enable();
+                    if (c.getSource().getPlayer() != null) runtime.openLobby(c.getSource().getPlayer());
+                }
                 catch (IllegalStateException e) { throw error(e.getMessage()); }
                 c.getSource().sendSuccess(() -> Component.literal("已启用猎人游戏大厅：红队为猎人，蓝队为猎物"), true); return 1;
             }));

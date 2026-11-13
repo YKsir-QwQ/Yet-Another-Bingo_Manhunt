@@ -63,9 +63,9 @@ public final class LobbyTrackingOption {
             // Default only the computed label property (bit 4) and optional click callback (bit 7).
             register.invoke(null, component, position, width, 0.32, title, null, toggle, List.of(title, tooltip), null, 0x90, null);
         } catch (InvocationTargetException e) {
-            throw new IllegalStateException("Cannot register Bingo lobby tracking toggle", e.getCause());
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Unsupported Bingo lobby toggle API", e);
+            ManhuntMod.LOG.error("Could not add the tracking toggle; keeping the other Bingo lobby options.", e.getCause());
+        } catch (ReflectiveOperationException | IllegalStateException e) {
+            ManhuntMod.LOG.error("Could not add the tracking toggle; keeping the other Bingo lobby options.", e);
         }
     }
     private static Object text(String key) {

@@ -1,8 +1,9 @@
 {
   "item.bingo_manhunt.tracking_compass": "猎物追踪指南针",
-  "bingo_manhunt.title": "猎人 Bingo",
   "bingo_manhunt.lobby": "猎人游戏专属大厅",
   "bingo_manhunt.select": "选择要追踪的猎物",
   "bingo_manhunt.show_tracking_bar": "显示定位栏",
-  "bingo_manhunt.show_tracking_bar.hint": "统一显示或隐藏本局追踪名称与距离；指南针仍可正常使用。"
+  "bingo_manhunt.show_tracking_bar.hint": "统一显示或隐藏本局追踪名称与距离；指南针仍可正常使用。",
+  "bingo_manhunt.mode": "猎人游戏",
+  "bingo_manhunt.mode.hint": "进入猎人模式大厅；已启用时打开大厅设置。"
 }

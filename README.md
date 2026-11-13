@@ -27,12 +27,12 @@
 
 ## 进入与配置
 
-1. 主菜单原 `BINGO!` 入口旁新增“猎人 Bingo”，沿用原 Mod 的世界创建流程，为这一局创建独立大厅世界。
-2. 在专属大厅界面选择阵营。也可用 `/manhunt join hunter` 或 `/manhunt join prey`，分别映射到原 Bingo 红、蓝队。
+1. 通过原 Mod 的 `BINGO!` 入口进入原 Bingo 大厅。
+2. 点击大厅“游戏模式”面板中的“猎人游戏”，或由房主/管理员执行 `/manhunt lobby`，将当前大厅切换为猎人模式并打开专属大厅界面。在该界面选择阵营，也可用 `/manhunt join hunter` 或 `/manhunt join prey`，分别映射到原 Bingo 红、蓝队。
 3. 房主或管理员通过大厅按钮或命令分别修改难度；支持 `easy`、`medium`、`hard`、`extreme`、`impossible`。修改难度会重新生成双方卡片。
 4. 按原 Bingo 的准备流程开始，或使用原 Mod 的开始命令。两个阵营均需有人；其他队伍的玩家应转为旁观。局中锁定阵营，不能通过换队或加入旁观规避淘汰规则。
 
-已有 Bingo 大厅可由管理员执行 `/manhunt lobby` 启用此模式。专属服务器也使用该命令，随后按原 Bingo 流程开局。普通 Bingo 世界保持原玩法。
+该入口使用原大厅的配置权限检查；游戏开始后不能切换模式。再次点击已启用的“猎人游戏”会打开专属大厅界面，不会重新生成卡片或重置配置。专属服务器也可使用 `/manhunt lobby`，随后按原 Bingo 流程开局。
 
 ```text
 /manhunt difficulty hunter medium
@@ -59,7 +59,7 @@ bash scripts/cloud-build.sh build
 bash scripts/cloud-build.sh runClient
 ```
 
-该脚本将工具下载至 `/workspace/toolchains`，校验官方 SHA-256，沿用环境代理和系统 Java CA 信任库；不会将代理配置或凭据写入仓库。Gradle Wrapper 也固定了发行包 SHA-256。开发运行依赖指定的 Bingo Modrinth 版本，不会将其打入附属 Mod JAR。构建产物应为 `build/libs/yet-another-bingo-manhunt-0.1.0+mc26.3.jar`。
+该脚本将工具下载至 `/workspace/toolchains`，校验官方 SHA-256，沿用环境代理和系统 Java CA 信任库；不会将代理配置或凭据写入仓库。Gradle Wrapper 也固定了发行包 SHA-256。开发运行依赖指定的 Bingo Modrinth 版本，不会将其打入附属 Mod JAR。构建产物应为 `build/libs/yet-another-bingo-manhunt-0.1.1+mc26.3.jar`。
 
 不需要 Minecraft 依赖的规则测试：
 
@@ -67,7 +67,7 @@ bash scripts/cloud-build.sh runClient
 bash scripts/test-core.sh
 ```
 
-已执行 **27 项规则测试，全部通过**，并完成主端、客户端编译与 JAR 打包。Gradle 默认 `test` 任务通过一个 JUnit 测试入口运行全部 27 项规则场景；也可以单独执行 `coreTest` 或上述脚本。Fabric 开发服务端的 `--help` 启动检查通过，但这不等于世界加载、全部 Mixin 或多人玩法已验证。详见 [验证记录](docs/VALIDATION.md)。
+已执行 **27 项规则测试，全部通过**，并完成主端、客户端编译与 JAR 打包。Gradle 默认 `test` 任务包含规则测试入口和大厅 Mixin 二进制签名检查；也可以单独执行 `coreTest` 或上述脚本运行规则测试。Fabric 服务端基础启动及 10 个服务端目标类加载检查通过，但这不等于实际大厅界面或多人玩法已验证。详见 [验证记录](docs/VALIDATION.md)。
 
 ## 适配范围
 

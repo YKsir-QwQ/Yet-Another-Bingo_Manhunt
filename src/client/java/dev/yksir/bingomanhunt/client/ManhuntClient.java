@@ -5,7 +5,6 @@ import dev.yksir.bingomanhunt.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.*;
 import net.fabricmc.fabric.api.client.screen.v1.*;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
@@ -13,11 +12,9 @@ import net.minecraft.client.gui.screens.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.InteractionResult;
 import java.util.*;
 
 public final class ManhuntClient implements ClientModInitializer {
-    public static Object worldService;
     public static ManhuntRuntime.View view;
     private static final Gson GSON = new Gson();
     @Override public void onInitializeClient() {
@@ -33,19 +30,13 @@ public final class ManhuntClient implements ClientModInitializer {
             view = GSON.fromJson(packet.json(), ManhuntRuntime.View.class);
             if (!view.enabled()) return;
             if (view.openSelector()) context.client().gui.setScreen(new ManhuntScreen(context.client().gui.screen(), true));
+            else if (view.openLobby() && view.phase().equals("PREGAME") && !(context.client().gui.screen() instanceof ManhuntScreen))
+                context.client().gui.setScreen(new ManhuntScreen(context.client().gui.screen(), false));
             else if (view.phase().equals("PREGAME") && (previous == null || !previous.enabled() || !previous.phase().equals("PREGAME"))
                     && context.client().gui.screen() == null) context.client().gui.setScreen(new ManhuntScreen(null, false));
         }));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> view = null);
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (screen instanceof TitleScreen) {
-                ManhuntRuntime.nextLobby = false; // Cancelled creation cannot accidentally mark a later world.
-                Screens.getWidgets(screen).add(Button.builder(Component.translatable("bingo_manhunt.title"), button -> {
-                    if (worldService == null) return;
-                    ManhuntRuntime.nextLobby = true;
-                    BingoAccess.call(worldService, "createBingoWorld");
-                }).bounds(96, height - 70, 112, 20).build());
-            }
             if (screen instanceof PauseScreen && view != null && view.enabled() && view.phase().equals("PREGAME"))
                 Screens.getWidgets(screen).add(Button.builder(Component.translatable("bingo_manhunt.lobby"), button ->
                         client.gui.setScreen(new ManhuntScreen(screen, false))).bounds(10, 10, 150, 20).build());

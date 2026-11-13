@@ -1,6 +1,8 @@
 package dev.yksir.bingomanhunt.mixin;
 
 import dev.yksir.bingomanhunt.LobbyTrackingOption;
+import me.jfenn.bingo.common.menu.MenuComponent;
+import me.jfenn.bingo.common.options.BingoOptions;
 import org.joml.Vector3d;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.*;
@@ -11,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class LobbyScoreInfoMixin {
     @ModifyArgs(method = "registerScoreInfo", at = @At(value = "INVOKE", target =
             "Lme/jfenn/bingo/common/menu/ButtonKt;registerToggleButton$default(Lme/jfenn/bingo/common/menu/MenuComponent;Lorg/joml/Vector3d;DDLme/jfenn/bingo/platform/text/IText;Lme/jfenn/bingo/common/menu/Property;Lme/jfenn/bingo/common/menu/MutableProperty;Ljava/util/List;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V"))
-    private static void manhunt$compactRows(Args args, @Coerce Object component, Vector3d origin, double width, @Coerce Object options) {
+    private static void manhunt$compactRows(Args args, MenuComponent component, Vector3d origin, double width, BingoOptions options) {
         if (!LobbyTrackingOption.enabled()) return;
         Vector3d previous = args.get(1);
         long row = Math.round((origin.y - 0.4 - previous.y) / 0.525);

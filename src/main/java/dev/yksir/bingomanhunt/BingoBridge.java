@@ -94,6 +94,9 @@ public final class BingoBridge {
         assignCards(); return null;
     }
     public static void cardsReset() { configuredGame = null; configureCards(); }
+    public static void optionsChanged() {
+        call(field(checker, "eventBus"), "emit", singleton("me.jfenn.bingo.common.event.model.OptionsChangedEvent"), singleton("kotlin.Unit"));
+    }
     public static void beforeObjectives(Object card) {
         var match = match();
         if (match == null || role(card) != Role.PREY) return;
