@@ -9,10 +9,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "me.jfenn.bingo.common.game.GameService", remap = false)
 public abstract class GameServiceMixin {
+    @ModifyVariable(method = "start", at = @At("HEAD"), argsOnly = true, ordinal = 1)
+    private boolean manhunt$allowUnchosenSpectators(boolean original) { return ManhuntSpawns.active() || original; }
     @Inject(method = "end", at = @At("HEAD"), cancellable = true)
     private void manhunt$timeout(@Coerce Object reason, CallbackInfo ci) {
         if (BingoBridge.timeout(reason)) ci.cancel();
     }
+    @Inject(method = "end", at = @At("RETURN"))
+    private void manhunt$endVoiceGroups(@Coerce Object reason, CallbackInfo ci) { ManhuntVoiceChat.end(); }
     @Redirect(method = "start", at = @At(value = "INVOKE", target =
             "Lme/jfenn/bingo/platform/IPlayerHandle;sendTitle(Lme/jfenn/bingo/platform/text/IText;Lme/jfenn/bingo/platform/text/IText;)V"))
     private void manhunt$startingTitle(IPlayerHandle player, IText title, IText subtitle) {
@@ -25,5 +29,9 @@ public abstract class GameServiceMixin {
             ManhuntRuntime.current().server.getPlayerList().broadcastSystemMessage(Component.literal(error), false);
             cir.setReturnValue(false);
         }
+    }
+    @Inject(method = "start", at = @At("RETURN"))
+    private void manhunt$participants(boolean ignoreWarnings, boolean allowSpectators, CallbackInfoReturnable<Boolean> cir) {
+        if (Boolean.TRUE.equals(cir.getReturnValue())) BingoBridge.rememberParticipants();
     }
 }

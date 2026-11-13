@@ -312,10 +312,26 @@ public final class ManhuntRenderProbe implements ModInitializer {
         if (!found) throw new IllegalStateException("No bitmap provider in loaded font");
         System.out.println("MANHUNT_ICON_FONT_OK packet, native display, full FontManager definition, actual bitmap glyph");
     }
+    void voicePlugin() throws Exception {
+        if (!FabricLoader.getInstance().isModLoaded("voicechat")) return;
+        List<?> plugins = FabricLoader.getInstance().getEntrypoints("voicechat", type("de.maxhenkel.voicechat.api.VoicechatPlugin"));
+        Object plugin = null;
+        for (Object candidate : plugins) if ("bingo_manhunt".equals(call(candidate, "getPluginId"))) plugin = candidate;
+        if (plugin == null) throw new IllegalStateException("Missing Voice Chat plugin entrypoint");
+        Set<String> events = new HashSet<>();
+        Object registry = proxy("de.maxhenkel.voicechat.api.events.EventRegistration", (p, m, args) -> {
+            if (m.getName().equals("registerEvent")) events.add(((Class<?>) args[0]).getSimpleName());
+            return null;
+        });
+        call(plugin, "registerEvents", registry);
+        if (!events.containsAll(Set.of("VoicechatServerStartedEvent", "VoicechatServerStoppedEvent", "PlayerConnectedEvent")))
+            throw new IllegalStateException("Missing Voice Chat lifecycle events: " + events);
+        System.out.println("MANHUNT_VOICECHAT_PLUGIN_OK Fabric entrypoint, official API, lifecycle registration");
+    }
     public void onInitialize() {
         try {
             loader = getClass().getClassLoader();
-            for (String name : List.of("me.jfenn.bingo.common.menu.MenuPageKt", "me.jfenn.bingo.common.menu.TeamsKt", "me.jfenn.bingo.common.menu.CardDifficultyKt",
+            for (String name : List.of("me.jfenn.bingo.common.scoring.ScoredItemCheck", "me.jfenn.bingo.common.state.BingoState", "net.minecraft.server.network.ServerGamePacketListenerImpl", "net.minecraft.server.level.ServerPlayer", "me.jfenn.bingo.common.menu.MenuPageKt", "me.jfenn.bingo.common.menu.TeamsKt", "me.jfenn.bingo.common.menu.CardDifficultyKt",
 
                     "me.jfenn.bingo.common.game.GameService", "me.jfenn.bingo.common.timer.CountdownService",
                     "me.jfenn.bingo.common.options.OptionsService", "me.jfenn.bingo.common.game.GameOverService",
@@ -326,8 +342,9 @@ public final class ManhuntRenderProbe implements ModInitializer {
                     "me.jfenn.bingo.common.spawn.SpawnService", "me.jfenn.bingo.common.spawn.SpawnPreloadingController", "me.jfenn.coordshud.common.hud.HudController")) {
                 Class.forName(name, false, loader); System.out.println("MANHUNT_TARGET_OK " + name);
             }
-            privacy(); settings();
+            voicePlugin(); privacy(); settings();
             if (FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT")) {
+                for (String target : List.of("net.minecraft.client.player.KeyboardInput", "net.minecraft.client.gui.spectator.categories.TeleportToPlayerMenuCategory")) Class.forName(target, false, loader);
                 iconFont();
                 Object category = type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("category").invoke(null);
                 List<?> groups = ((List<?>) call(category, "groups")).stream().filter(group -> {
@@ -336,6 +353,17 @@ public final class ManhuntRenderProbe implements ModInitializer {
                 }).toList();
                 if (groups.size() != 3) throw new IllegalStateException("Unexpected add-on config groups: " + groups.size());
                 for (String role : List.of("hunter", "prey")) type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("roleCategory", String.class).invoke(null, role);
+                Set<String> checkedDefaults = new HashSet<>();
+                for (Object group : groups) for (Object option : (List<?>) call(group, "options")) {
+                    Object contents = call(call(option, "name"), "getContents");
+                    if (!contents.getClass().getName().endsWith("TranslatableContents")) continue;
+                    String key = (String) call(contents, "getKey");
+                    if (Set.of("bingo_manhunt.team_tp", "bingo_manhunt.team_chest").contains(key)) {
+                        if (!Boolean.FALSE.equals(call(call(option, "binding"), "defaultValue"))) throw new IllegalStateException("Team feature reset must default off: " + key);
+                        checkedDefaults.add(key);
+                    }
+                }
+                if (checkedDefaults.size() != 2) throw new IllegalStateException("Missing team feature options");
                 System.out.println("MANHUNT_YACL_CONFIG_OK");
                 render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
             } else System.out.println("MANHUNT_SERVER_PROBE_COMPLETE");

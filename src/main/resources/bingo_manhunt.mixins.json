@@ -30,7 +30,10 @@
     "CountdownTitleMixin",
     "GoalOptionsMixin",
     "TimeoutResultMixin",
-    "RuleMemoryMixin"
+    "RuleMemoryMixin",
+    "SpectatorCameraMixin",
+    "SpectatorMovementMixin",
+    "LobbySpectatorOptionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

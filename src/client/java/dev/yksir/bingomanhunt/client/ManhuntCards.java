@@ -15,11 +15,17 @@ public final class ManhuntCards {
     private static final Map<Object, Object> renderedDisplays = new WeakHashMap<>();
     private ManhuntCards() {}
     public static boolean isPrey(Object card) { return BingoBridge.PREY.equals(teamKeyId(call(card, "getTeamKey"))); }
-    public static long remaining(Object card, Object tile) {
+    private static long[] seals(Object card) {
         var view = ManhuntClient.view;
-        if (view == null || !view.enabled() || !"PLAYING".equals(view.phase()) || view.seals() == null || view.seals().length != 25 || !isPrey(card)) return 0;
+        if (view == null || !view.enabled() || !"PLAYING".equals(view.phase())) return null;
+        String team = teamKeyId(call(card, "getTeamKey"));
+        long[] result = BingoBridge.PREY.equals(team) ? view.seals() : BingoBridge.HUNTERS.equals(team) && "hunter".equals(view.role()) ? view.hunterSeals() : null;
+        return result != null && result.length == 25 ? result : null;
+    }
+    public static long remaining(Object card, Object tile) {
+        long[] seals = seals(card); if (seals == null) return 0;
         List<Object> tiles = list(card, "getTiles");
-        for (int i = 0; i < Math.min(25, tiles.size()); i++) if (tiles.get(i) == tile) return Math.max(0, view.seals()[i]);
+        for (int i = 0; i < Math.min(25, tiles.size()); i++) if (tiles.get(i) == tile) return Math.max(0, seals[i]);
         return 0;
     }
     public static void background(Object service, Object card, Object tile, int x, int y) {
@@ -43,8 +49,8 @@ public final class ManhuntCards {
         for (Object card : map(field(manager, "state"), "getCards").values()) {
             int mask = 0;
             var view = ManhuntClient.view;
-            if (view != null && view.enabled() && "PLAYING".equals(view.phase()) && view.seals() != null && view.seals().length == 25 && isPrey(card))
-                for (int i = 0; i < 25; i++) if (view.seals()[i] > 0) mask |= 1 << i;
+            long[] seals = seals(card);
+            if (seals != null) for (int i = 0; i < 25; i++) if (seals[i] > 0) mask |= 1 << i;
             Integer previous = renderedMasks.put(card, mask);
             if (previous == null || previous != mask) call(card, "setDirty", true);
             if (hunterPreyView(card)) {

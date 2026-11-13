@@ -14,7 +14,8 @@ public final class ManhuntTracking {
         ServerPlayer prey = runtime.server.getPlayerList().getPlayer(id);
         String name = prey == null ? "所选猎物" : prey.getScoreboardName();
         return TrackingInfo.describe(name, prey != null, prey != null && prey.level().dimension().equals(hunter.level().dimension()),
-                prey == null ? 0 : TrackingInfo.blocks(hunter.getX(), hunter.getY(), hunter.getZ(), prey.getX(), prey.getY(), prey.getZ()));
+                prey == null ? 0 : TrackingInfo.blocks(hunter.getX(), hunter.getY(), hunter.getZ(), prey.getX(), prey.getY(), prey.getZ()),
+                prey == null ? 0 : prey.getBlockY() - hunter.getBlockY());
     }
     public static Component append(Component original, ServerPlayer player) {
         var runtime = ManhuntRuntime.current();

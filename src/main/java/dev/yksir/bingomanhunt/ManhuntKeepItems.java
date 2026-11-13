@@ -15,7 +15,14 @@ public final class ManhuntKeepItems {
     public static void mark(ItemStack stack) {
         var custom = stack.get(DataComponents.CUSTOM_DATA);
         CompoundTag tag = custom == null ? new CompoundTag() : custom.copyTag();
-        tag.putBoolean(TAG, true); stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        tag.putBoolean(TAG, true); tag.putBoolean("bingo_ignore", true);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+    public static void enforceScoringExclusion(Container inventory) {
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (marked(stack) && !stack.get(DataComponents.CUSTOM_DATA).copyTag().contains("bingo_ignore")) mark(stack);
+        }
     }
     public static boolean marked(ItemStack stack) {
         var custom = stack.get(DataComponents.CUSTOM_DATA);

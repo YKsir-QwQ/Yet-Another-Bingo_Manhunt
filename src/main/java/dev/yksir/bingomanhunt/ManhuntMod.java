@@ -5,6 +5,7 @@ import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -37,7 +38,13 @@ public final class ManhuntMod implements ModInitializer {
                     if (runtime != null) runtime.request(context.player(), packet.json());
                 }));
         ServerLifecycleEvents.SERVER_STARTING.register(ManhuntRuntime::start);
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, player, alive) -> ManhuntRespawn.afterRespawn(player, alive));
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            var runtime = ManhuntRuntime.current(); if (runtime != null) runtime.joinedPlayers.add(handler.player.getUUID());
+        });
+        ServerTickEvents.END_SERVER_TICK.register(server -> ManhuntRespawn.tick());
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            ManhuntVoiceChat.end();
             var runtime = ManhuntRuntime.current(); if (runtime != null) { runtime.rememberRules(); runtime.save(); }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ManhuntRuntime.stop());

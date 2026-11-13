@@ -19,6 +19,8 @@ dependencies {
     // Version ID taken from the supplied mrpack, not the latest upstream release.
     compileOnly 'maven.modrinth:mHeNceaH:2tozmqV3'
     compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.3.21'
+    // Simple Voice Chat 2.6.27+26.3 API; optional at runtime and never bundled.
+    compileOnly 'maven.modrinth:simple-voice-chat:x9jLR94Q'
     runtimeOnly 'maven.modrinth:mHeNceaH:2tozmqV3'
     // Coordinate/direction/time action bar from the supplied pack; optional in production.
     runtimeOnly 'maven.modrinth:D0D7J5Jj:Cq1cSSdf'
@@ -30,6 +32,7 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:6.0.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'org.ow2.asm:asm-tree:9.9'
+    testImplementation 'maven.modrinth:simple-voice-chat:x9jLR94Q'
     testImplementation sourceSets.client.output
     testRuntimeOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.3.21'
     testRuntimeOnly 'org.jetbrains.kotlin:kotlin-reflect:2.3.21'

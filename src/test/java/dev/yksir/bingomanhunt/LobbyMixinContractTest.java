@@ -12,7 +12,7 @@ final class LobbyMixinContractTest {
     private static final String ARGS = "Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;";
     @Test
     void lobbyArgumentInjectorsMatchBingoBinary() throws IOException {
-        for (String name : List.of("LobbyGameModesMixin", "LobbyFeaturesMixin")) {
+        for (String name : List.of("LobbyGameModesMixin", "LobbySpectatorOptionMixin")) {
             ClassNode mixin = read("dev/yksir/bingomanhunt/mixin/" + name);
             AnnotationNode definition = annotation(mixin.invisibleAnnotations, "Lorg/spongepowered/asm/mixin/Mixin;");
             if (definition == null) definition = annotation(mixin.visibleAnnotations, "Lorg/spongepowered/asm/mixin/Mixin;");

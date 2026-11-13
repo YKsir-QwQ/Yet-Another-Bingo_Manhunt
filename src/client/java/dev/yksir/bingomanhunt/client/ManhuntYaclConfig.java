@@ -46,9 +46,16 @@ public final class ManhuntYaclConfig {
                         value -> ManhuntClient.configure("shuffleMinutes", value.toString()))
                 .controller(option -> IntegerFieldControllerBuilder.create(option).min(1).max(1440))
                 .available(canEdit()).build(), ManhuntYaclConfig::canEdit));
-        current.option(integer("seal_seconds", 120, () -> view() == null ? 120 : view().sealSeconds(), value -> ManhuntClient.configure("sealSeconds", value.toString()), 3600, ManhuntYaclConfig::canEdit));
+        current.option(integer("seal_seconds", 300, () -> view() == null ? 300 : view().sealSeconds(), value -> ManhuntClient.configure("sealSeconds", value.toString()), 3600, ManhuntYaclConfig::canEdit));
         current.option(toggle("seal_single", () -> view() != null && view().sealSingle(), value -> ManhuntClient.configure("sealSingle", value.toString()), ManhuntYaclConfig::canEdit));
         current.option(toggle("seal_lines", () -> view() != null && view().sealLines(), value -> ManhuntClient.configure("sealLines", value.toString()), ManhuntYaclConfig::canEdit));
+        current.option(toggle("team_tp", false, () -> view() != null && view().teamTeleport(), value -> ManhuntClient.configure("teamTeleport", value.toString()), ManhuntYaclConfig::canEdit));
+        current.option(toggle("team_chest", false, () -> view() != null && view().teamChest(), value -> ManhuntClient.configure("teamChest", value.toString()), ManhuntYaclConfig::canConfigure));
+        current.option(track(Option.<Integer>createBuilder().name(text("team_chest_size")).description(OptionDescription.of(text("team_chest_size.hint")))
+                .binding(9, () -> view() == null ? 9 : view().teamChestSize(), value -> ManhuntClient.configure("teamChestSize", value.toString()))
+                .controller(option -> CyclingListControllerBuilder.create(option).values(java.util.List.of(9, 18, 27))
+                        .formatValue(value -> Component.translatable("bingo_manhunt.team_chest_slots", value)))
+                .available(canConfigure()).build(), ManhuntYaclConfig::canConfigure));
         current.option(integer("compass_slot", 9, () -> view() == null ? 9 : view().compassSlot(), value -> ManhuntClient.configure("compassSlot", value.toString()), 9, ManhuntYaclConfig::canEdit));
         current.option(spawnRange(() -> view() == null ? "200_400" : view().spawnRange(), value -> ManhuntClient.configure("spawnRange", value), ManhuntYaclConfig::canEdit));
         var defaults = OptionGroup.createBuilder().name(text("defaults")).description(OptionDescription.of(text("defaults_hint")))
@@ -60,7 +67,7 @@ public final class ManhuntYaclConfig {
                         .description(OptionDescription.of(text("shuffle_interval.hint")))
                         .binding(10, () -> ManhuntDefaults.get().shuffleMinutes, value -> { ManhuntDefaults.get().shuffleMinutes = value; ManhuntDefaults.save(); })
                         .controller(option -> IntegerFieldControllerBuilder.create(option).min(1).max(1440)).build())
-                .option(integer("seal_seconds", 120, () -> ManhuntDefaults.get().sealSeconds, value -> { ManhuntDefaults.get().sealSeconds = value; ManhuntDefaults.save(); }, 3600, () -> true))
+                .option(integer("seal_seconds", 300, () -> ManhuntDefaults.get().sealSeconds, value -> { ManhuntDefaults.get().sealSeconds = value; ManhuntDefaults.save(); }, 3600, () -> true))
                 .option(toggle("seal_single", () -> ManhuntDefaults.get().sealSingle, value -> { ManhuntDefaults.get().sealSingle = value; ManhuntDefaults.save(); }, () -> true))
                 .option(toggle("seal_lines", () -> ManhuntDefaults.get().sealLines, value -> { ManhuntDefaults.get().sealLines = value; ManhuntDefaults.save(); }, () -> true))
                 .option(integer("compass_slot", 9, () -> ManhuntDefaults.get().compassSlot, value -> { ManhuntDefaults.get().compassSlot = value; ManhuntDefaults.save(); }, 9, () -> true))
@@ -81,12 +88,25 @@ public final class ManhuntYaclConfig {
                 .available(allowed.getAsBoolean()).build(), allowed);
     }
     private static Option<Boolean> toggle(String name, java.util.function.Supplier<Boolean> get, java.util.function.Consumer<Boolean> set, BooleanSupplier allowed) {
+        return toggle(name, true, get, set, allowed);
+    }
+    private static Option<Boolean> toggle(String name, boolean defaultValue, java.util.function.Supplier<Boolean> get, java.util.function.Consumer<Boolean> set, BooleanSupplier allowed) {
         return track(Option.<Boolean>createBuilder().name(text(name)).description(OptionDescription.of(text(name + ".hint")))
-                .binding(true, get, set).controller(BooleanControllerBuilder::create).available(allowed.getAsBoolean()).build(), allowed);
+                .binding(defaultValue, get, set).controller(BooleanControllerBuilder::create).available(allowed.getAsBoolean()).build(), allowed);
     }
     public static ConfigCategory roleCategory(String role) {
         boolean hunter = role.equals("hunter");
         var current = OptionGroup.createBuilder().name(text(role + "_config")).description(OptionDescription.of(text("role_hint"))).collapsed(false);
+        current.option(track(Option.<Integer>createBuilder().name(text("card_count")).description(OptionDescription.of(text(role + "_card_count_hint")))
+                .binding(hunter ? 2 : 1, () -> view() == null ? hunter ? 2 : 1 : hunter ? view().hunterCards() : view().preyCards(),
+                        value -> ManhuntClient.configure(role + "Cards", value.toString()))
+                .controller(option -> IntegerFieldControllerBuilder.create(option).min(1).max(Integer.MAX_VALUE))
+                .available(canEdit()).build(), ManhuntYaclConfig::canEdit));
+        current.option(track(Option.<Boolean>createBuilder().name(text(hunter ? "hunter_near_respawn" : "prey_free_respawn"))
+                .description(OptionDescription.of(text((hunter ? "hunter_near_respawn" : "prey_free_respawn") + ".hint")))
+                .binding(false, () -> view() != null && (hunter ? view().hunterRespawnNearPrey() : view().preyFreeRespawn()),
+                        value -> ManhuntClient.configure(hunter ? "hunterRespawnNearPrey" : "preyFreeRespawn", value.toString()))
+                .controller(BooleanControllerBuilder::create).available(canEdit()).build(), ManhuntYaclConfig::canEdit));
         current.option(track(Option.<String>createBuilder().name(text(role + "_difficulty"))
                 .description(OptionDescription.of(text("difficulty_hint")))
                 .binding("easy", () -> view() == null ? "easy" : hunter ? view().hunterDifficulty() : view().preyDifficulty(), value -> ManhuntClient.configure(role, value))

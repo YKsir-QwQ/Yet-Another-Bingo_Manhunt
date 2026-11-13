@@ -17,6 +17,7 @@ public final class ManhuntClient implements ClientModInitializer {
     private static final Gson GSON = new Gson();
     private static final Map<String, String> pendingSettings = new LinkedHashMap<>();
     @Override public void onInitializeClient() {
+        TeamTeleportButton.register();
         ClientPlayNetworking.registerGlobalReceiver(ManhuntPayload.TYPE, (packet, context) -> context.client().execute(() -> {
             view = GSON.fromJson(packet.json(), ManhuntRuntime.View.class);
             ManhuntRuntime.clientCompassSlot(view.compassSlot());

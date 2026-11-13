@@ -12,18 +12,25 @@ public final class ManhuntDefaults {
     public static final class Settings {
         public String hunterDifficulty = "easy", preyDifficulty = "easy";
         public boolean dizzy;
+        public boolean preyFreeRespawn;
+        public boolean hunterRespawnNearPrey;
+        public boolean teamTeleport;
+        public boolean teamChest;
+        public int teamChestSize = 9;
+        public int hunterCards = 2, preyCards = 1;
         public int shuffleMinutes = 10;
-        public int sealSeconds = 120, compassSlot = 9;
+        public int sealSeconds = 300, compassSlot = 9;
         public boolean sealSingle = true, sealLines = true;
         public String spawnRange = "200_400";
         public String hunterDimension = "minecraft:overworld", preyDimension = "minecraft:overworld";
         public List<String> hunterItems = ManhuntLoadout.DEFAULT_HUNTER_ITEMS, preyItems = ManhuntLoadout.DEFAULT_PREY_ITEMS;
         public int loadoutDefaultsVersion;
         void upgradeDefaultLoadout() {
-            if (loadoutDefaultsVersion >= 1) return;
-            if (hunterItems == null || hunterItems.isEmpty()) hunterItems = ManhuntLoadout.DEFAULT_HUNTER_ITEMS;
-            if (preyItems == null || preyItems.isEmpty()) preyItems = ManhuntLoadout.DEFAULT_PREY_ITEMS;
-            loadoutDefaultsVersion = 1;
+            if (loadoutDefaultsVersion >= 2) return;
+            if (hunterItems == null || (loadoutDefaultsVersion < 1 && hunterItems.isEmpty())) hunterItems = ManhuntLoadout.DEFAULT_HUNTER_ITEMS;
+            preyItems = ManhuntLoadout.upgradePreyDefaults(preyItems, loadoutDefaultsVersion);
+            if (sealSeconds == 120) sealSeconds = 300;
+            loadoutDefaultsVersion = 2;
         }
     }
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -40,7 +47,7 @@ public final class ManhuntDefaults {
             Settings loaded = GSON.fromJson(reader, Settings.class);
             if (loaded != null) {
                 if (loaded.shuffleMinutes < 1 || loaded.shuffleMinutes > 1440) loaded.shuffleMinutes = 10;
-                if (loaded.sealSeconds < 1 || loaded.sealSeconds > 3600) loaded.sealSeconds = 120;
+                if (loaded.sealSeconds < 1 || loaded.sealSeconds > 3600) loaded.sealSeconds = 300;
                 if (loaded.compassSlot < 1 || loaded.compassSlot > 9) loaded.compassSlot = 9;
                 if (loaded.spawnRange == null || java.util.Arrays.stream(dev.yksir.bingomanhunt.core.SpawnRing.Preset.values()).noneMatch(p -> p.id.equals(loaded.spawnRange))) loaded.spawnRange = "200_400";
                 if (loaded.hunterDifficulty == null || !DIFFICULTIES.contains(loaded.hunterDifficulty)) loaded.hunterDifficulty = "easy";

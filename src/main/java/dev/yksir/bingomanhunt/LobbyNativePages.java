@@ -18,9 +18,9 @@ public final class LobbyNativePages {
             NativeLobbyUi.branchWhole(component, () -> ManhuntSpawns.active() && !runtime().lobbyTab.equals("root"), replacement -> {
                 Map<String, Object> pages = new LinkedHashMap<>();
                 for (String role : List.of("hunter", "prey")) {
-                    Object settings = NativeLobbyUi.child(replacement), tiers = NativeLobbyUi.child(replacement);
-                    settings(settings, origin, role); tiers(tiers, origin, role);
-                    pages.put(role, settings); pages.put(role + "_tiers", tiers);
+                    Object settings = NativeLobbyUi.child(replacement), tiers = NativeLobbyUi.child(replacement), cards = NativeLobbyUi.child(replacement);
+                    settings(settings, origin, role); tiers(tiers, origin, role); cards(cards, origin, role);
+                    pages.put(role, settings); pages.put(role + "_tiers", tiers); pages.put(role + "_cards", cards);
                 }
                 NativeLobbyUi.switchChildren(replacement, () -> pages.getOrDefault(runtime().lobbyTab, pages.get("hunter")), pages.values());
             });
@@ -40,12 +40,20 @@ public final class LobbyNativePages {
         button(page, origin, -2.65, -1.4, 2.5, () -> text("edit_items"), () -> false, p -> editItems(page, p, role));
         button(page, origin, -2.65, -2.0, 2.5, () -> text("clear_items"), () -> false,
                 p -> runtime().configure(Map.of(role + "Items", "[]")));
+        button(page, origin, -2.65, -2.6, 2.5, () -> Component.translatable("bingo_manhunt.card_count_value", hunter ? runtime().data.hunterCards : runtime().data.preyCards),
+                () -> true, p -> runtime().beginCards(p, role));
         NativeLobbyUi.title(page, new Vector3d(origin).add(0.1, -0.78, 0), 2.3, text("spawn_dimension"));
         button(page, origin, 0.1, -1.4, 2.3, () -> dimension(hunter ? runtime().data.hunterDimension : runtime().data.preyDimension), () -> true, p -> {
             List<String> dimensions = ManhuntSpawns.dimensions();
             String selected = hunter ? runtime().data.hunterDimension : runtime().data.preyDimension;
             runtime().configure(Map.of(role + "Dimension", dimensions.get((dimensions.indexOf(selected) + 1) % dimensions.size())));
         });
+        String respawnKey = hunter ? "hunter_near_respawn" : "prey_free_respawn";
+        NativeLobbyUi.button(page, new Vector3d(origin).add(0.1, -2.0, 0), 2.3, 0.42,
+                () -> text(respawnKey), () -> hunter ? runtime().data.hunterRespawnNearPrey : runtime().data.preyFreeRespawn, false,
+                p -> runtime().configure(Map.of(hunter ? "hunterRespawnNearPrey" : "preyFreeRespawn",
+                        Boolean.toString(!(hunter ? runtime().data.hunterRespawnNearPrey : runtime().data.preyFreeRespawn)))),
+                () -> List.of(text(respawnKey).copy().withColor(0x55ff55), text(respawnKey + ".hint")));
         NativeLobbyUi.title(page, new Vector3d(origin).add(3.1, -0.78, 0), 3.0, text(role + "_difficulty"));
         List<String> names = new ArrayList<>(ManhuntDefaults.DIFFICULTIES); names.add("custom");
         for (int i = 0; i < names.size(); i++) {
@@ -64,6 +72,20 @@ public final class LobbyNativePages {
             case "minecraft:the_end" -> text("dimension.end");
             default -> Component.literal(id);
         };
+    }
+    private static void cards(Object page, Vector3d origin, String role) {
+        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -0.3, 0), 10.0, text("card_count"));
+        java.util.function.IntSupplier count = () -> runtime().cardDrafts.getOrDefault(role, role.equals("hunter") ? runtime().data.hunterCards : runtime().data.preyCards);
+        button(page, origin, -2.3, -1.3, 1.5, () -> Component.literal("−"), () -> false,
+                p -> runtime().cardDrafts.put(role, Math.max(1, count.getAsInt() - 1)));
+        button(page, origin, 0, -1.3, 2.5, () -> Component.literal(Integer.toString(count.getAsInt())), () -> true, p -> {});
+        button(page, origin, 2.3, -1.3, 1.5, () -> Component.literal("+"), () -> false,
+                p -> runtime().cardDrafts.put(role, (int) Math.min(Integer.MAX_VALUE, (long) count.getAsInt() + 1)));
+        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -2.0, 0), 9.5, text(role + "_card_count_hint"));
+        button(page, origin, -2, -2.75, 2.5, () -> text("back"), () -> false, p -> runtime().openOptions(p, role));
+        button(page, origin, 2, -2.75, 2.5, () -> text("apply"), () -> true, p -> {
+            runtime().configure(Map.of(role + "Cards", Integer.toString(count.getAsInt()))); runtime().openOptions(p, role);
+        });
     }
     private static List<Integer> draft(String role) { return runtime().tierDrafts.getOrDefault(role, runtime().counts(role)); }
     private static void tiers(Object page, Vector3d origin, String role) {

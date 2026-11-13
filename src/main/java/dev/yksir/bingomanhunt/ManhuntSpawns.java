@@ -70,10 +70,19 @@ public final class ManhuntSpawns {
     }
     @SuppressWarnings("unchecked")
     private static CompletableFuture<Object> hunterSpawn(Object search, Object world, Object prey, long seed, Executor executor, dev.yksir.bingomanhunt.core.SpawnRing.Preset range) {
+        return searchRing(search, world, prey, seed, executor, range.min, range.max);
+    }
+    static CompletableFuture<Object> respawnPoint(Object service, Object world, Object center, long seed) {
+        Object search = call(field(service, "spreadPlayersFactory"), "forWorld", world, seed);
+        return searchRing(search, world, center, seed, (Executor) field(service, "serverTaskExecutor"),
+                dev.yksir.bingomanhunt.core.SpawnRing.RESPAWN_MIN, dev.yksir.bingomanhunt.core.SpawnRing.RESPAWN_MAX);
+    }
+    @SuppressWarnings("unchecked")
+    private static CompletableFuture<Object> searchRing(Object search, Object world, Object prey, long seed, Executor executor, int min, int max) {
         int x = (int) call(prey, "getX"), z = (int) call(prey, "getZ");
-        boolean exact = range == dev.yksir.bingomanhunt.core.SpawnRing.Preset.EXACT;
+        boolean exact = min == max;
         var chunks = (exact ? dev.yksir.bingomanhunt.core.SpawnRing.exactPoints(x, z, seed)
-                : dev.yksir.bingomanhunt.core.SpawnRing.candidates(x, z, seed, range).stream()
+                : dev.yksir.bingomanhunt.core.SpawnRing.candidates(x, z, seed, min, max).stream()
                     .map(chunk -> new dev.yksir.bingomanhunt.core.SpawnRing.Point(chunk.x() * 16 + 8, chunk.z() * 16 + 8)).toList()).iterator();
         CompletableFuture<Object> result = new CompletableFuture<>();
         class Search implements Runnable {
@@ -85,7 +94,7 @@ public final class ManhuntSpawns {
                     if (!attempt.getClass().getSimpleName().equals("Success")) return false;
                     pos = call(attempt, "getResult");
                 }
-                if (pos == null || !dev.yksir.bingomanhunt.core.SpawnRing.safeDistance(x, z, (int) call(pos, "getX"), (int) call(pos, "getZ"), range)) return false;
+                if (pos == null || !dev.yksir.bingomanhunt.core.SpawnRing.safeDistance(x, z, (int) call(pos, "getX"), (int) call(pos, "getZ"), min, max)) return false;
                 result.complete(pos); return true;
             }
             public void run() {

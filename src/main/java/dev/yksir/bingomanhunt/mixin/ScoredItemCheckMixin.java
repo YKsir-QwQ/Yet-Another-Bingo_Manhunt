@@ -15,6 +15,8 @@ public abstract class ScoredItemCheckMixin {
     private void manhunt$attach(CallbackInfo ci) { BingoBridge.attach(this); }
     @Inject(method = "onCardCompleted", at = @At("HEAD"), cancellable = true)
     private void manhunt$noHunterBingo(@Coerce Object team, @Coerce Object card, boolean winner, @Coerce Object stalemate, CallbackInfo ci) {
-        if (BingoBridge.blockHunterBingo(team)) ci.cancel();
+        if (BingoBridge.factionCardCompleted(team, card, winner, stalemate)) ci.cancel();
     }
+    @Inject(method = "postTickCards", at = @At("HEAD"))
+    private void manhunt$nextFactionCard(CallbackInfo ci) { BingoBridge.advanceFactionCards(); }
 }

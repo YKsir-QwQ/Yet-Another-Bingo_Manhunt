@@ -50,7 +50,7 @@ final class DizzyModeTest {
         for (int i = 1; i < 5; i++) { int from = new int[]{0, 7, 14, 16, 23}[i]; int old = order[i]; order[i] = order[from]; order[from] = old; }
         match.permute(order, identity());
         assertEquals(1, match.hunterLines());
-        for (int i = 0; i < 5; i++) assertEquals(2400, match.remainingTicks(i));
+        for (int i = 0; i < 5; i++) assertEquals(ManhuntMatch.SEAL_TICKS, match.remainingTicks(i));
         assertEquals(ManhuntMatch.Winner.NONE, match.winner());
     }
     @Test void tenMinuteClockUsesActiveTicksAndResumesAtTheSavedBoundary() {

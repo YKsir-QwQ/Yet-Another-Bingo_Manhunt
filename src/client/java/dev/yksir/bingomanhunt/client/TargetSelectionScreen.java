@@ -8,16 +8,20 @@ import net.minecraft.network.chat.Component;
 public final class TargetSelectionScreen extends Screen {
     private final Screen parent;
     private int page;
-    public TargetSelectionScreen(Screen parent) { super(Component.translatable("bingo_manhunt.select")); this.parent = parent; }
+    private final boolean spectator;
+    public TargetSelectionScreen(Screen parent) { this(parent, false); }
+    public TargetSelectionScreen(Screen parent, boolean spectator) { super(Component.translatable(spectator ? "bingo_manhunt.spectate.select" : "bingo_manhunt.select")); this.parent = parent; this.spectator = spectator; }
     @Override protected void init() {
         int x = width / 2 - 110, y = 48;
         var view = ManhuntClient.view;
         if (view != null) {
-            int count = view.targets().size(), capacity = Math.max(1, (height - 120) / 24);
+            var targets = spectator ? view.spectatorTargets() : view.targets();
+            if (targets == null) targets = java.util.List.of();
+            int count = targets.size(), capacity = Math.max(1, (height - 120) / 24);
             page = Math.min(page, Math.max(0, (count - 1) / capacity));
-            for (var target : view.targets().subList(Math.min(page * capacity, count), Math.min((page + 1) * capacity, count))) {
+            for (var target : targets.subList(Math.min(page * capacity, count), Math.min((page + 1) * capacity, count))) {
                 addRenderableWidget(Button.builder(Component.literal(target.name() + (target.online() ? "" : " · 离线")), b -> {
-                    ManhuntClient.send("select", "target", target.id()); onClose();
+                    ManhuntClient.send(spectator ? "spectate" : "select", "target", target.id()); onClose();
                 }).bounds(x, y, 220, 20).build()); y += 24;
             }
             if (page > 0) addRenderableWidget(Button.builder(Component.translatable("bingo_manhunt.previous"), b -> { page--; rebuildWidgets(); }).bounds(x, height - 62, 100, 20).build());

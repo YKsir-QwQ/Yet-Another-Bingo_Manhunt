@@ -21,6 +21,7 @@ public abstract class LobbySettingGuardMixin {
             List<IText> original = tooltip.getValue(owner, property);
             if (!ManhuntSpawns.active()) return original;
             var lines = original == null ? new ArrayList<IText>() : new ArrayList<>(original);
+            lines.add((IText) NativeLobbyUi.text(Component.translatable("bingo_manhunt.disabled_in_manhunt").withColor(0xff5555)));
             lines.add((IText) NativeLobbyUi.text(Component.translatable("bingo_manhunt." + hintKey).withColor(0xff6666)));
             return lines;
         };

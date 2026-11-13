@@ -13,6 +13,17 @@ import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class StartingItemsTest {
+    @Test void starterItemsRemainExcludedAfterCopyAndRestoreWhileNewlyMadeItemsAreAllowed() {
+        var starter = new ItemStack(Items.DIAMOND_SWORD); ManhuntKeepItems.mark(starter);
+        Object wrapped = BingoAccess.construct("me.jfenn.bingo.impl.item.ItemStackImpl", new Class<?>[]{ItemStack.class}, starter.copy());
+        assertEquals(true, BingoAccess.call(wrapped, "hasCustomTag", "bingo_ignore"));
+        var old = new SimpleContainer(1); var restored = new SimpleContainer(1); old.setItem(0, starter);
+        ManhuntKeepItems.restore(restored, ManhuntKeepItems.extract(old));
+        Object returned = BingoAccess.construct("me.jfenn.bingo.impl.item.ItemStackImpl", new Class<?>[]{ItemStack.class}, restored.getItem(0));
+        assertEquals(true, BingoAccess.call(returned, "hasCustomTag", "bingo_ignore"));
+        Object crafted = BingoAccess.construct("me.jfenn.bingo.impl.item.ItemStackImpl", new Class<?>[]{ItemStack.class}, new ItemStack(Items.DIAMOND_SWORD));
+        assertEquals(false, BingoAccess.call(crafted, "hasCustomTag", "bingo_ignore"));
+    }
     @BeforeAll static void bootstrap() {
         SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
         // 26.3 binds item prototypes from loaded data packs. These tests use only the relevant components.

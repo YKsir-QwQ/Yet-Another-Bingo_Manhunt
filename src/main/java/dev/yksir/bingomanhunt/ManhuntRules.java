@@ -8,7 +8,14 @@ import net.fabricmc.loader.api.FabricLoader;
 
 /** Last selected rules, independent of disposable Bingo saves and match progress. */
 final class ManhuntRules {
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Set<String> RULE_FIELDS = java.util.Arrays.stream(ManhuntDefaults.Settings.class.getFields())
+            .map(java.lang.reflect.Field::getName).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().addSerializationExclusionStrategy(new ExclusionStrategy() {
+        public boolean shouldSkipClass(Class<?> type) { return false; }
+        public boolean shouldSkipField(FieldAttributes field) {
+            return field.getDeclaringClass() == ManhuntRuntime.Saved.class && !RULE_FIELDS.contains(field.getName());
+        }
+    }).create();
     static Path file;
     private static Path file() {
         return file == null ? FabricLoader.getInstance().getConfigDir().resolve("bingo-manhunt-rules.json") : file;
@@ -20,6 +27,11 @@ final class ManhuntRules {
             data.hunterDimension = settings.hunterDimension; data.preyDimension = settings.preyDimension;
             data.hunterItems = new ArrayList<>(settings.hunterItems); data.preyItems = new ArrayList<>(settings.preyItems);
             data.dizzy = settings.dizzy; data.shuffleMinutes = settings.shuffleMinutes;
+            data.preyFreeRespawn = settings.preyFreeRespawn;
+            data.hunterRespawnNearPrey = settings.hunterRespawnNearPrey;
+            data.teamTeleport = settings.teamTeleport;
+            data.teamChest = settings.teamChest; data.teamChestSize = settings.teamChestSize;
+            data.hunterCards = settings.hunterCards; data.preyCards = settings.preyCards;
             data.sealSeconds = settings.sealSeconds; data.sealSingle = settings.sealSingle; data.sealLines = settings.sealLines;
             data.compassSlot = settings.compassSlot; data.spawnRange = settings.spawnRange;
             data.hunterCounts = hunterCounts == null ? null : new ArrayList<>(hunterCounts);

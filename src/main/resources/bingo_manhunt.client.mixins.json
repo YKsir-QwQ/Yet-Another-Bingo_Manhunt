@@ -6,7 +6,9 @@
   "client": [
     "CardOverlayMixin",
     "SealTooltipMixin",
-    "SealRefreshMixin"
+    "SealRefreshMixin",
+    "SpectatorInputMixin",
+    "SpectatorMenuMixin"
   ],
   "injectors": {
     "defaultRequire": 1

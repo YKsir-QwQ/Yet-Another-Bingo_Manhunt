@@ -13,11 +13,18 @@ import static dev.yksir.bingomanhunt.BingoAccess.*;
 /** Uses the vanilla item/component parser, without executing a command. */
 public final class ManhuntLoadout {
     public static final List<String> DEFAULT_PREY_ITEMS = List.of(
+            starterTool("stone_axe"), starterTool("stone_pickaxe"), starterTool("stone_shovel"),
+            "minecraft:golden_carrot 16", "minecraft:oak_log 16");
+    static final List<String> LEGACY_PREY_ITEMS = List.of(
             starterTool("iron_axe"), starterTool("iron_pickaxe"), starterTool("iron_shovel"),
             "minecraft:golden_carrot 64", "minecraft:oak_log 16");
     public static final List<String> DEFAULT_HUNTER_ITEMS = java.util.stream.Stream.concat(
             java.util.stream.Stream.of(unbreakable("iron_sword")),
-            java.util.stream.Stream.concat(DEFAULT_PREY_ITEMS.stream(), java.util.stream.Stream.of(unbreakable("iron_chestplate")))).toList();
+            java.util.stream.Stream.concat(LEGACY_PREY_ITEMS.stream(), java.util.stream.Stream.of(unbreakable("iron_chestplate")))).toList();
+    static List<String> upgradePreyDefaults(List<String> items, int version) {
+        return items == null || (version < 1 && items.isEmpty()) || (version < 2 && items.equals(LEGACY_PREY_ITEMS))
+                ? DEFAULT_PREY_ITEMS : items;
+    }
     public static final int MAX_ITEMS = 32, MAX_ENTRY_LENGTH = 4096, MAX_TOTAL_LENGTH = 24000;
     private ManhuntLoadout() {}
     private static String starterTool(String id) {
@@ -60,7 +67,6 @@ public final class ManhuntLoadout {
     }
     public static void give(Object spawnService, Collection<?> players) {
         var runtime = ManhuntRuntime.current();
-        boolean preventScoring = (boolean) call(field(spawnService, "config"), "getPreventScoringSpawnKitItems");
         for (Object player : players) {
             UUID id = (UUID) call(player, "getUuid");
             if (!claimInitialKit(runtime.data, BingoBridge.gameId(), id)) continue;
@@ -70,7 +76,6 @@ public final class ManhuntLoadout {
                 ItemStack stack = parse(runtime.server, entry);
                 ManhuntKeepItems.mark(stack);
                 Object wrapped = call(singleton("me.jfenn.bingo.impl.item.ItemStackFactory"), "forStack", stack);
-                if (preventScoring) call(wrapped, "addCustomTag", "bingo_ignore");
                 call(player, "giveOrEquipStack", wrapped);
             }
         }

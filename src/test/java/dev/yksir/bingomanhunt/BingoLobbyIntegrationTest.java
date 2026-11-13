@@ -94,6 +94,69 @@ final class BingoLobbyIntegrationTest {
         assertEquals(Duration.ofMinutes(30), call(options, "getTimeLimit")); assertSame(condition, call(options, "getWinCondition"));
         assertEquals("FirstWin", call(options, "getEndGameWhen").getClass().getSimpleName());
     }
+    @Test void startingNextRoundRegeneratesFactionCardsAndPassesStartValidation() throws Exception {
+        var runtime = hunterMode(); runtime.data.hunterDifficulty = "hard";
+        var previous = BingoBridge.cards().stream().map(card -> call(card, "getId")).toList();
+        call(state, "setGameId", UUID.randomUUID());
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "STARTING_NEXT_ROUND"));
+        assertFalse(BingoBridge.lobby()); assertTrue(BingoBridge.preparingRound()); assertNull(BingoBridge.validateStart());
+        assertEquals(2, BingoBridge.cards().size());
+        assertNotEquals(previous.getFirst(), call(BingoBridge.activeCard(BingoBridge.HUNTERS), "getId"));
+        assertEquals(dev.yksir.bingomanhunt.core.BingoDifficulty.preset("hard"), call(call(BingoBridge.activeCard(BingoBridge.HUNTERS), "getOptions"), "getItemDistribution"));
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING")); assertNotNull(BingoBridge.validateStart());
+    }
+    @Test void countdownLocksSelectedTeamsAndKeepsLatecomersOutsideTheParticipantRoster() throws Exception {
+        var runtime = hunterMode();
+        UUID preselected = player("Observer"); BingoBridge.joinSpectator(preselected);
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "STARTING"));
+        BingoBridge.rememberParticipants(); assertFalse(runtime.data.participantsLocked);
+        UUID late = player("LateObserver");
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        BingoBridge.rememberParticipants(); BingoBridge.joinSpectator(late);
+        assertTrue(runtime.data.participantsLocked); assertEquals(2, runtime.data.participants.size());
+        assertFalse(runtime.isParticipant(preselected)); assertFalse(runtime.isParticipant(late));
+        assertTrue(runtime.match.prey().stream().allMatch(runtime::isParticipant));
+        var reloaded = new Gson().fromJson(new Gson().toJson(runtime.data), ManhuntRuntime.Saved.class);
+        assertEquals(runtime.data.participants, reloaded.participants); assertEquals(runtime.data.participantsGame, reloaded.participantsGame);
+    }
+    @Test void huntersAdvanceToTheirSecondIndependentCardAndKeepPreySealsButNeverWin() throws Exception {
+        var runtime = hunterMode();
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        Object hunter = BingoBridge.team(BingoBridge.HUNTERS), prey = BingoBridge.activeCard(BingoBridge.PREY);
+        Object first = BingoBridge.activeCard(BingoBridge.HUNTERS); BingoBridge.beforeObjectives(first);
+        for (int i = 0; i < 5; i++) runtime.match.hunterCapture(i);
+        assertTrue(BingoBridge.factionCardCompleted(hunter, first, true, null)); BingoBridge.advanceFactionCards();
+        Object second = BingoBridge.activeCard(BingoBridge.HUNTERS);
+        assertNotEquals(call(first, "getId"), call(second, "getId")); assertSame(prey, BingoBridge.activeCard(BingoBridge.PREY));
+        assertEquals(1, call(hunter, "countCards")); assertFalse((boolean) call(hunter, "isFinished"));
+        assertFalse(runtime.match.completed(ManhuntMatch.Role.HUNTER, 0)); assertEquals(6000, runtime.match.remainingTicks(0));
+        for (int i = 0; i < 5; i++) runtime.match.hunterCapture(i);
+        assertTrue(BingoBridge.factionCardCompleted(hunter, second, true, null)); BingoBridge.advanceFactionCards();
+        assertSame(second, BingoBridge.activeCard(BingoBridge.HUNTERS)); assertEquals(2, call(hunter, "countCards"));
+        assertFalse((boolean) call(hunter, "isFinished")); assertEquals(ManhuntMatch.Winner.NONE, runtime.match.winner());
+    }
+    @Test void preyMultipleCardsAdvanceSeparatelyAndOnlyFinalCardDelegatesVictoryToBingo() throws Exception {
+        var runtime = hunterMode(); runtime.data.preyCards = 2; BingoBridge.useFactionCards();
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        Object prey = BingoBridge.team(BingoBridge.PREY), hunter = BingoBridge.activeCard(BingoBridge.HUNTERS);
+        Object first = BingoBridge.activeCard(BingoBridge.PREY); BingoBridge.beforeObjectives(first);
+        for (int i = 0; i < 5; i++) runtime.match.preyCapture(i);
+        assertTrue(BingoBridge.factionCardCompleted(prey, first, true, null));
+        assertFalse(BingoBridge.preyHasWon(), "A queued first card must not be counted again at the timeout boundary");
+        BingoBridge.advanceFactionCards();
+        Object second = BingoBridge.activeCard(BingoBridge.PREY);
+        assertNotEquals(call(first, "getId"), call(second, "getId")); assertSame(hunter, BingoBridge.activeCard(BingoBridge.HUNTERS));
+        assertEquals(1, call(prey, "countCards")); assertFalse(runtime.match.completed(ManhuntMatch.Role.PREY, 0));
+        assertFalse(BingoBridge.factionCardCompleted(prey, second, true, null));
+    }
+    @Test void hunterDeathRespawnSearchUsesFourToSixHundredBlocksWithoutChangingTeamSpawns() throws Exception {
+        hunterMode(); var fixture = new SpawnFixture();
+        Object center = make("me.jfenn.bingo.platform.block.BlockPosition", -123, 70, 247);
+        Object point = ManhuntSpawns.respawnPoint(fixture, new World("minecraft:the_end"), center, 555).join();
+        double distance = Math.hypot((int) call(point, "getX") + 123, (int) call(point, "getZ") - 247);
+        assertTrue(distance >= 400 && distance <= 600); assertTrue(fixture.updated.isEmpty());
+        assertEquals(Set.of("minecraft:the_end"), fixture.spreadPlayersFactory.searched);
+    }
     @Test void cardModesAndFiltersSurviveRerollAndDifficultyChanges() throws Exception {
         var runtime = hunterMode();
         var hunter = call(BingoBridge.cards().getFirst(), "getOptions");
@@ -109,6 +172,11 @@ final class BingoLobbyIntegrationTest {
     @Test void rememberedRulesRestoreAfterResetAndAcrossDisposableWorldsWithoutMatchProgress() throws Exception {
         var runtime = hunterMode();
         runtime.data.dizzy = true; runtime.data.shuffleMinutes = 3; runtime.data.spawnRange = "500";
+        runtime.data.preyFreeRespawn = true; runtime.data.hunterRespawnNearPrey = true;
+        runtime.data.teamTeleport = true; runtime.data.teamChest = true; runtime.data.teamChestSize = 18;
+        runtime.data.hunterCards = 4; runtime.data.preyCards = 3; BingoBridge.useFactionCards();
+        runtime.data.chestContents.put("prey", List.of("match-only-inventory"));
+        runtime.data.participants.add(UUID.randomUUID());
         runtime.data.hunterCounts = List.of(1, 2, 3, 4, 15); runtime.data.preyCounts = List.of(5, 5, 5, 5, 5);
         call(options, "setTimeLimit", Duration.ofMinutes(42)); call(options, "setNightVision", true);
         Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 18);
@@ -124,6 +192,11 @@ final class BingoLobbyIntegrationTest {
         var nextWorld = new ManhuntRuntime.Saved(); ManhuntRules.load().apply(nextWorld);
         assertFalse(nextWorld.enabled); assertNull(nextWorld.snapshot); assertNull(nextWorld.game); assertNull(nextWorld.hunters);
         assertTrue(nextWorld.dizzy); assertEquals(3, nextWorld.shuffleMinutes); assertEquals("500", nextWorld.spawnRange);
+        assertTrue(nextWorld.preyFreeRespawn); assertTrue(nextWorld.hunterRespawnNearPrey);
+        assertTrue(nextWorld.teamTeleport); assertTrue(nextWorld.teamChest); assertEquals(18, nextWorld.teamChestSize);
+        assertEquals(4, nextWorld.hunterCards); assertEquals(3, nextWorld.preyCards);
+        assertTrue(nextWorld.chestContents.isEmpty()); assertTrue(nextWorld.participants.isEmpty());
+        assertFalse(java.nio.file.Files.readString(ManhuntRules.file).contains("match-only-inventory"));
         assertEquals(runtime.data.hunterCounts, nextWorld.hunterCounts); assertEquals(runtime.data.preyCounts, nextWorld.preyCounts);
         runtime.data = nextWorld; runtime.data.enabled = true; runtime.restoreRules(); BingoBridge.configureCards();
         assertEquals(Duration.ofMinutes(42), call(options, "getTimeLimit"));

@@ -18,7 +18,7 @@ final class DefaultLoadoutTest {
         SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
         // Item prototypes are data-pack bound in 26.3; bind the components used by this parser test.
         for (var item : List.of(Items.IRON_SWORD, Items.IRON_AXE, Items.IRON_PICKAXE, Items.IRON_SHOVEL,
-                Items.GOLDEN_CARROT, Items.OAK_LOG, Items.IRON_CHESTPLATE)) {
+                Items.STONE_AXE, Items.STONE_PICKAXE, Items.STONE_SHOVEL, Items.GOLDEN_CARROT, Items.OAK_LOG, Items.IRON_CHESTPLATE)) {
             var prototype = net.minecraft.core.component.DataComponentMap.builder()
                     .set(DataComponents.MAX_STACK_SIZE, item == Items.GOLDEN_CARROT || item == Items.OAK_LOG ? 64 : 1);
             if (item != Items.GOLDEN_CARROT && item != Items.OAK_LOG)
@@ -32,10 +32,10 @@ final class DefaultLoadoutTest {
         var prey = ManhuntLoadout.DEFAULT_PREY_ITEMS.stream().map(entry -> ManhuntLoadout.parse(registries, entry)).toList();
         assertEquals(List.of(Items.IRON_SWORD, Items.IRON_AXE, Items.IRON_PICKAXE, Items.IRON_SHOVEL,
                 Items.GOLDEN_CARROT, Items.OAK_LOG, Items.IRON_CHESTPLATE), hunters.stream().map(ItemStack::getItem).toList());
-        assertEquals(List.of(Items.IRON_AXE, Items.IRON_PICKAXE, Items.IRON_SHOVEL, Items.GOLDEN_CARROT, Items.OAK_LOG), prey.stream().map(ItemStack::getItem).toList());
+        assertEquals(List.of(Items.STONE_AXE, Items.STONE_PICKAXE, Items.STONE_SHOVEL, Items.GOLDEN_CARROT, Items.OAK_LOG), prey.stream().map(ItemStack::getItem).toList());
         var efficiency = registries.lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.EFFICIENCY);
         for (var kit : List.of(hunters, prey)) for (var stack : kit) {
-            if (stack.is(Items.GOLDEN_CARROT)) assertEquals(64, stack.getCount());
+            if (stack.is(Items.GOLDEN_CARROT)) assertEquals(kit == hunters ? 64 : 16, stack.getCount());
             else if (stack.is(Items.OAK_LOG)) assertEquals(16, stack.getCount());
             else {
                 assertEquals(1, stack.getCount()); assertTrue(stack.has(DataComponents.UNBREAKABLE));
