@@ -1,0 +1,49 @@
+package dev.yksir.bingomanhunt;
+
+import com.mojang.brigadier.StringReader;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.util.*;
+import net.minecraft.commands.arguments.item.ItemParser;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.ItemStack;
+import static dev.yksir.bingomanhunt.BingoAccess.*;
+
+/** Uses the vanilla item/component parser, without executing a command. */
+public final class ManhuntLoadout {
+    public static final int MAX_ITEMS = 32, MAX_ENTRY_LENGTH = 160;
+    private ManhuntLoadout() {}
+    public static ItemStack parse(MinecraftServer server, String entry) {
+        if (entry == null || entry.length() > MAX_ENTRY_LENGTH) throw new IllegalArgumentException("初始物品配置过长");
+        try {
+            StringReader reader = new StringReader(entry.trim());
+            var item = new ItemParser(server.registryAccess()).parse(reader);
+            reader.skipWhitespace();
+            int count = reader.canRead() ? reader.readInt() : 1;
+            reader.skipWhitespace();
+            if (reader.canRead() || count < 1 || count > 64) throw new IllegalArgumentException("物品数量必须为 1–64");
+            ItemStack stack = item.createItemStack(count);
+            if (stack.isEmpty()) throw new IllegalArgumentException("初始物品不能是空气");
+            return stack;
+        } catch (CommandSyntaxException e) { throw new IllegalArgumentException("无效的初始物品：" + entry + "；" + e.getMessage()); }
+    }
+    public static List<String> validate(MinecraftServer server, List<String> entries) {
+        if (entries == null || entries.size() > MAX_ITEMS) throw new IllegalArgumentException("每个阵营最多配置 32 项初始物品");
+        for (String entry : entries) parse(server, entry);
+        return List.copyOf(entries);
+    }
+    public static void give(Object spawnService, Collection<?> players) {
+        var runtime = ManhuntRuntime.current();
+        boolean preventScoring = (boolean) call(field(spawnService, "config"), "getPreventScoringSpawnKitItems");
+        for (Object player : players) {
+            UUID id = (UUID) call(player, "getUuid");
+            List<String> kit = BingoBridge.players(BingoBridge.HUNTERS).contains(id) ? runtime.data.hunterItems
+                    : BingoBridge.players(BingoBridge.PREY).contains(id) ? runtime.data.preyItems : List.of();
+            for (String entry : kit) {
+                ItemStack stack = parse(runtime.server, entry);
+                Object wrapped = call(singleton("me.jfenn.bingo.impl.item.ItemStackFactory"), "forStack", stack);
+                if (preventScoring) call(wrapped, "addCustomTag", "bingo_ignore");
+                call(player, "giveOrEquipStack", wrapped);
+            }
+        }
+    }
+}

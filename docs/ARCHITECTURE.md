@@ -19,11 +19,13 @@
 
 `ManhuntMatch` 管理规则状态，不读取客户端提交的完成进度。`ManhuntRuntime` 负责玩家状态、指南针、消息同步和世界文件。`BingoBridge` 将原 Mod 的任务结果映射到规则层，并复用原结算过程。`BingoAccess` 集中处理 Kotlin 内部方法的 JVM 名称与反射访问。
 
-`LobbyManhuntOption` / `NativeLobbyUi` 仅在原大厅“游戏模式”面板添加入口。`ManhuntRuntime.openOptions` 与 `/manhunt lobby` 共用模式启用和权限逻辑，向发起操作的客户端发送打开配置请求，不重建大厅、不改变世界，也不替换原大厅菜单页。
+`LobbyManhuntOption` 添加可切换的模式按钮；`NativeLobbyUi.branch` 保留普通子面板，并按当前模式显示普通或猎人控件。原大厅仅难度栏与选队栏切换为双方配置入口及两队选择，不重建整个菜单。`/manhunt lobby` 始终打开配置，`enable` / `disable` 明确切换模式。
 
-`YaclIntegrationMixin` 在原 Bingo 的 YACL builder 上追加一个“猎人游戏”分类，保留其全部已有分类。`ManhuntYaclConfig` 提供当前大厅选项与新世界默认值，Mod Menu 配置工厂复用同一个原 Bingo 配置屏幕，并在初始化后选中猎人分类。YACL Mixin 仅在客户端且库已安装时启用。
+`YaclIntegrationMixin` 在原 builder 追加三个分类，保留全部已有分类。`ManhuntYaclConfig` 提供模式、定位栏、双方独立的当前配置与新世界默认值。大厅在没有活动 Screen 时传入有效 PauseScreen 返回页，避免原 Kotlin 入口拒绝 null；客户端界面就绪后按分类名称选择目标。Mod Menu 使用同一个入口。
 
-当前大厅修改合并为一个受服务端权限校验的请求，一次验证并应用所有修改，避免保存多项时触发限流而丢失部分设置。加入阵营也沿用原 Bingo 的加入权限。追踪信息开关为世界级配置，由服务端同步到客户端。
+`ManhuntSpawns` 按阵营分组使用原安全出生点搜索，给各队正确维度的区块添加票据，并预加载两个所选维度。传送、出生点查询和票据更新均按阵营取维度。`ManhuntLoadout` 使用原版物品/组件解析器校验配置，再通过原 Bingo 自动装备接口发放，沿用初始物品不计分规则。猎人模式关闭后恢复原物资包开关。
+
+当前大厅修改合并为一个受服务端权限校验的请求，一次验证并应用所有修改，避免保存多项时触发限流而丢失部分设置。加入阵营沿用原权限，通过 TeamService 同步更新计分板与 Bingo 名单；开局核对在线玩家原生队伍，避免异步命令带来的空名单。追踪信息开关为世界级配置，由服务端同步到客户端。
 
 Bingo 2.15.1 的 `GameState` 是带小写 identifier 的类，不是大写枚举。`BingoBridge.phaseOf` 按真实 identifier 规范化状态，单元测试直接加载原 Mod 嵌套 API JAR 中的状态类覆盖八个生命周期状态。
 
@@ -31,7 +33,7 @@ Bingo 2.15.1 的 `GameState` 是带小写 identifier 的类，不是大写枚举
 
 ## 保存与依赖边界
 
-- `bingo-manhunt.json` 位于游戏世界目录，保存模式开关、定位栏设置、难度、阵营名单及规则快照。
+- `bingo-manhunt.json` 位于游戏世界目录，保存模式开关、普通模式配置快照、定位栏设置、双方难度/维度/初始物品、阵营名单及规则快照。
 - `config/bingo-manhunt.json` 保存本机新世界默认值；读取已有世界存档后，以该世界自己的设置为准。
 - `run/`、`build/`、`.gradle/` 和 IDE 文件由 `.gitignore` 排除；工具链与依赖缓存存放在仓库外。
 - 仓库保留整合包中必要依赖的版本、来源和哈希，不上传整个整合包、原 Bingo JAR、Minecraft 文件或本地世界。

@@ -64,7 +64,7 @@ final class LobbyMixinContractTest {
             assertFalse(method.name.equals("createBuilder"), "The original YACL builder must not be replaced");
             if (method.name.equals("category") && method.owner.equals("dev/isxander/yacl3/api/YetAnotherConfigLib$Builder")) appended++;
         }
-        assertEquals(1, appended, "Append one Manhunt category to the original builder");
+        assertEquals(3, appended, "Append Manhunt, hunter and prey categories to the original builder");
     }
     private static ClassNode read(String name) throws IOException {
         try (var stream = LobbyMixinContractTest.class.getClassLoader().getResourceAsStream(name + ".class")) {

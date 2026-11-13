@@ -7,7 +7,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Isolates Bingo 2.15.1's Kotlin-internal, name-mangled JVM methods. Fail loudly on API drift. */
 public final class BingoAccess {
     private BingoAccess() {}
-    private static final Map<String, List<Method>> METHODS = new ConcurrentHashMap<>();
+    private record MethodKey(Class<?> type, String name) {}
+    private static final Map<MethodKey, List<Method>> METHODS = new ConcurrentHashMap<>();
     public static Object field(Object target, String name) {
         for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass()) {
             try { Field f = c.getDeclaredField(name); f.setAccessible(true); return f.get(target); }
@@ -17,7 +18,7 @@ public final class BingoAccess {
         throw new IllegalStateException("Missing Bingo field: " + target.getClass().getName() + "." + name);
     }
     public static Object call(Object target, String name, Object... args) {
-        var candidates = METHODS.computeIfAbsent(target.getClass().getName() + ":" + name, key -> {
+        var candidates = METHODS.computeIfAbsent(new MethodKey(target.getClass(), name), key -> {
             var methods = new ArrayList<Method>();
             for (Method m : target.getClass().getMethods())
                 if (m.getName().equals(name) || m.getName().startsWith(name + "$") || m.getName().startsWith(name + "-")) methods.add(m);
@@ -53,10 +54,15 @@ public final class BingoAccess {
         try { return Class.forName(type).getConstructor(types).newInstance(args); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException("Unsupported Bingo class: " + type, e); }
     }
-    public static Object singleton(String type) {
-        try { return Class.forName(type).getField("INSTANCE").get(null); }
+    public static Object staticCall(String type, String name) {
+        try { return Class.forName(type).getMethod(name).invoke(null); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
+    public static Object staticField(String type, String name) {
+        try { return Class.forName(type).getField(name).get(null); }
+        catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+    public static Object singleton(String type) { return staticField(type, "INSTANCE"); }
     @SuppressWarnings("unchecked")
     public static List<Object> list(Object target, String property) { return (List<Object>) call(target, property); }
     @SuppressWarnings("unchecked")

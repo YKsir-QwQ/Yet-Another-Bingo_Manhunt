@@ -23,8 +23,11 @@ public final class ManhuntRuntime {
     public static final class Saved {
         int schema = 1;
         public boolean enabled;
+        String normalOptions;
         public boolean showTrackingBar = true;
         public String hunterDifficulty = "easy", preyDifficulty = "easy";
+        public String hunterDimension = "minecraft:overworld", preyDimension = "minecraft:overworld";
+        public List<String> hunterItems = new ArrayList<>(), preyItems = new ArrayList<>();
         UUID game;
         Set<UUID> hunters, prey;
         ManhuntMatch.Snapshot snapshot;
@@ -32,7 +35,8 @@ public final class ManhuntRuntime {
     public record Target(String id, String name, boolean online) {}
     public record View(boolean enabled, boolean showTrackingBar, boolean lobby, boolean mayConfigure, String phase,
                        String hunterDifficulty, String preyDifficulty, String role, String tracking, List<Target> targets,
-                       long[] seals, boolean[] completed, boolean openSelector, boolean openOptions) {}
+                       long[] seals, boolean[] completed, boolean openSelector, boolean openOptions, String configTab,
+                       String hunterDimension, String preyDimension, List<String> hunterItems, List<String> preyItems, List<String> dimensions) {}
     public final MinecraftServer server;
     public Saved data;
     public ManhuntMatch match;
@@ -47,6 +51,8 @@ public final class ManhuntRuntime {
         data.hunterDifficulty = ManhuntDefaults.get().hunterDifficulty;
         data.preyDifficulty = ManhuntDefaults.get().preyDifficulty;
         data.showTrackingBar = ManhuntDefaults.get().showTrackingBar;
+        data.hunterDimension = ManhuntDefaults.get().hunterDimension; data.preyDimension = ManhuntDefaults.get().preyDimension;
+        data.hunterItems = new ArrayList<>(ManhuntDefaults.get().hunterItems); data.preyItems = new ArrayList<>(ManhuntDefaults.get().preyItems);
         if (Files.exists(path)) {
             try (Reader reader = Files.newBufferedReader(path)) {
                 data = Objects.requireNonNull(GSON.fromJson(reader, Saved.class));
@@ -60,36 +66,94 @@ public final class ManhuntRuntime {
     public void enable() {
         BingoBridge.requireLobby();
         if (data.enabled) return;
+        data.normalOptions = BingoBridge.snapshotOptions();
         data.enabled = true;
         try { BingoBridge.configureCards(); }
-        catch (RuntimeException e) { data.enabled = false; throw e; }
+        catch (RuntimeException e) {
+            data.enabled = false;
+            BingoBridge.restoreOptions(data.normalOptions);
+            data.normalOptions = null;
+            throw e;
+        }
         save();
     }
-    public void openOptions(ServerPlayer player) {
+    public void setEnabled(boolean enabled) {
+        BingoBridge.requireLobby();
+        if (enabled == data.enabled) return;
+        if (enabled) enable();
+        else {
+            data.enabled = false;
+            try { BingoBridge.restoreOptions(data.normalOptions); }
+            catch (RuntimeException e) { data.enabled = true; throw e; }
+            data.normalOptions = null;
+            ManhuntSpawns.resetTeam(BingoBridge.HUNTERS); ManhuntSpawns.resetTeam(BingoBridge.PREY);
+            match = null; data.snapshot = null; data.game = null; ending = false;
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) removeCompass(player);
+            save();
+        }
+        BingoBridge.optionsChanged(); broadcast();
+    }
+    public void toggleMode(ServerPlayer player) {
+        setEnabled(!enabled());
+        if (player != null) {
+            player.sendSystemMessage(Component.literal(enabled() ? "已启用猎人游戏" : "已关闭猎人游戏，恢复普通 Bingo 设置"));
+            if (enabled()) send(player, false, true);
+        }
+    }
+    public void openOptions(ServerPlayer player) { openOptions(player, "mode"); }
+    public void openOptions(ServerPlayer player, String tab) {
         BingoBridge.requireLobby();
         enable();
         BingoBridge.optionsChanged();
         broadcast();
-        if (player != null) send(player, false, true);
+        if (player != null) send(player, false, true, tab);
     }
     public void setDifficulty(String role, String difficulty) {
         configure(Map.of(role, difficulty));
     }
     public void configure(Map<String, String> changes) {
         BingoBridge.requireLobby();
-        if (!enabled()) throw new IllegalStateException("请先在大厅选择猎人游戏");
+        if (!enabled() && !changes.containsKey("enabled")) throw new IllegalStateException("请先在大厅选择猎人游戏");
         for (var entry : changes.entrySet()) {
-            if (entry.getKey().equals("tracking")) {
-                if (!Set.of("true", "false").contains(entry.getValue())) throw new IllegalArgumentException("无效的追踪设置");
+            if (Set.of("hunterDimension", "preyDimension").contains(entry.getKey())) {
+                if (!ManhuntSpawns.dimensions().contains(entry.getValue())) throw new IllegalArgumentException("出生维度不存在：" + entry.getValue());
+            } else if (Set.of("hunterItems", "preyItems").contains(entry.getKey())) {
+                ManhuntLoadout.validate(server, parseItems(entry.getValue()));
+            } else if (Set.of("tracking", "enabled").contains(entry.getKey())) {
+                if (!Set.of("true", "false").contains(entry.getValue())) throw new IllegalArgumentException("无效的开关设置");
             } else if (!Set.of("hunter", "prey").contains(entry.getKey()) || !ManhuntDefaults.DIFFICULTIES.contains(entry.getValue()))
                 throw new IllegalArgumentException("无效的猎人游戏难度设置");
         }
         String hunter = changes.getOrDefault("hunter", data.hunterDifficulty), prey = changes.getOrDefault("prey", data.preyDifficulty);
         boolean regenerate = !hunter.equals(data.hunterDifficulty) || !prey.equals(data.preyDifficulty);
         data.hunterDifficulty = hunter; data.preyDifficulty = prey;
+        if (changes.containsKey("hunterDimension") && !data.hunterDimension.equals(changes.get("hunterDimension"))) {
+            ManhuntSpawns.resetTeam(BingoBridge.HUNTERS); data.hunterDimension = changes.get("hunterDimension");
+        }
+        if (changes.containsKey("preyDimension") && !data.preyDimension.equals(changes.get("preyDimension"))) {
+            ManhuntSpawns.resetTeam(BingoBridge.PREY); data.preyDimension = changes.get("preyDimension");
+        }
+        if (changes.containsKey("hunterItems")) data.hunterItems = ManhuntLoadout.validate(server, parseItems(changes.get("hunterItems")));
+        if (changes.containsKey("preyItems")) data.preyItems = ManhuntLoadout.validate(server, parseItems(changes.get("preyItems")));
         if (changes.containsKey("tracking")) data.showTrackingBar = Boolean.parseBoolean(changes.get("tracking"));
-        if (regenerate) BingoBridge.configureCards();
-        save(); BingoBridge.optionsChanged(); broadcast();
+        boolean modeChanged = changes.containsKey("enabled") && Boolean.parseBoolean(changes.get("enabled")) != enabled();
+        if (modeChanged) setEnabled(Boolean.parseBoolean(changes.get("enabled")));
+        else if (regenerate && enabled()) BingoBridge.configureCards();
+        save();
+        if (!modeChanged) { BingoBridge.optionsChanged(); broadcast(); }
+    }
+    private static List<String> parseItems(String json) {
+        List<String> items = new ArrayList<>();
+        JsonParser.parseString(json).getAsJsonArray().forEach(item -> items.add(item.getAsString()));
+        return items;
+    }
+    public String validateRoleSettings() {
+        try {
+            for (String dimension : List.of(data.hunterDimension, data.preyDimension))
+                if (!ManhuntSpawns.dimensions().contains(dimension)) return "出生维度不存在：" + dimension;
+            ManhuntLoadout.validate(server, data.hunterItems); ManhuntLoadout.validate(server, data.preyItems);
+            return null;
+        } catch (IllegalArgumentException e) { return e.getMessage(); }
     }
     public void broadcast() {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) send(player, false);
@@ -168,12 +232,17 @@ public final class ManhuntRuntime {
             } else if (action.equals("join") && BingoBridge.lobby() && enabled()) {
                 String role = obj.get("role").getAsString();
                 if (role.equals("hunter") || role.equals("prey")) join(player, role);
-            } else if (action.equals("open_options") || action.equals("enable") || action.equals("configure")) {
+            } else if (action.equals("open_options") || action.equals("enable") || action.equals("set_enabled") || action.equals("configure")) {
                 if (!BingoBridge.mayConfigure(player.getUUID())) {
                     player.sendSystemMessage(Component.literal("你没有修改 Bingo 大厅选项的权限")); return;
                 }
                 if (action.equals("open_options")) { openOptions(player); return; }
-                if (action.equals("enable")) { enable(); BingoBridge.optionsChanged(); broadcast(); return; }
+                if (action.equals("enable")) { setEnabled(true); return; }
+                if (action.equals("set_enabled")) {
+                    String value = obj.get("enabled").getAsString();
+                    if (!Set.of("true", "false").contains(value)) throw new IllegalArgumentException("无效的模式设置");
+                    setEnabled(Boolean.parseBoolean(value)); return;
+                }
                 BingoBridge.requireLobby();
                 Map<String, String> changes = new HashMap<>();
                 obj.getAsJsonObject("changes").entrySet().forEach(entry -> changes.put(entry.getKey(), entry.getValue().getAsString()));
@@ -187,10 +256,9 @@ public final class ManhuntRuntime {
     public void join(ServerPlayer player, String role) {
         if (!enabled() || !BingoBridge.lobby()) throw new IllegalStateException("只能在原 Bingo 赛前大厅选择阵营");
         if (!BingoBridge.mayJoin(player.getUUID())) throw new IllegalStateException("你没有加入 Bingo 阵营的权限");
-        String command = "join " + (role.equals("hunter") ? "red" : "blue") + " " + player.getUUID();
-        // The server validates the requested role above; no client-supplied command text is executed.
-        var parsed = server.getCommands().getDispatcher().parse(command, server.createCommandSourceStack());
-        server.getCommands().performCommand(parsed, command);
+        if (!Set.of("hunter", "prey").contains(role)) throw new IllegalArgumentException("阵营只能是 hunter 或 prey");
+        BingoBridge.join(player.getUUID(), role.equals("hunter") ? BingoBridge.HUNTERS : BingoBridge.PREY);
+        broadcast();
         player.sendSystemMessage(Component.literal(role.equals("hunter") ? "已选择猎人（红队）" : "已选择猎物（蓝队）"));
     }
     public void ensureCompass(ServerPlayer player) {
@@ -228,10 +296,15 @@ public final class ManhuntRuntime {
     public void send(ServerPlayer player, boolean openSelector) {
         send(player, openSelector, false);
     }
-    private void send(ServerPlayer player, boolean openSelector, boolean openOptions) {
+    private void send(ServerPlayer player, boolean openSelector, boolean openOptions) { send(player, openSelector, openOptions, "mode"); }
+    private void send(ServerPlayer player, boolean openSelector, boolean openOptions, String configTab) {
         if (!ServerPlayNetworking.canSend(player, ManhuntPayload.TYPE)) return;
         String role = "spectator", tracking = "";
         var targets = new ArrayList<Target>(); long[] seals = new long[25]; boolean[] completed = new boolean[25];
+        if (enabled() && BingoBridge.lobby()) {
+            role = BingoBridge.players(BingoBridge.HUNTERS).contains(player.getUUID()) ? "hunter"
+                    : BingoBridge.players(BingoBridge.PREY).contains(player.getUUID()) ? "prey" : "spectator";
+        }
         if (match != null) {
             role = match.hunters().contains(player.getUUID()) ? "hunter" : match.eliminated().contains(player.getUUID()) ? "eliminated" : match.prey().contains(player.getUUID()) ? "prey" : "spectator";
             if (role.equals("hunter")) {
@@ -248,7 +321,8 @@ public final class ManhuntRuntime {
         }
         ServerPlayNetworking.send(player, new ManhuntPayload(GSON.toJson(new View(enabled(), data.showTrackingBar,
                 BingoBridge.lobby(), BingoBridge.mayConfigure(player.getUUID()), BingoBridge.phase(), data.hunterDifficulty,
-                data.preyDifficulty, role, tracking, targets, seals, completed, openSelector, openOptions))));
+                data.preyDifficulty, role, tracking, targets, seals, completed, openSelector, openOptions, configTab,
+                data.hunterDimension, data.preyDimension, data.hunterItems, data.preyItems, ManhuntSpawns.dimensions()))));
     }
     public void setTrackingBar(boolean visible) {
         configure(Map.of("tracking", Boolean.toString(visible)));

@@ -15,7 +15,7 @@ public final class BingoBridge {
     private static final IdentityHashMap<Object, Map<String, Object>> blocked = new IdentityHashMap<>();
     private BingoBridge() {}
     public static void attach(Object instance) { checker = instance; configuredGame = null; }
-    public static void detach() { checker = null; configuredGame = null; blocked.clear(); }
+    public static void detach() { checker = null; configuredGame = null; blocked.clear(); ManhuntSpawns.detach(); }
     public static boolean available() { return checker != null; }
     public static Object state() { return field(checker, "state"); }
     public static String phase() { return available() ? phaseOf(call(state(), "getState")) : "UNINITIALIZED"; }
@@ -50,6 +50,70 @@ public final class BingoBridge {
         Object permission = call(singleton("me.jfenn.bingo.common.Permission"), getter);
         return handle != null && (boolean) call(field(checker, "permission"), "hasPermission", handle, permission);
     }
+    private static Object teamService() { return field(field(checker, "gameService"), "teamService"); }
+    /** Joins through Bingo's service on the server thread, without dispatching an asynchronous command. */
+    public static void join(UUID uuid, String id) {
+        requireLobby();
+        if (!Set.of(HUNTERS, PREY).contains(id)) throw new IllegalArgumentException("无效的猎人游戏阵营");
+        Object handle = call(field(checker, "playerManager"), "getPlayer", uuid);
+        if (handle == null) throw new IllegalStateException("玩家不在当前 Bingo 服务器中");
+        Object service = teamService();
+        Object template = team(id);
+        if (template == null) {
+            Object preset = null;
+            for (var entry : map(field(service, "data"), "getTeamPresets").entrySet())
+                if (id.equals(call(entry.getKey(), "getId"))) preset = entry.getValue();
+            if (preset == null) throw new IllegalStateException("Bingo 缺少阵营预设：" + id);
+            template = call(staticField("me.jfenn.bingo.common.team.BingoTeam", "Companion"), "fromPreset", id, preset);
+        }
+        call(service, "joinTeam", handle, template);
+        refreshRosters();
+        Object actual = call(service, "getPlayerTeam", handle);
+        if (actual == null || !id.equals(teamId(actual)) || !players(id).contains(uuid))
+            throw new IllegalStateException("Bingo 未能保存选队，请重新选择阵营");
+        assignCards();
+    }
+    /** Reconcile online scoreboard membership before validating Start, including vanilla /team changes. */
+    public static void refreshRosters() {
+        Object service = teamService();
+        for (Object handle : (Collection<?>) call(field(checker, "playerManager"), "getPlayers")) {
+            UUID uuid = (UUID) call(handle, "getUuid");
+            Object actual = call(service, "getPlayerTeam", handle);
+            for (Object candidate : teams())
+                if (candidate != actual) call(candidate, "removePlayer", uuid);
+            if (actual != null) call(actual, "addPlayer", call(handle, "getProfile"));
+        }
+    }
+    static String rosterError() {
+        refreshRosters();
+        int hunters = players(HUNTERS).size(), prey = players(PREY).size();
+        if (hunters == 0 || prey == 0) return "猎人和猎物阵营都至少需要一名玩家（猎人：" + hunters + "，猎物：" + prey + "）";
+        for (Object t : teams())
+            if (!List.of(HUNTERS, PREY).contains(teamId(t)) && !((Collection<?>) call(t, "getPlayers")).isEmpty())
+                return "仅可加入红队（猎人）或蓝队（猎物），其他玩家请选择旁观";
+        return null;
+    }
+    public static String snapshotOptions() {
+        Object serializer = call(staticField("me.jfenn.bingo.common.options.BingoOptions", "Companion"), "serializer");
+        return (String) call(staticCall("me.jfenn.bingo.common.utils.JsonKt", "getJson"), "encodeToString", serializer, field(checker, "options"));
+    }
+    public static void restoreOptions(String saved) {
+        Object previous;
+        if (saved == null) {
+            // 0.1.2 did not retain pre-Manhunt settings. Restore only the fields that it replaced.
+            previous = construct("me.jfenn.bingo.common.options.BingoOptions", new Class<?>[]{});
+        } else {
+            Object serializer = call(staticField("me.jfenn.bingo.common.options.BingoOptions", "Companion"), "serializer");
+            previous = call(staticCall("me.jfenn.bingo.common.utils.JsonKt", "getJson"), "decodeFromString", serializer, saved);
+        }
+        Object options = field(checker, "options");
+        for (String property : List.of("Cards", "WinCondition", "EndGameWhen", "TeamAutoShuffle", "TimeLimit"))
+            call(options, "set" + property, call(previous, "get" + property));
+        for (String property : List.of("PlayerKit", "TeamKit"))
+            call(options, "set" + property, call(previous, "is" + property));
+        configuredGame = null;
+        call(field(checker, "cardService"), "createInitialCards");
+    }
     public static void configureCards() {
         var runtime = ManhuntRuntime.current();
         if (configuring || runtime == null || !runtime.enabled() || !available() || !phase().equals("PREGAME")) return;
@@ -68,6 +132,7 @@ public final class BingoBridge {
         call(options, "setWinCondition", construct("me.jfenn.bingo.api.options.BingoWinCondition$Cards", new Class<?>[]{int.class}, 1));
         call(options, "setEndGameWhen", singleton("me.jfenn.bingo.api.options.EndWhen$FirstWin"));
         call(options, "setTeamAutoShuffle", false);
+        call(options, "setPlayerKit", false); call(options, "setTeamKit", false);
         call(options, "setTimeLimit", (Object) null);
         Object service = field(checker, "cardService");
         List<Object> cardOptions = list(options, "getCards");
@@ -104,11 +169,13 @@ public final class BingoBridge {
         var runtime = ManhuntRuntime.current();
         if (runtime == null || !runtime.enabled()) return null;
         if (!lobby()) return "请在 Bingo 大厅中开始猎人游戏";
-        if (players(HUNTERS).isEmpty() || players(PREY).isEmpty()) return "猎人和猎物阵营都至少需要一名玩家";
-        for (Object t : teams())
-            if (!List.of(HUNTERS, PREY).contains(teamId(t)) && !((Collection<?>) call(t, "getPlayers")).isEmpty())
-                return "仅可加入红队（猎人）或蓝队（猎物），其他玩家请选择旁观";
+        String error = rosterError();
+        if (error != null) return error;
+        String settingsError = runtime.validateRoleSettings();
+        if (settingsError != null) return settingsError;
         if (!Objects.equals(configuredGame, gameId())) configureCards();
+        Object options = field(checker, "options");
+        call(options, "setTeamAutoShuffle", false); call(options, "setPlayerKit", false); call(options, "setTeamKit", false);
         assignCards(); return null;
     }
     public static void cardsReset() { configuredGame = null; configureCards(); }

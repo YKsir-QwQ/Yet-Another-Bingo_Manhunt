@@ -5,7 +5,6 @@ import dev.yksir.bingomanhunt.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.*;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
 import net.fabricmc.loader.api.FabricLoader;
@@ -32,16 +31,23 @@ public final class ManhuntClient implements ClientModInitializer {
             view = GSON.fromJson(packet.json(), ManhuntRuntime.View.class);
             if (hasYacl()) ManhuntYaclConfig.onServerState();
             if (view.openSelector()) context.client().gui.setScreen(new TargetSelectionScreen(context.client().gui.screen()));
-            else if (view.openOptions()) context.client().gui.setScreen(openConfig(context.client().gui.screen()));
+            else if (view.openOptions()) {
+                try { context.client().gui.setScreen(openConfig(context.client().gui.screen(), view.configTab())); }
+                catch (RuntimeException e) {
+                    ManhuntMod.LOG.error("Could not open the Bingo Manhunt config tab", e);
+                    if (context.client().player != null) context.client().player.sendSystemMessage(
+                            Component.literal("无法打开猎人配置：" + e.getMessage()));
+                }
+            }
         }));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { view = null; pendingSettings.clear(); });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (hasYacl()) ManhuntYaclConfig.focusIfRequested(client.gui.screen());
             if (pendingSettings.isEmpty() || client.getConnection() == null) return;
             JsonObject changes = new JsonObject(); pendingSettings.forEach(changes::addProperty); pendingSettings.clear();
             JsonObject request = new JsonObject(); request.addProperty("action", "configure"); request.add("changes", changes);
             ClientPlayNetworking.send(new ManhuntPayload(GSON.toJson(request)));
         });
-        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> { if (hasYacl()) ManhuntYaclConfig.focusIfRequested(screen); });
     }
     public static void send(String action, String key, String value) {
         JsonObject request = new JsonObject(); request.addProperty("action", action); request.addProperty(key, value);
@@ -54,8 +60,9 @@ public final class ManhuntClient implements ClientModInitializer {
         pendingSettings.put(setting, value);
     }
     private static boolean hasYacl() { return FabricLoader.getInstance().isModLoaded("yet_another_config_lib_v3"); }
-    public static Screen openConfig(Screen parent) {
-        if (hasYacl()) return ManhuntYaclConfig.open(parent, true);
+    public static Screen openConfig(Screen parent) { return openConfig(parent, "mode"); }
+    public static Screen openConfig(Screen parent, String tab) {
+        if (hasYacl()) return ManhuntYaclConfig.open(parent, tab);
         return new AlertScreen(() -> Minecraft.getInstance().gui.setScreen(parent),
                 Component.translatable("bingo_manhunt.config"), Component.translatable("bingo_manhunt.missing_yacl"));
     }

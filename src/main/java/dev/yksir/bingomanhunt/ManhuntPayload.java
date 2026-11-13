@@ -9,6 +9,6 @@ import net.minecraft.resources.Identifier;
 public record ManhuntPayload(String json) implements CustomPacketPayload {
     public static final Type<ManhuntPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath("bingo_manhunt", "state"));
     public static final StreamCodec<RegistryFriendlyByteBuf, ManhuntPayload> CODEC = StreamCodec.ofMember(
-            (value, buf) -> buf.writeUtf(value.json, 16384), buf -> new ManhuntPayload(buf.readUtf(16384)));
+            (value, buf) -> buf.writeUtf(value.json, 65536), buf -> new ManhuntPayload(buf.readUtf(65536)));
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 }

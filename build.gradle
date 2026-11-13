@@ -29,6 +29,7 @@ dependencies {
     testImplementation sourceSets.client.output
     testRuntimeOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.3.21'
     testRuntimeOnly 'org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.11.0'
+    testRuntimeOnly 'org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.11.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 java {
@@ -40,7 +41,17 @@ tasks.withType(AbstractArchiveTask).configureEach {
     reproducibleFileOrder = true
 }
 tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
-tasks.named('test') { useJUnitPlatform() }
+// Fabric normally loads Bingo's nested API jar. Plain JUnit needs it explicitly.
+def extractBingoTestApi = tasks.register('extractBingoTestApi', Copy) {
+    from { zipTree(configurations.runtimeClasspath.files.find { it.name == 'mHeNceaH-2tozmqV3.jar' }) }
+    include 'META-INF/jars/bingo-api-2.15.1.jar'
+    into layout.buildDirectory.dir('test-bingo')
+}
+tasks.named('test') {
+    useJUnitPlatform()
+    dependsOn extractBingoTestApi
+    classpath += files(layout.buildDirectory.file('test-bingo/META-INF/jars/bingo-api-2.15.1.jar'))
+}
 processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') { expand version: project.version }

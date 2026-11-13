@@ -67,6 +67,13 @@ public final class ManhuntMod implements ModInitializer {
                 catch (IllegalStateException e) { throw error(e.getMessage()); }
                 c.getSource().sendSuccess(() -> Component.literal("已打开原大厅中的猎人游戏选项卡"), true); return 1;
             }));
+            for (String mode : List.of("enable", "disable"))
+                root.then(literal(mode).requires(ManhuntMod::operator).executes(c -> {
+                    try { requireRuntime().setEnabled(mode.equals("enable")); }
+                    catch (IllegalStateException e) { throw error(e.getMessage()); }
+                    c.getSource().sendSuccess(() -> Component.literal(mode.equals("enable") ? "已启用猎人游戏" : "已关闭猎人游戏，恢复普通 Bingo 设置"), true);
+                    return 1;
+                }));
             root.then(literal("join").then(argument("role", StringArgumentType.word())
                     .suggests((c, b) -> { b.suggest("hunter"); b.suggest("prey"); return b.buildFuture(); })
                     .executes(c -> {

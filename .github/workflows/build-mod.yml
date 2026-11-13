@@ -93,7 +93,9 @@ jobs:
 
           适用于 Minecraft 26.3、Fabric Loader 0.19.5+、Fabric API 0.165.0+26.3，依赖 Yet Another Bingo 2.15.1+mc26.3。客户端和服务端均需安装。
 
-          配置界面使用 Yet Another Config Lib 3.9.7+26.3-fabric，并适配 Mod Menu 21.0.0。保持在原 Bingo 大厅，通过“猎人游戏”按钮或 `/manhunt lobby` 打开原 YACL 配置中的猎人游戏分类。
+          配置界面使用 Yet Another Config Lib 3.9.7+26.3-fabric，并适配 Mod Menu 21.0.0。在原 Bingo 大厅切换猎人游戏；分别配置双方初始物品、出生维度和难度，直接点击猎人/猎物按钮选队。模式按钮再次点击关闭，`/manhunt lobby` 重新打开配置。
+
+          本次修复游戏中打开配置的空返回页、模式无法取消、异步选队后开局读到空名单的问题。原 YACL 分类与普通大厅控件保留。
 
           此构建已通过编译、规则测试和 JAR 结构检查；不代表已经通过 Minecraft 客户端启动或多人实测。请先备份测试世界，并参考仓库 docs/VALIDATION.md。
           EOF

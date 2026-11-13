@@ -12,6 +12,8 @@ public final class ManhuntDefaults {
     public static final class Settings {
         public String hunterDifficulty = "easy", preyDifficulty = "easy";
         public boolean showTrackingBar = true;
+        public String hunterDimension = "minecraft:overworld", preyDimension = "minecraft:overworld";
+        public List<String> hunterItems = List.of(), preyItems = List.of();
     }
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("bingo-manhunt.json");
@@ -28,6 +30,10 @@ public final class ManhuntDefaults {
             if (loaded != null) {
                 if (loaded.hunterDifficulty == null || !DIFFICULTIES.contains(loaded.hunterDifficulty)) loaded.hunterDifficulty = "easy";
                 if (loaded.preyDifficulty == null || !DIFFICULTIES.contains(loaded.preyDifficulty)) loaded.preyDifficulty = "easy";
+                if (loaded.hunterDimension == null) loaded.hunterDimension = "minecraft:overworld";
+                if (loaded.preyDimension == null) loaded.preyDimension = "minecraft:overworld";
+                if (loaded.hunterItems == null) loaded.hunterItems = List.of();
+                if (loaded.preyItems == null) loaded.preyItems = List.of();
                 settings = loaded;
             }
         } catch (IOException | JsonParseException e) { ManhuntMod.LOG.error("Cannot read Manhunt defaults", e); }

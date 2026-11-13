@@ -37,6 +37,50 @@ public final class NativeLobbyUi {
                 component, position, null, text(label.get()), labelProperty, 0f, null, null, activeProperty, null, null,
                 width, height, permission, callback, defaults, null);
     }
+    public static void title(Object component, Vector3d position, double width, Component title) {
+        invoke(MENU + "TitlePanelKt", "registerTitlePanel$default", new Class<?>[]{type(MENU + "MenuComponent"), Vector3d.class,
+                        double.class, double.class, type("me.jfenn.bingo.platform.text.IText"), type(MENU + "Property"),
+                        type("me.jfenn.bingo.platform.text.ITextFactory"), int.class, Object.class},
+                component, position, width, 0d, text(title), null, null, (1 << 2) | (1 << 4) | (1 << 5), null);
+    }
+    @SuppressWarnings("unchecked")
+    public static int entityCount(Object component) { return ((java.util.List<?>) BingoAccess.field(component, "entities")).size(); }
+    /** Preserve the original controls in a child, and switch children without reconstructing the lobby. */
+    @SuppressWarnings("unchecked")
+    public static void branch(Object parent, int from, BooleanSupplier useReplacement, Consumer<Object> build) {
+        Object original, replacement;
+        try {
+            Object scope = BingoAccess.call(parent, "getKoinScope");
+            var constructor = type(MENU + "MenuComponent").getConstructors()[0];
+            original = constructor.newInstance(scope); replacement = constructor.newInstance(scope);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        // Build first: a failed add-on control must leave the original entity list intact.
+        build.accept(replacement);
+        var entities = (java.util.List<Object>) BingoAccess.field(parent, "entities");
+        var transferred = new java.util.ArrayList<>(entities.subList(from, entities.size()));
+        ((java.util.List<Object>) BingoAccess.field(original, "entities")).addAll(transferred);
+        entities.subList(from, entities.size()).clear();
+        Object[] selected = {null};
+        Consumer<Object> select = tracker -> {
+            Object next = useReplacement.getAsBoolean() ? replacement : original;
+            if (selected[0] != next) {
+                if (selected[0] != null) BingoAccess.call(selected[0], "despawn");
+                selected[0] = next; BingoAccess.call(next, "markDirty");
+            }
+        };
+        listen(parent, "getOnTick", tracker -> { select.accept(tracker); BingoAccess.call(selected[0], "tick", tracker); });
+        listen(parent, "getOnUpdate", tracker -> { select.accept(tracker); BingoAccess.call(selected[0], "spawn", tracker); });
+        listen(parent, "getOnDespawn", unit -> {
+            BingoAccess.call(original, "despawn"); BingoAccess.call(replacement, "despawn"); selected[0] = null;
+        });
+    }
+    private static void listen(Object component, String getter, Consumer<Object> callback) {
+        Object listener = BingoAccess.call(component, getter);
+        try {
+            listener.getClass().getMethod("invoke", type("kotlin.jvm.functions.Function1")).invoke(listener,
+                    function1(value -> { callback.accept(value); return BingoAccess.singleton("kotlin.Unit"); }));
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
     public static ServerPlayer player(Object handle) {
         var runtime = ManhuntRuntime.current();
         return runtime == null ? null : runtime.server.getPlayerList().getPlayer((java.util.UUID) BingoAccess.call(handle, "getUuid"));
