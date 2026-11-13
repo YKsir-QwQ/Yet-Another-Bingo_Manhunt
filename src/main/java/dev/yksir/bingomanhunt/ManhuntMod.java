@@ -37,6 +37,9 @@ public final class ManhuntMod implements ModInitializer {
                     if (runtime != null) runtime.request(context.player(), packet.json());
                 }));
         ServerLifecycleEvents.SERVER_STARTING.register(ManhuntRuntime::start);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            var runtime = ManhuntRuntime.current(); if (runtime != null) { runtime.rememberRules(); runtime.save(); }
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ManhuntRuntime.stop());
         ServerLifecycleEvents.AFTER_SAVE.register((server, flush, force) -> {
             var runtime = ManhuntRuntime.current(); if (runtime != null) runtime.save();

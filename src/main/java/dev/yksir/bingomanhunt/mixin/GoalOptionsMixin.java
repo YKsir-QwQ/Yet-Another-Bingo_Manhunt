@@ -18,5 +18,11 @@ public abstract class GoalOptionsMixin {
     @Inject(method = "setGoal", at = @At("RETURN"))
     private void manhunt$sharedGoal(@Coerce Object card, @Coerce Object goal, CallbackInfo ci) {
         BingoBridge.syncGoal(card);
+        var runtime = ManhuntRuntime.current(); if (runtime != null) runtime.rememberRules();
+    }
+    @Inject(method = {"setWinConditionInternal", "toggleCardMode", "toggleKeepInventory", "togglePreviewCard",
+            "toggleElytra", "toggleNightVision", "togglePvp", "toggleUnlockRecipes", "setTimeLimit", "setCardFilter"}, at = @At("RETURN"))
+    private void manhunt$remember(CallbackInfo ci) {
+        var runtime = ManhuntRuntime.current(); if (runtime != null) runtime.rememberRules();
     }
 }

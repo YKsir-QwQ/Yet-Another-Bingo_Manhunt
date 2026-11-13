@@ -29,7 +29,8 @@
     "StartingItemRespawnMixin",
     "CountdownTitleMixin",
     "GoalOptionsMixin",
-    "TimeoutResultMixin"
+    "TimeoutResultMixin",
+    "RuleMemoryMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -15,7 +15,11 @@ public final class BingoBridge {
     private static boolean finishingTimeout;
     private static final IdentityHashMap<Object, Map<String, Object>> blocked = new IdentityHashMap<>();
     private BingoBridge() {}
-    public static void attach(Object instance) { checker = instance; configuredGame = null; }
+    public static void attach(Object instance) {
+        checker = instance; configuredGame = null;
+        var runtime = ManhuntRuntime.current();
+        if (runtime != null && phase().equals("PREGAME")) runtime.restoreRules();
+    }
     public static void detach() { checker = null; configuredGame = null; blocked.clear(); ManhuntSpawns.detach(); }
     public static boolean available() { return checker != null; }
     public static Object state() { return field(checker, "state"); }
@@ -98,6 +102,16 @@ public final class BingoBridge {
         Object serializer = call(staticField("me.jfenn.bingo.common.options.BingoOptions", "Companion"), "serializer");
         return (String) call(staticCall("me.jfenn.bingo.common.utils.JsonKt", "getJson"), "encodeToString", serializer, field(checker, "options"));
     }
+    public static void applyRules(String saved) {
+        Object serializer = call(staticField("me.jfenn.bingo.common.options.BingoOptions", "Companion"), "serializer");
+        Object previous = call(staticCall("me.jfenn.bingo.common.utils.JsonKt", "getJson"), "decodeFromString", serializer, saved);
+        call(field(checker, "options"), "copyFrom", previous);
+    }
+    private static Object copyCardOptions(Object options) {
+        Object serializer = call(staticField("me.jfenn.bingo.common.options.BingoCardOptions", "Companion"), "serializer");
+        Object json = staticCall("me.jfenn.bingo.common.utils.JsonKt", "getJson");
+        return call(json, "decodeFromString", serializer, call(json, "encodeToString", serializer, options));
+    }
     public static void restoreOptions(String saved) {
         Object previous;
         if (saved == null) {
@@ -121,13 +135,12 @@ public final class BingoBridge {
         configuring = true;
         try {
             Object options = field(checker, "options");
-            Object hunterOptions = newOptions(runtime.data.hunterDifficulty, runtime.data.hunterCounts);
-            Object preyOptions = newOptions(runtime.data.preyDifficulty, runtime.data.preyCounts);
             List<Object> previous = list(options, "getCards");
-            if (!previous.isEmpty()) {
-                Object goal = call(previous.getFirst(), "getGoal");
-                call(hunterOptions, "setGoal", goal); call(preyOptions, "setGoal", goal);
-            }
+            Object hunterOptions = previous.isEmpty() ? newOptions(runtime.data.hunterDifficulty, runtime.data.hunterCounts) : copyCardOptions(previous.getFirst());
+            Object preyOptions = previous.isEmpty() ? newOptions(runtime.data.preyDifficulty, runtime.data.preyCounts) : copyCardOptions(previous.get(Math.min(1, previous.size() - 1)));
+            call(hunterOptions, "setItemDistribution", runtime.counts("hunter"));
+            call(preyOptions, "setItemDistribution", runtime.counts("prey"));
+            call(hunterOptions, "setLockoutMode", false); call(preyOptions, "setLockoutMode", false);
             // Start with one independent card per faction; native multi-card play may append cards.
             call(options, "setCards", new ArrayList<>(List.of(hunterOptions, preyOptions)));
         } finally { configuring = false; }
@@ -173,6 +186,7 @@ public final class BingoBridge {
         if (error != null) return error;
         String settingsError = runtime.validateRoleSettings();
         if (settingsError != null) return settingsError;
+        runtime.rememberRules();
         if (!Objects.equals(configuredGame, gameId())) configureCards();
         Object options = field(checker, "options");
         call(options, "setTeamAutoShuffle", false); call(options, "setPlayerKit", false); call(options, "setTeamKit", false);
@@ -181,6 +195,10 @@ public final class BingoBridge {
         assignCards(); return null;
     }
     public static void cardsReset() { configuredGame = null; configureCards(); }
+    public static void restoreRulesAfterReset() {
+        var runtime = ManhuntRuntime.current();
+        if (runtime != null && available()) runtime.restoreRules();
+    }
     public static boolean rerollFromLobby() {
         if (!ManhuntSpawns.active() || !lobby()) return false;
         call(state(), "resetSeed", java.util.concurrent.ThreadLocalRandom.current().nextLong());

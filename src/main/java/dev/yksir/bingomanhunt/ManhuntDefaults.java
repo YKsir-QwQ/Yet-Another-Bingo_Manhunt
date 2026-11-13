@@ -17,7 +17,14 @@ public final class ManhuntDefaults {
         public boolean sealSingle = true, sealLines = true;
         public String spawnRange = "200_400";
         public String hunterDimension = "minecraft:overworld", preyDimension = "minecraft:overworld";
-        public List<String> hunterItems = List.of(), preyItems = List.of();
+        public List<String> hunterItems = ManhuntLoadout.DEFAULT_HUNTER_ITEMS, preyItems = ManhuntLoadout.DEFAULT_PREY_ITEMS;
+        public int loadoutDefaultsVersion;
+        void upgradeDefaultLoadout() {
+            if (loadoutDefaultsVersion >= 1) return;
+            if (hunterItems == null || hunterItems.isEmpty()) hunterItems = ManhuntLoadout.DEFAULT_HUNTER_ITEMS;
+            if (preyItems == null || preyItems.isEmpty()) preyItems = ManhuntLoadout.DEFAULT_PREY_ITEMS;
+            loadoutDefaultsVersion = 1;
+        }
     }
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("bingo-manhunt.json");
@@ -28,7 +35,7 @@ public final class ManhuntDefaults {
         return DIFFICULTIES.get((DIFFICULTIES.indexOf(difficulty) + 1) % DIFFICULTIES.size());
     }
     public static void load() {
-        if (!Files.exists(FILE)) return;
+        if (!Files.exists(FILE)) { settings.upgradeDefaultLoadout(); return; }
         try (Reader reader = Files.newBufferedReader(FILE)) {
             Settings loaded = GSON.fromJson(reader, Settings.class);
             if (loaded != null) {
@@ -42,11 +49,13 @@ public final class ManhuntDefaults {
                 if (loaded.preyDimension == null) loaded.preyDimension = "minecraft:overworld";
                 if (loaded.hunterItems == null) loaded.hunterItems = List.of();
                 if (loaded.preyItems == null) loaded.preyItems = List.of();
+                loaded.upgradeDefaultLoadout();
                 settings = loaded;
             }
         } catch (IOException | JsonParseException e) { ManhuntMod.LOG.error("Cannot read Manhunt defaults", e); }
     }
     public static void save() {
+        settings.upgradeDefaultLoadout();
         try {
             Files.createDirectories(FILE.getParent());
             Path temp = FILE.resolveSibling("bingo-manhunt.json.tmp");

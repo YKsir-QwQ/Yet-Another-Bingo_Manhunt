@@ -120,6 +120,10 @@ public final class ManhuntRenderProbe implements ModInitializer {
         Class<?> runtimeClass = type("dev.yksir.bingomanhunt.ManhuntRuntime");
         Field current = runtimeClass.getDeclaredField("current"); current.setAccessible(true);
         Object previousRuntime = current.get(null);
+        Field rulesFile = type("dev.yksir.bingomanhunt.ManhuntRules").getDeclaredField("file"); rulesFile.setAccessible(true);
+        Object previousRulesFile = rulesFile.get(null);
+        var probeRules = java.nio.file.Files.createTempDirectory("manhunt-rules-probe");
+        rulesFile.set(null, probeRules.resolve("rules.json"));
         Class<?> bridge = type("dev.yksir.bingomanhunt.BingoBridge");
         Field checker = bridge.getDeclaredField("checker"); checker.setAccessible(true); Object previousChecker = checker.get(null);
         try {
@@ -152,6 +156,17 @@ public final class ManhuntRenderProbe implements ModInitializer {
             Object condition = make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 3);
             call(service, "setWinCondition", condition);
             if (!condition.equals(call(options, "getWinCondition"))) throw new IllegalStateException("More win condition blocked");
+            Field remembered = saved.getClass().getDeclaredField("rulesOptions"); remembered.setAccessible(true);
+            String selectedRules = (String) remembered.get(saved);
+            if (selectedRules == null || !java.nio.file.Files.exists(probeRules.resolve("rules.json"))) throw new IllegalStateException("Rules were not saved immediately");
+            call(state, "setState", type("me.jfenn.bingo.api.state.GameState").getField("PLAYING").get(null));
+            call(service, "setTimeLimit", 1);
+            if (!selectedRules.equals(remembered.get(saved))) throw new IllegalStateException("In-game changes replaced next-round rules");
+            call(state, "reset");
+            if (!java.time.Duration.ofMinutes(30).equals(call(options, "getTimeLimit")) || !condition.equals(call(options, "getWinCondition")))
+                throw new IllegalStateException("Real reset did not restore remembered lobby rules");
+            call(state, "setState", type("me.jfenn.bingo.api.state.GameState").getField("PREGAME").get(null));
+            System.out.println("MANHUNT_RULE_MEMORY_OK immediate persistence, gameplay isolation, transformed BingoState.reset");
             Object end = call(options, "getEndGameWhen"), stalemate = call(options, "getStalemateBehavior");
             Object allWin = type("me.jfenn.bingo.api.options.EndWhen$AllWin").getField("INSTANCE").get(null);
             Object otherStalemate = Arrays.stream(type("me.jfenn.bingo.api.options.StalemateBehavior").getEnumConstants()).filter(value -> value != stalemate).findFirst().orElseThrow();
@@ -174,7 +189,10 @@ public final class ManhuntRenderProbe implements ModInitializer {
             saved.getClass().getField("enabled").set(saved, false);
             if (!Boolean.TRUE.equals(reasonHook.invoke(results, timer))) throw new IllegalStateException("Normal timer result changed");
             System.out.println("MANHUNT_SETTINGS_OK goals, time, More, locked end/stalemate/spacing, normal settings, timeout result");
-        } finally { current.set(null, previousRuntime); checker.set(null, previousChecker); }
+        } finally {
+            current.set(null, previousRuntime); checker.set(null, previousChecker); rulesFile.set(null, previousRulesFile);
+            java.nio.file.Files.deleteIfExists(probeRules.resolve("rules.json")); java.nio.file.Files.delete(probeRules);
+        }
     }
     static void setView(long seconds) throws Exception {
         String json = "{\"enabled\":true,\"phase\":\"PLAYING\",\"seals\":[" + seconds + ",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}";
@@ -258,6 +276,42 @@ public final class ManhuntRenderProbe implements ModInitializer {
         }
         type("dev.yksir.bingomanhunt.client.ManhuntClient").getField("view").set(null, null);
     }
+    void iconFont() throws Exception {
+        Object glyph = type("dev.yksir.bingomanhunt.ManhuntUiText").getMethod("dizzyGlyph").invoke(null);
+        Object codec = type("net.minecraft.network.chat.ComponentSerialization").getField("CODEC").get(null);
+        Object ops = type("com.mojang.serialization.JsonOps").getField("INSTANCE").get(null);
+        Object encoded = call(call(codec, "encodeStart", ops, glyph), "getOrThrow");
+        Object decoded = call(call(codec, "parse", ops, encoded), "getOrThrow");
+        Object font = call(call(decoded, "getStyle"), "getFont");
+        if (!font.equals(call(call(glyph, "getStyle"), "getFont"))) throw new IllegalStateException("Icon font lost in packet serialization");
+        Object nativeText = type("dev.yksir.bingomanhunt.NativeLobbyUi").getMethod("text", type("net.minecraft.network.chat.Component")).invoke(null, glyph);
+        if (!font.equals(call(call(call(nativeText, "getValue"), "getStyle"), "getFont"))) throw new IllegalStateException("Icon font lost in native display text");
+        Object source = proxy("net.minecraft.server.packs.PackResources", (p, m, args) -> m.getName().equals("packId") ? "manhunt-probe" : null);
+        Object stream = proxy("net.minecraft.server.packs.resources.IoSupplier", (p, m, args) -> loader.getResourceAsStream("assets/bingo_manhunt/font/icons.json"));
+        Object resource = make("net.minecraft.server.packs.resources.Resource", source, stream);
+        Method loadStack = type("net.minecraft.client.gui.font.FontManager").getDeclaredMethod("loadResourceStack", List.class, type("net.minecraft.resources.Identifier"));
+        loadStack.setAccessible(true);
+        List<?> builders = (List<?>) loadStack.invoke(null, List.of(resource), call(font, "id"));
+        if (builders.size() != 2) throw new IllegalStateException("Minecraft rejected the complete font definition: " + builders);
+        Object resources = proxy("net.minecraft.server.packs.resources.ResourceManager", (p, m, args) -> {
+            if (m.getName().equals("open")) {
+                var input = loader.getResourceAsStream("assets/" + args[0].toString().replace(':', '/'));
+                if (input == null) throw new java.io.FileNotFoundException(args[0].toString());
+                return input;
+            }
+            return null;
+        });
+        boolean found = false;
+        for (Object builder : builders) {
+            Object definition = call(call(builder, "getSecond"), "definition");
+            if (!call(call(definition, "type"), "getSerializedName").equals("bitmap")) continue;
+            Object provider = call(definition, "load", resources);
+            if (call(provider, "getGlyph", "𖦹".codePointAt(0)) == null) throw new IllegalStateException("Bitmap has no spiral glyph");
+            call(provider, "close"); found = true;
+        }
+        if (!found) throw new IllegalStateException("No bitmap provider in loaded font");
+        System.out.println("MANHUNT_ICON_FONT_OK packet, native display, full FontManager definition, actual bitmap glyph");
+    }
     public void onInitialize() {
         try {
             loader = getClass().getClassLoader();
@@ -274,6 +328,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
             }
             privacy(); settings();
             if (FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT")) {
+                iconFont();
                 Object category = type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("category").invoke(null);
                 List<?> groups = ((List<?>) call(category, "groups")).stream().filter(group -> {
                     try { return !((List<?>) call(group, "options")).isEmpty(); }

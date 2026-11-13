@@ -26,6 +26,8 @@ public final class ManhuntRuntime {
         int schema = 1;
         public boolean enabled;
         String normalOptions;
+        String rulesOptions;
+        Boolean locatorBar;
         public boolean dizzy;
         public int shuffleMinutes = 10;
         public int sealSeconds = 120, compassSlot = 9;
@@ -33,7 +35,8 @@ public final class ManhuntRuntime {
         public String spawnRange = "200_400";
         public String hunterDifficulty = "easy", preyDifficulty = "easy";
         public String hunterDimension = "minecraft:overworld", preyDimension = "minecraft:overworld";
-        public List<String> hunterItems = new ArrayList<>(), preyItems = new ArrayList<>();
+        public List<String> hunterItems = new ArrayList<>(ManhuntLoadout.DEFAULT_HUNTER_ITEMS), preyItems = new ArrayList<>(ManhuntLoadout.DEFAULT_PREY_ITEMS);
+        public int loadoutDefaultsVersion;
         public List<Integer> hunterCounts, preyCounts;
         List<String> hunterObjectives, preyObjectives;
         UUID hunterCard, preyCard;
@@ -42,6 +45,12 @@ public final class ManhuntRuntime {
         Set<UUID> kitGranted = new HashSet<>();
         Set<UUID> hunters, prey;
         ManhuntMatch.Snapshot snapshot;
+        void upgradeDefaultLoadout() {
+            if (loadoutDefaultsVersion >= 1) return;
+            if (hunterItems == null || hunterItems.isEmpty()) hunterItems = new ArrayList<>(ManhuntLoadout.DEFAULT_HUNTER_ITEMS);
+            if (preyItems == null || preyItems.isEmpty()) preyItems = new ArrayList<>(ManhuntLoadout.DEFAULT_PREY_ITEMS);
+            loadoutDefaultsVersion = 1;
+        }
     }
     public record Target(String id, String name, boolean online) {}
     public record View(boolean enabled, boolean showTrackingBar, boolean lobby, boolean mayConfigure, String phase,
@@ -59,6 +68,7 @@ public final class ManhuntRuntime {
     public final Map<String, List<Integer>> tierDrafts = new HashMap<>();
     private boolean ending;
     private int lastSave;
+    private String rememberedProfile;
     private ManhuntRuntime(MinecraftServer server) {
         this.server = server;
         path = server.getWorldPath(LevelResource.ROOT).resolve("bingo-manhunt.json");
@@ -72,6 +82,8 @@ public final class ManhuntRuntime {
         data.spawnRange = ManhuntDefaults.get().spawnRange;
         data.hunterDimension = ManhuntDefaults.get().hunterDimension; data.preyDimension = ManhuntDefaults.get().preyDimension;
         data.hunterItems = new ArrayList<>(ManhuntDefaults.get().hunterItems); data.preyItems = new ArrayList<>(ManhuntDefaults.get().preyItems);
+        var remembered = ManhuntRules.load();
+        if (remembered != null) remembered.apply(data);
         if (Files.exists(path)) {
             try (Reader reader = Files.newBufferedReader(path)) {
                 data = Objects.requireNonNull(GSON.fromJson(reader, Saved.class));
@@ -82,29 +94,32 @@ public final class ManhuntRuntime {
                 if (data.spawnRange == null || java.util.Arrays.stream(dev.yksir.bingomanhunt.core.SpawnRing.Preset.values()).noneMatch(p -> p.id.equals(data.spawnRange))) data.spawnRange = "200_400";
             } catch (IOException | RuntimeException e) { throw new IllegalStateException("Cannot read " + path, e); }
         }
+        data.upgradeDefaultLoadout();
     }
     public static void start(MinecraftServer server) { current = new ManhuntRuntime(server); }
-    public static void stop() { if (current != null) current.save(); current = null; BingoBridge.detach(); }
+    // Bingo deletes disposable saves during SERVER_STOPPED. Writing here would recreate their directory.
+    public static void stop() { current = null; BingoBridge.detach(); }
     public boolean enabled() { return data.enabled; }
     public void enable() {
         BingoBridge.requireLobby();
         if (data.enabled) return;
         data.normalOptions = BingoBridge.snapshotOptions();
         data.enabled = true;
-        try { BingoBridge.configureCards(); }
+        try { restoreRules(); BingoBridge.configureCards(); }
         catch (RuntimeException e) {
             data.enabled = false;
             BingoBridge.restoreOptions(data.normalOptions);
             data.normalOptions = null;
             throw e;
         }
-        save();
+        rememberRules(); save();
     }
     public void setEnabled(boolean enabled) {
         BingoBridge.requireLobby();
         if (enabled == data.enabled) return;
         if (enabled) enable();
         else {
+            rememberRules();
             data.enabled = false;
             try { BingoBridge.restoreOptions(data.normalOptions); }
             catch (RuntimeException e) { data.enabled = true; throw e; }
@@ -188,6 +203,7 @@ public final class ManhuntRuntime {
         boolean modeChanged = changes.containsKey("enabled") && Boolean.parseBoolean(changes.get("enabled")) != enabled();
         if (modeChanged) setEnabled(Boolean.parseBoolean(changes.get("enabled")));
         else if (regenerate && enabled()) { BingoBridge.configureCards(); BingoBridge.refreshCards(); }
+        rememberRules();
         save();
         if (!modeChanged) { BingoBridge.optionsChanged(); broadcast(); }
     }
@@ -231,6 +247,7 @@ public final class ManhuntRuntime {
             if (match != null) { match = null; data.snapshot = null; data.game = null; data.hunterObjectives = null; data.preyObjectives = null; ending = false; }
             // Restore the selected mode when reopening a saved Bingo lobby.
             if (BingoBridge.cards().size() != 2) BingoBridge.configureCards();
+            if (server.getTickCount() % 20 == 0) rememberRules();
         } else if (phase.equals("PLAYING")) {
             ensureMatch();
             if (match.winner() == ManhuntMatch.Winner.HUNTERS && !ending) {
@@ -419,7 +436,22 @@ public final class ManhuntRuntime {
         boolean visible = !locatorBarEnabled();
         for (var level : server.getAllLevels()) level.getGameRules().set(
                 net.minecraft.world.level.gamerules.GameRules.LOCATOR_BAR, visible, server);
+        data.locatorBar = visible;
+        rememberRules(); save();
         BingoBridge.optionsChanged();
+    }
+    public void rememberRules() {
+        if (!enabled() || !BingoBridge.available() || !BingoBridge.phase().equals("PREGAME")) return;
+        data.rulesOptions = BingoBridge.snapshotOptions();
+        String profile = GSON.toJson(ManhuntRules.capture(data));
+        if (!profile.equals(rememberedProfile)) { ManhuntRules.save(data); rememberedProfile = profile; }
+    }
+    public void restoreRules() {
+        if (!enabled()) return;
+        if (data.rulesOptions != null) BingoBridge.applyRules(data.rulesOptions);
+        if (data.locatorBar != null && server != null)
+            for (var level : server.getAllLevels()) level.getGameRules().set(
+                    net.minecraft.world.level.gamerules.GameRules.LOCATOR_BAR, data.locatorBar, server);
     }
     public void save() {
         if (match != null) data.snapshot = match.snapshot();

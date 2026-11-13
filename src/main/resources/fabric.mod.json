@@ -3,6 +3,7 @@
   "id": "bingo_manhunt",
   "version": "${version}",
   "name": "Yet Another Bingo_Manhunt",
+  "icon": "assets/bingo_manhunt/icon.png",
   "description": "Hunters versus explorers: tracking compasses, separate Bingo cards and timed tile seals.",
   "environment": "*",
   "entrypoints": {

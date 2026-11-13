@@ -32,6 +32,7 @@ dependencies {
     testImplementation 'org.ow2.asm:asm-tree:9.9'
     testImplementation sourceSets.client.output
     testRuntimeOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.3.21'
+    testRuntimeOnly 'org.jetbrains.kotlin:kotlin-reflect:2.3.21'
     testRuntimeOnly 'org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.11.0'
     testRuntimeOnly 'org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.11.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

@@ -43,10 +43,15 @@ Bingo 2.15.1 的 `GameState` 是带小写 identifier 的类，不是大写枚举
 
 眩晕模式用无固定点的随机排列重排每张卡的 entries；保留卡片 ID、seed、ticks、options，以及原 objective 对象和进度映射。规则数组采用同一排列同步，封印按猎物任务移动。通过原 CardViewService 更新卡片并触发 CardShuffledEvent；不调用会重新生成任务的原 shuffleCard。时钟复用持久化的 active ticks，按可配置分钟数 × 1200 tick 触发，默认 12000 tick。
 
+`ManhuntUiText` 使用自带 bitmap 字体；字体提供器类型必须使用原版枚举名 `bitmap` / `reference`，不能添加 `minecraft:` 前缀。Fabric 探针通过完整 FontManager 字体定义解析，再使用实际 PNG 位图加载器验证字形，另核对文字序列化保留字体。Mod 图标及来源说明随 JAR 打包。
+
 ## 保存与依赖边界
 
 - `bingo-manhunt.json` 位于游戏世界目录，保存模式开关、普通模式配置快照、眩晕开关、双方难度/S-A-B-C-D 数量/维度/初始物品、阵营名单及规则快照。
-- `config/bingo-manhunt.json` 保存本机新世界默认值；读取已有世界存档后，以该世界自己的设置为准。
+- `config/bingo-manhunt.json` 保存本机默认值；没有规则记忆时用于初始化。
+- `config/bingo-manhunt-rules.json` 只保存最后选择的规则，不包含玩家、卡片 ID、死亡和封印。原 OptionsService 变更、赛前周期检查及开始游戏前自动记忆；退出模式前也保存。新大厅按记忆初始化，BingoState.reset 后恢复完整原生选项；卡片重新生成时复制原有卡片模式/筛选并应用各阵营难度。
+- 附属世界状态在 SERVER_STOPPING 保存，SERVER_STOPPED 只清理引用，避免 Bingo 删除临时存档后又创建其目录。每局世界重建与旧地形关闭/删除继续由原 Bingo 实现管理。
+- 默认初始物品的版本号用于一次性迁移旧空配置；之后玩家可主动清空。非空自定义装备不被默认装备覆盖。
 - `run/`、`build/`、`.gradle/` 和 IDE 文件由 `.gitignore` 排除；工具链与依赖缓存存放在仓库外。
 - 仓库保留整合包中必要依赖的版本、来源和哈希，不上传整个整合包、原 Bingo JAR、Minecraft 文件或本地世界。
 - 原 Mod 公共 API 无法覆盖全部玩法，因此当前依赖内部实现；元数据严格固定 Bingo 版本，升级时需复核注入点与 JVM 签名。

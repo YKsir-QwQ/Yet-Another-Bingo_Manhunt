@@ -109,7 +109,8 @@ public final class ManhuntYaclConfig {
                 .initial(0).controller(option -> IntegerFieldControllerBuilder.create(option).min(0).max(25))
                 .minimumNumberOfEntries(5).maximumNumberOfEntries(5).available(canEdit()).build(), ManhuntYaclConfig::canEdit);
         var items = track(ListOption.<String>createBuilder().name(text("starting_items")).description(OptionDescription.of(text("items_hint")))
-                .binding(java.util.List.of(), () -> view() == null ? java.util.List.of() : hunter ? view().hunterItems() : view().preyItems(),
+                .binding(hunter ? ManhuntLoadout.DEFAULT_HUNTER_ITEMS : ManhuntLoadout.DEFAULT_PREY_ITEMS,
+                        () -> view() == null ? hunter ? ManhuntLoadout.DEFAULT_HUNTER_ITEMS : ManhuntLoadout.DEFAULT_PREY_ITEMS : hunter ? view().hunterItems() : view().preyItems(),
                         value -> ManhuntClient.configure(role + "Items", new Gson().toJson(value)))
                 .initial("minecraft:bread 16").controller(StringControllerBuilder::create).maximumNumberOfEntries(ManhuntLoadout.MAX_ITEMS).available(canEdit()).build(), ManhuntYaclConfig::canEdit);
         return ConfigCategory.createBuilder().name(text(role + "_config")).group(current.build()).group(counts).group(items).build();

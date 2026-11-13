@@ -12,18 +12,33 @@ import static dev.yksir.bingomanhunt.BingoAccess.*;
 
 /** Uses the vanilla item/component parser, without executing a command. */
 public final class ManhuntLoadout {
+    public static final List<String> DEFAULT_PREY_ITEMS = List.of(
+            starterTool("iron_axe"), starterTool("iron_pickaxe"), starterTool("iron_shovel"),
+            "minecraft:golden_carrot 64", "minecraft:oak_log 16");
+    public static final List<String> DEFAULT_HUNTER_ITEMS = java.util.stream.Stream.concat(
+            java.util.stream.Stream.of(unbreakable("iron_sword")),
+            java.util.stream.Stream.concat(DEFAULT_PREY_ITEMS.stream(), java.util.stream.Stream.of(unbreakable("iron_chestplate")))).toList();
     public static final int MAX_ITEMS = 32, MAX_ENTRY_LENGTH = 4096, MAX_TOTAL_LENGTH = 24000;
     private ManhuntLoadout() {}
+    private static String starterTool(String id) {
+        return "{\"id\":\"minecraft:" + id + "\",\"count\":1,\"components\":{\"minecraft:unbreakable\":{},\"minecraft:enchantments\":{\"minecraft:efficiency\":5}}}";
+    }
+    private static String unbreakable(String id) {
+        return "{\"id\":\"minecraft:" + id + "\",\"count\":1,\"components\":{\"minecraft:unbreakable\":{}}}";
+    }
     public static ItemStack parse(MinecraftServer server, String entry) {
+        return parse(server.registryAccess(), entry);
+    }
+    static ItemStack parse(net.minecraft.core.HolderLookup.Provider registries, String entry) {
         if (entry == null || entry.length() > MAX_ENTRY_LENGTH) throw new IllegalArgumentException("初始物品配置过长");
         try {
             if (entry.trim().startsWith("{")) {
-                ItemStack stack = ItemStack.CODEC.parse(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), JsonParser.parseString(entry)).getOrThrow();
+                ItemStack stack = ItemStack.CODEC.parse(registries.createSerializationContext(JsonOps.INSTANCE), JsonParser.parseString(entry)).getOrThrow();
                 if (stack.isEmpty() || stack.getCount() < 1 || stack.getCount() > 64) throw new IllegalArgumentException("物品数量必须为 1–64");
                 return stack;
             }
             StringReader reader = new StringReader(entry.trim());
-            var item = new ItemParser(server.registryAccess()).parse(reader);
+            var item = new ItemParser(registries).parse(reader);
             reader.skipWhitespace();
             int count = reader.canRead() ? reader.readInt() : 1;
             reader.skipWhitespace();

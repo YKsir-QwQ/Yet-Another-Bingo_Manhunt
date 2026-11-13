@@ -1,0 +1,5 @@
+The addon icon is adapted from the Yet Another Bingo icon by its contributors.
+Upstream source: https://gitlab.com/horrificdev/bingo/-/blob/main/common/src/main/resources/yet-another-minecraft-bingo/icon.png
+Upstream license: GNU LGPL version 3 (see ICON-LICENSE.txt).
+Modifications: added red Minecraft-style pixel lettering “Manhunt” at the bottom right; resized/redrawn with image generation.
+The icon identifies this independent addon and does not imply upstream endorsement.

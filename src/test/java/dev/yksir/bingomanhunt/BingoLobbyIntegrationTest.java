@@ -20,10 +20,12 @@ final class BingoLobbyIntegrationTest {
     @TempDir Path directory;
     private ManhuntRuntime previous;
     private boolean installedRuntime;
+    private Path previousRulesFile;
     private final Map<UUID, Object> handles = new LinkedHashMap<>();
     private final Map<Object, Object> scoreboard = new HashMap<>();
 
     @BeforeEach void lobby() throws Exception {
+        previousRulesFile = ManhuntRules.file; ManhuntRules.file = directory.resolve("remembered-rules.json");
         state = decode("me.jfenn.bingo.common.state.BingoState", "{\"options\":{},\"isLobbyMode\":true}");
         call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PREGAME"));
         options = call(state, "getOptions");
@@ -61,6 +63,7 @@ final class BingoLobbyIntegrationTest {
         BingoBridge.attach(new Fixture(state, options, playerManager, game, new Cards(), new Objectives(), eventBus));
     }
     @AfterEach void detach() throws Exception {
+        ManhuntRules.file = previousRulesFile;
         BingoBridge.detach();
         if (installedRuntime) setCurrent(previous);
     }
@@ -76,6 +79,7 @@ final class BingoLobbyIntegrationTest {
             public boolean shouldSkipField(FieldAttributes field) { return field.getDeclaringClass() == ManhuntRuntime.class && !field.getName().equals("data"); }
         }).create().fromJson("{\"data\":{\"enabled\":true}}", ManhuntRuntime.class);
         runtime.match = new ManhuntMatch(Set.of(hunter), Set.of(prey)); runtime.data.game = BingoBridge.gameId();
+        runtime.data.hunterItems = List.of(); runtime.data.preyItems = List.of(); runtime.data.loadoutDefaultsVersion = 1;
         Field path = ManhuntRuntime.class.getDeclaredField("path"); path.setAccessible(true); path.set(runtime, directory.resolve("bingo-manhunt.json"));
         setCurrent(runtime); BingoBridge.configureCards(); return runtime;
     }
@@ -89,6 +93,49 @@ final class BingoLobbyIntegrationTest {
         for (Object card : BingoBridge.cards()) assertEquals(17, call(call(call(card, "getOptions"), "getGoal"), "getItems"));
         assertEquals(Duration.ofMinutes(30), call(options, "getTimeLimit")); assertSame(condition, call(options, "getWinCondition"));
         assertEquals("FirstWin", call(options, "getEndGameWhen").getClass().getSimpleName());
+    }
+    @Test void cardModesAndFiltersSurviveRerollAndDifficultyChanges() throws Exception {
+        var runtime = hunterMode();
+        var hunter = call(BingoBridge.cards().getFirst(), "getOptions");
+        var prey = call(BingoBridge.cards().get(1), "getOptions");
+        call(hunter, "setHiddenItemsMode", true); call(prey, "setInventoryMode", true);
+        String oldFilter = call(hunter, "getItemFilter").toString();
+        runtime.data.hunterDifficulty = "hard";
+        assertTrue(BingoBridge.rerollFromLobby());
+        assertEquals(true, call(call(BingoBridge.cards().getFirst(), "getOptions"), "isHiddenItemsMode"));
+        assertEquals(true, call(call(BingoBridge.cards().get(1), "getOptions"), "isInventoryMode"));
+        assertEquals(oldFilter, call(call(BingoBridge.cards().getFirst(), "getOptions"), "getItemFilter").toString());
+    }
+    @Test void rememberedRulesRestoreAfterResetAndAcrossDisposableWorldsWithoutMatchProgress() throws Exception {
+        var runtime = hunterMode();
+        runtime.data.dizzy = true; runtime.data.shuffleMinutes = 3; runtime.data.spawnRange = "500";
+        runtime.data.hunterCounts = List.of(1, 2, 3, 4, 15); runtime.data.preyCounts = List.of(5, 5, 5, 5, 5);
+        call(options, "setTimeLimit", Duration.ofMinutes(42)); call(options, "setNightVision", true);
+        Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 18);
+        call(call(BingoBridge.cards().getFirst(), "getOptions"), "setGoal", goal); BingoBridge.syncGoal(BingoBridge.cards().getFirst());
+        call(call(BingoBridge.cards().getFirst(), "getOptions"), "setConsumeItemsMode", true);
+        runtime.rememberRules();
+        call(state, "reset"); call(options, "setTimeLimit", (Object) null); call(options, "setNightVision", false);
+        call(options, "setCards", new ArrayList<>(List.of(newOptionsForTest())));
+        BingoBridge.restoreRulesAfterReset(); BingoBridge.cardsReset();
+        assertEquals(Duration.ofMinutes(42), call(options, "getTimeLimit")); assertEquals(true, call(options, "isNightVision"));
+        assertEquals(true, call(call(BingoBridge.cards().getFirst(), "getOptions"), "isConsumeItemsMode"));
+        assertEquals(18, call(call(call(BingoBridge.cards().getFirst(), "getOptions"), "getGoal"), "getItems"));
+        var nextWorld = new ManhuntRuntime.Saved(); ManhuntRules.load().apply(nextWorld);
+        assertFalse(nextWorld.enabled); assertNull(nextWorld.snapshot); assertNull(nextWorld.game); assertNull(nextWorld.hunters);
+        assertTrue(nextWorld.dizzy); assertEquals(3, nextWorld.shuffleMinutes); assertEquals("500", nextWorld.spawnRange);
+        assertEquals(runtime.data.hunterCounts, nextWorld.hunterCounts); assertEquals(runtime.data.preyCounts, nextWorld.preyCounts);
+        runtime.data = nextWorld; runtime.data.enabled = true; runtime.restoreRules(); BingoBridge.configureCards();
+        assertEquals(Duration.ofMinutes(42), call(options, "getTimeLimit"));
+        assertEquals(List.of(1, 2, 3, 4, 15), call(call(BingoBridge.cards().getFirst(), "getOptions"), "getItemDistribution"));
+    }
+    private Object newOptionsForTest() { return construct("me.jfenn.bingo.common.options.BingoCardOptions", new Class<?>[]{}); }
+    @Test void stoppedCallbackDoesNotRecreateABingoSaveDeletedByUpstream() throws Exception {
+        var runtime = hunterMode(); runtime.save();
+        java.nio.file.Files.delete(directory.resolve("bingo-manhunt.json"));
+        ManhuntRuntime.stop();
+        assertFalse(java.nio.file.Files.exists(directory.resolve("bingo-manhunt.json")));
+        assertNull(ManhuntRuntime.current());
     }
     @Test void rerollRefreshesBothIndependentDifficultiesWithoutChangingTargetOrTimer() throws Exception {
         var runtime = hunterMode(); runtime.data.hunterDifficulty = "hard"; runtime.data.preyDifficulty = "easy";
