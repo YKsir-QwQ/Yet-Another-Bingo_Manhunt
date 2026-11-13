@@ -74,7 +74,7 @@ public final class ManhuntSpawns {
                 });
             } else future = (CompletableFuture<Map<Object, Object>>) call(spread, "spreadAsync", teams, distance);
             futures.add(future.thenAcceptAsync(positions -> positions.forEach((key, pos) -> {
-                Object team = BingoBridge.team(key instanceof String id ? id : call(key, "getId").toString());
+                Object team = BingoBridge.team(teamKeyId(key));
                 if (team != null) call(service, "onSpawnpointUpdated", team, pos);
             }), executor));
         }

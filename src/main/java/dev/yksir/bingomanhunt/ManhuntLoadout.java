@@ -1,6 +1,8 @@
 package dev.yksir.bingomanhunt;
 
 import com.mojang.brigadier.StringReader;
+import com.google.gson.*;
+import com.mojang.serialization.JsonOps;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.*;
 import net.minecraft.commands.arguments.item.ItemParser;
@@ -10,11 +12,16 @@ import static dev.yksir.bingomanhunt.BingoAccess.*;
 
 /** Uses the vanilla item/component parser, without executing a command. */
 public final class ManhuntLoadout {
-    public static final int MAX_ITEMS = 32, MAX_ENTRY_LENGTH = 160;
+    public static final int MAX_ITEMS = 32, MAX_ENTRY_LENGTH = 4096, MAX_TOTAL_LENGTH = 24000;
     private ManhuntLoadout() {}
     public static ItemStack parse(MinecraftServer server, String entry) {
         if (entry == null || entry.length() > MAX_ENTRY_LENGTH) throw new IllegalArgumentException("初始物品配置过长");
         try {
+            if (entry.trim().startsWith("{")) {
+                ItemStack stack = ItemStack.CODEC.parse(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), JsonParser.parseString(entry)).getOrThrow();
+                if (stack.isEmpty() || stack.getCount() < 1 || stack.getCount() > 64) throw new IllegalArgumentException("物品数量必须为 1–64");
+                return stack;
+            }
             StringReader reader = new StringReader(entry.trim());
             var item = new ItemParser(server.registryAccess()).parse(reader);
             reader.skipWhitespace();
@@ -28,8 +35,13 @@ public final class ManhuntLoadout {
     }
     public static List<String> validate(MinecraftServer server, List<String> entries) {
         if (entries == null || entries.size() > MAX_ITEMS) throw new IllegalArgumentException("每个阵营最多配置 32 项初始物品");
+        if (entries.stream().mapToInt(e -> e == null ? MAX_TOTAL_LENGTH + 1 : e.length()).sum() > MAX_TOTAL_LENGTH)
+            throw new IllegalArgumentException("初始物品组件数据过多，请减少物品或组件");
         for (String entry : entries) parse(server, entry);
         return List.copyOf(entries);
+    }
+    public static String serialize(MinecraftServer server, ItemStack stack) {
+        return ItemStack.CODEC.encodeStart(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), stack).getOrThrow().toString();
     }
     public static void give(Object spawnService, Collection<?> players) {
         var runtime = ManhuntRuntime.current();

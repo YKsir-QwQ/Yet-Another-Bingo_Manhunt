@@ -62,7 +62,7 @@ public final class BingoBridge {
         if (template == null) {
             Object preset = null;
             for (var entry : map(field(service, "data"), "getTeamPresets").entrySet())
-                if (id.equals(call(entry.getKey(), "getId"))) preset = entry.getValue();
+                if (id.equals(teamKeyId(entry.getKey()))) preset = entry.getValue();
             if (preset == null) throw new IllegalStateException("Bingo 缺少阵营预设：" + id);
             template = call(staticField("me.jfenn.bingo.common.team.BingoTeam", "Companion"), "fromPreset", id, preset);
         }
@@ -120,8 +120,8 @@ public final class BingoBridge {
         configuring = true;
         try {
             Object options = field(checker, "options");
-            Object hunterOptions = newOptions(runtime.data.hunterDifficulty);
-            Object preyOptions = newOptions(runtime.data.preyDifficulty);
+            Object hunterOptions = newOptions(runtime.data.hunterDifficulty, runtime.data.hunterCounts);
+            Object preyOptions = newOptions(runtime.data.preyDifficulty, runtime.data.preyCounts);
             // Exactly two independent cards, never lockout/inventory/replace-goals mode.
             call(options, "setCards", new ArrayList<>(List.of(hunterOptions, preyOptions)));
         } finally { configuring = false; }
@@ -145,16 +145,9 @@ public final class BingoBridge {
         // Hunt objectives are processed first: a simultaneous capture seals before prey scoring.
         assignCards(); configuredGame = gameId();
     }
-    private static Object newOptions(String difficulty) {
+    static Object newOptions(String difficulty, List<Integer> custom) {
         Object options = construct("me.jfenn.bingo.common.options.BingoCardOptions", new Class<?>[]{});
-        List<Integer> distribution = switch (difficulty) {
-            case "medium" -> List.of(0, 0, 3, 10, 12);
-            case "hard" -> List.of(0, 1, 5, 10, 9);
-            case "extreme" -> List.of(0, 5, 7, 7, 6);
-            case "impossible" -> List.of(5, 7, 6, 5, 2);
-            default -> List.of(0, 0, 0, 9, 16);
-        };
-        call(options, "setItemDistribution", distribution);
+        call(options, "setItemDistribution", dev.yksir.bingomanhunt.core.BingoDifficulty.effective(difficulty, custom));
         return options;
     }
     public static void assignCards() {

@@ -134,6 +134,29 @@ final class BingoLobbyIntegrationTest {
             return CompletableFuture.completedFuture(positions);
         }
     }
+    @Test void nativePageBranchesDisposeBothChildrenAndKeepOriginalCallbacks() throws Exception {
+        Object koin = make("me.jfenn.bingo.koin.core.Koin");
+        Object scope = call(call(koin, "getScopeRegistry"), "getRootScope");
+        Object component = make("me.jfenn.bingo.common.menu.MenuComponent", scope);
+        int[] closed = {0, 0};
+        var function = Class.forName("kotlin.jvm.functions.Function1");
+        Object originalClose = Proxy.newProxyInstance(function.getClassLoader(), new Class<?>[]{function}, (p, m, a) -> {
+            if (m.getName().equals("invoke")) { closed[0]++; return singleton("kotlin.Unit"); }
+            return null;
+        });
+        call(component, "getOnDespawn").getClass().getMethod("invoke", function).invoke(call(component, "getOnDespawn"), originalClose);
+        NativeLobbyUi.branchWhole(component, () -> true, replacement -> {
+            try {
+                Object replacementClose = Proxy.newProxyInstance(function.getClassLoader(), new Class<?>[]{function}, (p, m, a) -> {
+                    if (m.getName().equals("invoke")) { closed[1]++; return singleton("kotlin.Unit"); }
+                    return null;
+                });
+                Object event = call(replacement, "getOnDespawn"); event.getClass().getMethod("invoke", function).invoke(event, replacementClose);
+            } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        });
+        call(component, "despawn");
+        assertArrayEquals(new int[]{1, 1}, closed, "Leaving the menu must clean both pages without losing original lifecycle callbacks");
+    }
     private UUID player(String name) throws Exception {
         UUID id = UUID.randomUUID();
         Object profile = make("me.jfenn.bingo.platform.player.PlayerProfile", id, name);

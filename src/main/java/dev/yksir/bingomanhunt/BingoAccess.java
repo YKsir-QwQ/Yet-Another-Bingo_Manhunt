@@ -54,6 +54,10 @@ public final class BingoAccess {
         try { return Class.forName(type).getConstructor(types).newInstance(args); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException("Unsupported Bingo class: " + type, e); }
     }
+    /** Kotlin may return either a boxed inline value or its underlying String. */
+    public static String teamKeyId(Object key) {
+        return key == null ? null : key instanceof String id ? id : (String) call(key, "getId");
+    }
     public static Object staticCall(String type, String name) {
         try { return Class.forName(type).getMethod(name).invoke(null); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }

@@ -3,6 +3,13 @@
   "package": "dev.yksir.bingomanhunt.mixin",
   "compatibilityLevel": "JAVA_25",
   "plugin": "dev.yksir.bingomanhunt.mixin.OptionalClientMixinPlugin",
-  "client": ["GameInfoMixin", "CardOverlayMixin", "YaclIntegrationMixin"],
-  "injectors": {"defaultRequire": 1}
+  "client": [
+    "CardOverlayMixin",
+    "YaclIntegrationMixin",
+    "SealTooltipMixin",
+    "SealRefreshMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

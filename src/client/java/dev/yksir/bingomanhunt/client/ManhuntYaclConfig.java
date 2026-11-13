@@ -85,6 +85,14 @@ public final class ManhuntYaclConfig {
                     if (hunter) ManhuntDefaults.get().hunterDimension = value; else ManhuntDefaults.get().preyDimension = value; ManhuntDefaults.save();
                 }).controller(StringControllerBuilder::create).build());
         return ConfigCategory.createBuilder().name(text(role + "_config")).group(current.build())
+                .group(track(ListOption.<Integer>createBuilder().name(text("custom_tiers")).description(OptionDescription.of(text("custom_tiers_hint")))
+                        .binding(dev.yksir.bingomanhunt.core.BingoDifficulty.preset("easy"),
+                                () -> ManhuntClient.view == null ? dev.yksir.bingomanhunt.core.BingoDifficulty.preset("easy")
+                                        : Objects.requireNonNullElse(hunter ? ManhuntClient.view.hunterCounts() : ManhuntClient.view.preyCounts(),
+                                                dev.yksir.bingomanhunt.core.BingoDifficulty.preset(hunter ? ManhuntClient.view.hunterDifficulty() : ManhuntClient.view.preyDifficulty())),
+                                value -> ManhuntClient.configure(role + "Counts", GSON.toJson(value)))
+                        .initial(0).controller(option -> IntegerFieldControllerBuilder.create(option).min(0).max(25))
+                        .minimumNumberOfEntries(5).maximumNumberOfEntries(5).available(canEdit()).build(), ManhuntYaclConfig::canEdit))
                 .group(items("starting_items", () -> ManhuntClient.view == null ? List.of() : hunter ? ManhuntClient.view.hunterItems() : ManhuntClient.view.preyItems(),
                         value -> ManhuntClient.configure(role + "Items", GSON.toJson(value)), ManhuntYaclConfig::canEdit))
                 .group(defaults.build()).group(items("default_items", () -> hunter ? ManhuntDefaults.get().hunterItems : ManhuntDefaults.get().preyItems, value -> {

@@ -48,6 +48,13 @@ public final class NativeLobbyUi {
     /** Preserve the original controls in a child, and switch children without reconstructing the lobby. */
     @SuppressWarnings("unchecked")
     public static void branch(Object parent, int from, BooleanSupplier useReplacement, Consumer<Object> build) {
+        branch(parent, from, useReplacement, build, false);
+    }
+    public static void branchWhole(Object parent, BooleanSupplier useReplacement, Consumer<Object> build) {
+        branch(parent, 0, useReplacement, build, true);
+    }
+    @SuppressWarnings("unchecked")
+    private static void branch(Object parent, int from, BooleanSupplier useReplacement, Consumer<Object> build, boolean moveListeners) {
         Object original, replacement;
         try {
             Object scope = BingoAccess.call(parent, "getKoinScope");
@@ -60,9 +67,21 @@ public final class NativeLobbyUi {
         var transferred = new java.util.ArrayList<>(entities.subList(from, entities.size()));
         ((java.util.List<Object>) BingoAccess.field(original, "entities")).addAll(transferred);
         entities.subList(from, entities.size()).clear();
+        if (moveListeners) for (String getter : java.util.List.of("getOnTick", "getOnUpdate", "getOnDespawn")) {
+            var oldCallbacks = (java.util.List<Object>) BingoAccess.field(BingoAccess.call(parent, getter), "listeners");
+            var callbacks = (java.util.List<Object>) BingoAccess.field(BingoAccess.call(original, getter), "listeners");
+            callbacks.addAll(oldCallbacks); oldCallbacks.clear();
+        }
+        switchChildren(parent, () -> useReplacement.getAsBoolean() ? replacement : original, java.util.List.of(original, replacement));
+    }
+    public static Object child(Object parent) {
+        try { return type(MENU + "MenuComponent").getConstructors()[0].newInstance(BingoAccess.call(parent, "getKoinScope")); }
+        catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+    public static void switchChildren(Object parent, Supplier<Object> choose, java.util.Collection<Object> children) {
         Object[] selected = {null};
         Consumer<Object> select = tracker -> {
-            Object next = useReplacement.getAsBoolean() ? replacement : original;
+            Object next = choose.get();
             if (selected[0] != next) {
                 if (selected[0] != null) BingoAccess.call(selected[0], "despawn");
                 selected[0] = next; BingoAccess.call(next, "markDirty");
@@ -71,7 +90,7 @@ public final class NativeLobbyUi {
         listen(parent, "getOnTick", tracker -> { select.accept(tracker); BingoAccess.call(selected[0], "tick", tracker); });
         listen(parent, "getOnUpdate", tracker -> { select.accept(tracker); BingoAccess.call(selected[0], "spawn", tracker); });
         listen(parent, "getOnDespawn", unit -> {
-            BingoAccess.call(original, "despawn"); BingoAccess.call(replacement, "despawn"); selected[0] = null;
+            children.forEach(child -> BingoAccess.call(child, "despawn")); selected[0] = null;
         });
     }
     private static void listen(Object component, String getter, Consumer<Object> callback) {
@@ -85,6 +104,13 @@ public final class NativeLobbyUi {
         var runtime = ManhuntRuntime.current();
         return runtime == null ? null : runtime.server.getPlayerList().getPlayer((java.util.UUID) BingoAccess.call(handle, "getUuid"));
     }
+    public static Object service(Object component, String className) {
+        try {
+            Object kclass = type("kotlin.jvm.internal.Reflection").getMethod("getOrCreateKotlinClass", Class.class).invoke(null, type(className));
+            return BingoAccess.call(BingoAccess.call(component, "getKoinScope"), "get", kclass, null, null);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+    public static Object callback(Runnable runnable) { return function0(() -> { runnable.run(); return BingoAccess.singleton("kotlin.Unit"); }); }
     private static Object function0(Supplier<Object> supplier) {
         Class<?> type = type("kotlin.jvm.functions.Function0");
         return Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) ->

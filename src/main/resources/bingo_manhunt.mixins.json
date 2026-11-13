@@ -16,9 +16,12 @@
     "SpawnServiceMixin",
     "SpawnPreloadingMixin",
     "LobbyTeamsMixin",
-    "LobbyDifficultyMixin"
+    "LobbyDifficultyMixin",
+    "CoordsHudMixin",
+    "LobbyNativePagesMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "plugin": "dev.yksir.bingomanhunt.mixin.OptionalClientMixinPlugin"
 }
