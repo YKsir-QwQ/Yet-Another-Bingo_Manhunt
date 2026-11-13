@@ -21,23 +21,27 @@
 
 `LobbyManhuntOption` 添加名称固定的模式按钮。`NativeLobbyUi.branchWhole` 保留原实体及生命周期回调，`LobbyNativePages` 在同一大厅面板中切换双方设置和数量自定义页；不会自动打开客户端配置窗口。物品编辑复用原 Bingo 容器工厂，物品保存使用原版 ItemStack codec 保留组件。
 
-`YaclIntegrationMixin` 仍在 Mod Menu 配置入口保留原分类，并追加猎人游戏和两个阵营分类。大厅、命令和 Mod Menu 共享服务端权限与配置校验。S/A/B/C/D 数量按阵营保存在世界文件，预设优先级与自定义覆盖关系明确。
+`ManhuntYaclConfig` 提供附属 Mod 独立 YACL 页，仅包含模式开关、眩晕及规则；删除对上游配置页的注入。大厅、命令和 Mod Menu 共享服务端权限与配置校验。S/A/B/C/D 数量按阵营保存在世界文件，预设优先级与自定义覆盖关系明确。
 
-`ManhuntSpawns` 按阵营选择出生维度，沿用原安全出生搜索、区块票据及预加载。`ManhuntLoadout` 支持旧文本物品与原版 JSON 编码，使用原自动装备流程。
+`ManhuntSpawns` 按阵营选择出生维度，沿用原安全出生搜索、区块票据及预加载。`ManhuntLoadout` 支持旧文本物品与原版 JSON 编码，使用原自动装备流程。`ManhuntKeepItems` 为实际发放的物品写入专属 custom_data 标记，死亡掉落前暂取出并放回死者存档，重生复制剩余物品；每局发放名单随世界保存，避免复活或重连补满。
 
 `ManhuntTracking` 每次格式化时读取当前猎人与选中猎物坐标。可选 `CoordsHudMixin` 在原坐标/朝向/时间消息完成占位符替换后追加距离，保留个人 HUD 开关；不存在 CoordsHUD 时使用动作栏。不会向原 Bingo 的历史信息窗口写入追踪文字。
 
 `ManhuntCards` 兼容 Kotlin 队伍键的 String/装箱形式。`CardOverlayMixin` 在原任务背景之后、图标之前绘制红色；`SealTooltipMixin` 只修改本次渲染的提示列表，避免缓存倒计时；`SealRefreshMixin` 在封印位图变化时标记原卡片缓存失效，覆盖 HUD 与 GUI 两个缓冲区。
 
-当前大厅修改合并为一个受服务端权限校验的请求，一次验证并应用所有修改，避免保存多项时触发限流而丢失部分设置。加入阵营沿用原权限，通过 TeamService 同步更新计分板与 Bingo 名单；开局核对在线玩家原生队伍，避免异步命令带来的空名单。追踪信息开关为世界级配置，由服务端同步到客户端。
+当前大厅修改合并为一个受服务端权限校验的请求，一次验证并应用所有修改，避免保存多项时触发限流而丢失部分设置。加入阵营沿用原权限，通过 TeamService 同步更新计分板与 Bingo 名单；开局核对在线玩家原生队伍，避免异步命令带来的空名单。追踪信息始终开启。原版定位栏由特殊设置直接修改原版游戏规则，随世界保存。
 
 Bingo 2.15.1 的 `GameState` 是带小写 identifier 的类，不是大写枚举。`BingoBridge.phaseOf` 按真实 identifier 规范化状态，单元测试直接加载原 Mod 嵌套 API JAR 中的状态类覆盖八个生命周期状态。
 
 两张卡片按猎人、猎物顺序处理。猎人任务触发的封印先于同 tick 的猎物计分；猎人的任务连线只触发封印，不能产生 Bingo 胜利。猎物已完成但被封印的格子保留记录，暂不参与有效连线计算。
 
+`BingoPrivacy` 在 CardViewService、GameMessageService 和 ScoreUpdateService 创建/发送数据前限制猎物访问猎人数据，包含预览、淘汰旁观和历史补发路径。猎物计分板只列自身成绩，隐藏猎人领先信息。
+
+眩晕模式用无固定点的随机排列重排每张卡的 entries；保留卡片 ID、seed、ticks、options，以及原 objective 对象和进度映射。规则数组采用同一排列同步，封印按猎物任务移动。通过原 CardViewService 更新卡片并触发 CardShuffledEvent；不调用会重新生成任务的原 shuffleCard。时钟复用持久化的 active ticks，按可配置分钟数 × 1200 tick 触发，默认 12000 tick。
+
 ## 保存与依赖边界
 
-- `bingo-manhunt.json` 位于游戏世界目录，保存模式开关、普通模式配置快照、定位栏设置、双方难度/S-A-B-C-D 数量/维度/初始物品、阵营名单及规则快照。
+- `bingo-manhunt.json` 位于游戏世界目录，保存模式开关、普通模式配置快照、眩晕开关、双方难度/S-A-B-C-D 数量/维度/初始物品、阵营名单及规则快照。
 - `config/bingo-manhunt.json` 保存本机新世界默认值；读取已有世界存档后，以该世界自己的设置为准。
 - `run/`、`build/`、`.gradle/` 和 IDE 文件由 `.gitignore` 排除；工具链与依赖缓存存放在仓库外。
 - 仓库保留整合包中必要依赖的版本、来源和哈希，不上传整个整合包、原 Bingo JAR、Minecraft 文件或本地世界。

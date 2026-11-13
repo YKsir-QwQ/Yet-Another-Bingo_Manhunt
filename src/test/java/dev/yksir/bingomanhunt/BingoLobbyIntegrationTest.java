@@ -53,6 +53,29 @@ final class BingoLobbyIntegrationTest {
     }
     @AfterEach void detach() { BingoBridge.detach(); }
 
+    @Test void dizzyReordersActualEntriesWithoutReplacingObjectiveProgressOrMetadata() throws Exception {
+        var original = card(UUID.randomUUID(), list(options, "getCards").getFirst());
+        Object objective = make("me.jfenn.bingo.common.card.objective.BingoObjective$FreeSpace");
+        Object key = Arrays.stream(Class.forName("me.jfenn.bingo.common.team.BingoTeamKey").getMethods())
+                .filter(m -> m.getName().equals("box-impl")).findFirst().orElseThrow().invoke(null, BingoBridge.PREY);
+        map(objective, "getTeamsProgress").put(key, 0.6f);
+        map(objective, "getTeamsAchieved").put(key, java.time.Instant.EPOCH);
+        Map<String, Object> objectives = new HashMap<>(); objectives.put("test_0", objective);
+        original = make("me.jfenn.bingo.common.card.BingoCard", call(original, "getId"), UUID.randomUUID(),
+                12345L, call(original, "getEntries"), objectives, call(original, "getOptions"), 987);
+        call(original, "setInitialized", true);
+        int[] order = dev.yksir.bingomanhunt.core.ManhuntMatch.shuffleOrder(new Random(19));
+        Object shuffled = BingoBridge.reorderedCard(original, order);
+        for (String property : List.of("Id", "NextCardId", "Seed", "Ticks"))
+            assertEquals(call(original, "get" + property), call(shuffled, "get" + property));
+        assertSame(objectives, call(shuffled, "getObjectives"));
+        assertSame(call(original, "getOptions"), call(shuffled, "getOptions"));
+        assertTrue((boolean) call(shuffled, "isInitialized"));
+        for (int i = 0; i < 25; i++) assertSame(list(original, "getEntries").get(order[i]), list(shuffled, "getEntries").get(i));
+        assertEquals(0.6f, map(objective, "getTeamsProgress").get(key));
+        assertEquals(java.time.Instant.EPOCH, map(objective, "getTeamsAchieved").get(key));
+    }
+
     @Test void joinsAndSwitchesAreVisibleToStartImmediately() throws Exception {
         UUID hunter = player("Hunter"), prey = player("Prey");
         BingoBridge.join(hunter, BingoBridge.HUNTERS);

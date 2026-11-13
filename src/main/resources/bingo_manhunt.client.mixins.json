@@ -5,7 +5,6 @@
   "plugin": "dev.yksir.bingomanhunt.mixin.OptionalClientMixinPlugin",
   "client": [
     "CardOverlayMixin",
-    "YaclIntegrationMixin",
     "SealTooltipMixin",
     "SealRefreshMixin"
   ],

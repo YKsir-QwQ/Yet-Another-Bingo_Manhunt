@@ -175,6 +175,36 @@ public final class BingoBridge {
     public static void optionsChanged() {
         call(field(checker, "eventBus"), "emit", singleton("me.jfenn.bingo.common.event.model.OptionsChangedEvent"), singleton("kotlin.Unit"));
     }
+    /** Reorder existing entries and retain the original objective objects, including partial progress. */
+    static Object reorderedCard(Object card, int[] order) {
+        ManhuntMatch.validatePermutation(order);
+        List<Object> entries = list(card, "getEntries");
+        List<Object> reordered = new ArrayList<>(25);
+        for (int i : order) reordered.add(entries.get(i));
+        Object result = construct("me.jfenn.bingo.common.card.BingoCard", new Class<?>[]{UUID.class, UUID.class,
+                        long.class, List.class, Map.class, call(card, "getOptions").getClass(), int.class},
+                call(card, "getId"), call(card, "getNextCardId"), call(card, "getSeed"), reordered,
+                call(card, "getObjectives"), call(card, "getOptions"), call(card, "getTicks"));
+        call(result, "setInitialized", call(card, "isInitialized"));
+        return result;
+    }
+    public static void shuffleCards(ManhuntMatch match) {
+        var random = java.util.concurrent.ThreadLocalRandom.current();
+        int[] hunters = ManhuntMatch.shuffleOrder(random), prey = ManhuntMatch.shuffleOrder(random);
+        Object hunterCard = reorderedCard(cards().get(0), hunters);
+        Object preyCard = reorderedCard(cards().get(1), prey);
+        match.permute(hunters, prey);
+        cards().set(0, hunterCard); cards().set(1, preyCard);
+        Object views = field(field(field(checker, "gameService"), "optionsService"), "cardViewService");
+        for (String id : List.of(HUNTERS, PREY)) {
+            Object team = team(id);
+            if (team != null) call(views, "updateCard", team, false);
+        }
+        for (Object card : List.of(hunterCard, preyCard)) {
+            Object event = construct("me.jfenn.bingo.common.event.model.CardShuffledEvent", new Class<?>[]{UUID.class}, call(card, "getId"));
+            call(field(checker, "eventBus"), "emit", staticField(event.getClass().getName(), "Companion"), event);
+        }
+    }
     public static void beforeObjectives(Object card) {
         var match = match();
         if (match == null || role(card) != Role.PREY) return;

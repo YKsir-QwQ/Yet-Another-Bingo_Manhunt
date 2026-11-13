@@ -32,7 +32,6 @@ public final class ManhuntClient implements ClientModInitializer {
         }));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { view = null; pendingSettings.clear(); ManhuntCards.reset(); });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (hasYacl()) ManhuntYaclConfig.focusIfRequested(client.gui.screen());
             if (pendingSettings.isEmpty() || client.getConnection() == null) return;
             JsonObject changes = new JsonObject(); pendingSettings.forEach(changes::addProperty); pendingSettings.clear();
             JsonObject request = new JsonObject(); request.addProperty("action", "configure"); request.add("changes", changes);

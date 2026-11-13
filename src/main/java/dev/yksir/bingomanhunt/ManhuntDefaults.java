@@ -11,7 +11,8 @@ public final class ManhuntDefaults {
     public static final List<String> DIFFICULTIES = List.of("easy", "medium", "hard", "extreme", "impossible");
     public static final class Settings {
         public String hunterDifficulty = "easy", preyDifficulty = "easy";
-        public boolean showTrackingBar = true;
+        public boolean dizzy;
+        public int shuffleMinutes = 10;
         public String hunterDimension = "minecraft:overworld", preyDimension = "minecraft:overworld";
         public List<String> hunterItems = List.of(), preyItems = List.of();
     }
@@ -28,6 +29,7 @@ public final class ManhuntDefaults {
         try (Reader reader = Files.newBufferedReader(FILE)) {
             Settings loaded = GSON.fromJson(reader, Settings.class);
             if (loaded != null) {
+                if (loaded.shuffleMinutes < 1 || loaded.shuffleMinutes > 1440) loaded.shuffleMinutes = 10;
                 if (loaded.hunterDifficulty == null || !DIFFICULTIES.contains(loaded.hunterDifficulty)) loaded.hunterDifficulty = "easy";
                 if (loaded.preyDifficulty == null || !DIFFICULTIES.contains(loaded.preyDifficulty)) loaded.preyDifficulty = "easy";
                 if (loaded.hunterDimension == null) loaded.hunterDimension = "minecraft:overworld";

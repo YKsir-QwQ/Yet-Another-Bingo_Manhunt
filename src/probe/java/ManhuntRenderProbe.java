@@ -47,6 +47,72 @@ public final class ManhuntRenderProbe implements ModInitializer {
         });
     }
     static Object noop(String name) throws Exception { return proxy(name, (p, m, a) -> primitive(m.getReturnType())); }
+    // Test-only allocation permits exercising the injected denial path without a running world.
+    static Object uninitialized(String name) throws Exception {
+        Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
+        Field field = unsafeClass.getDeclaredField("theUnsafe"); field.setAccessible(true);
+        return unsafeClass.getMethod("allocateInstance", Class.class).invoke(field.get(null), type(name));
+    }
+    static void field(Object target, String name, Object value) throws Exception {
+        Field field = target.getClass().getDeclaredField(name); field.setAccessible(true); field.set(target, value);
+    }
+    void privacy() throws Exception {
+        Class<?> runtimeClass = type("dev.yksir.bingomanhunt.ManhuntRuntime");
+        Field current = runtimeClass.getDeclaredField("current"); current.setAccessible(true);
+        Object previous = current.get(null);
+        try {
+            UUID preyId = UUID.randomUUID(), hunterId = UUID.randomUUID();
+            Object runtime = uninitialized(runtimeClass.getName());
+            Object data = defaults("dev.yksir.bingomanhunt.ManhuntRuntime$Saved");
+            data.getClass().getField("enabled").set(data, true);
+            Object match = make("dev.yksir.bingomanhunt.core.ManhuntMatch", Set.of(hunterId), Set.of(preyId));
+            field(runtime, "data", data); field(runtime, "match", match); current.set(null, runtime);
+            Map<UUID, List<?>> titles = new HashMap<>();
+            Object prey = proxy("me.jfenn.bingo.platform.IPlayerHandle", (p, m, a) -> {
+                if (m.getName().equals("sendTitle")) { titles.put(preyId, Arrays.asList(a)); return null; }
+                return m.getName().equals("getUuid") ? preyId : primitive(m.getReturnType());
+            });
+            Object hunter = proxy("me.jfenn.bingo.platform.IPlayerHandle", (p, m, a) -> {
+                if (m.getName().equals("sendTitle")) { titles.put(hunterId, Arrays.asList(a)); return null; }
+                return m.getName().equals("getUuid") ? hunterId : primitive(m.getReturnType());
+            });
+            Object team = uninitialized("me.jfenn.bingo.common.team.BingoTeam"); field(team, "id", "bingo_red");
+            Object views = uninitialized("me.jfenn.bingo.common.map.CardViewService");
+            Object messages = uninitialized("me.jfenn.bingo.common.scoring.GameMessageService");
+            Object message = uninitialized("me.jfenn.bingo.common.scoring.GameMessage$ItemScored"); field(message, "team", "bingo_red");
+            for (boolean eliminated : List.of(false, true)) {
+                if (eliminated) call(match, "die", preyId);
+                if (!Boolean.FALSE.equals(call(views, "isViewingCard", prey, team))) throw new IllegalStateException("Hunter card leaked");
+                if (!Boolean.FALSE.equals(call(views, "isViewingCard", prey, null))) throw new IllegalStateException("Hunter preview leaked");
+                if (!Boolean.FALSE.equals(call(messages, "isEnabled", prey, message))) throw new IllegalStateException("Hunter notification leaked");
+                if (call(messages, "createMessagePacket", prey, message) != null) throw new IllegalStateException("Hunter history leaked");
+            }
+            Object manager = proxy("me.jfenn.bingo.platform.IPlayerManager", (p, m, a) -> m.getName().equals("getPlayers") ? List.of(prey, hunter) : null);
+            Object notifications = uninitialized("me.jfenn.bingo.common.scoring.ScoreUpdateService");
+            Method filtered = Arrays.stream(notifications.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$hideCapture") && m.getParameterCount() == 5).findFirst().orElseThrow();
+            filtered.setAccessible(true);
+            List<?> recipients = (List<?>) filtered.invoke(notifications, manager, null, team, null, null);
+            if (!recipients.equals(List.of(hunter))) throw new IllegalStateException("Hunter score/sound leaked");
+            for (String name : List.of("me.jfenn.bingo.common.game.GameService", "me.jfenn.bingo.common.timer.CountdownService")) {
+                Object service = uninitialized(name);
+                Method hook = Arrays.stream(service.getClass().getDeclaredMethods())
+                        .filter(m -> m.getName().contains(name.endsWith("GameService") ? "manhunt$startingTitle" : "manhunt$startedTitle"))
+                        .findFirst().orElseThrow();
+                hook.setAccessible(true);
+                hook.invoke(service, hunter, null, null); hook.invoke(service, prey, null, null);
+                for (var entry : Map.of(hunterId, "hunter", preyId, "prey").entrySet()) {
+                    for (int index = 0; index < 2; index++) {
+                        Object component = call(titles.get(entry.getKey()).get(index), "getValue");
+                        String key = (String) call(call(component, "getContents"), "getKey");
+                        if (!key.equals("bingo_manhunt.start." + entry.getValue() + (index == 0 ? ".title" : ".subtitle")))
+                            throw new IllegalStateException("Wrong faction opening text: " + key);
+                    }
+                }
+            }
+            System.out.println("MANHUNT_OPENING_TEXT_OK hunter and prey, starting and countdown release");
+            System.out.println("MANHUNT_REAL_PRIVACY_OK cards, preview, notifications, history, sounds, eliminated prey");
+        } finally { current.set(null, previous); }
+    }
     static void setView(long seconds) throws Exception {
         String json = "{\"enabled\":true,\"phase\":\"PLAYING\",\"seals\":[" + seconds + ",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}";
         Object gson = defaults("com.google.gson.Gson");
@@ -112,10 +178,23 @@ public final class ManhuntRenderProbe implements ModInitializer {
         try {
             loader = getClass().getClassLoader();
             for (String name : List.of("me.jfenn.bingo.common.menu.MenuPageKt", "me.jfenn.bingo.common.menu.TeamsKt", "me.jfenn.bingo.common.menu.CardDifficultyKt",
+
+                    "me.jfenn.bingo.common.game.GameService", "me.jfenn.bingo.common.timer.CountdownService",
+                    "me.jfenn.bingo.common.menu.ButtonKt", "me.jfenn.bingo.common.menu.FeaturesKt", "me.jfenn.bingo.common.menu.GameModesKt",
+                    "me.jfenn.bingo.common.map.CardViewService", "me.jfenn.bingo.common.scoring.GameMessageService",
+                    "me.jfenn.bingo.common.scoring.ScoreUpdateService", "me.jfenn.bingo.common.scoreboard.ScoreboardController",
                     "me.jfenn.bingo.common.spawn.SpawnService", "me.jfenn.bingo.common.spawn.SpawnPreloadingController", "me.jfenn.coordshud.common.hud.HudController")) {
                 Class.forName(name, false, loader); System.out.println("MANHUNT_TARGET_OK " + name);
             }
+            privacy();
             if (FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT")) {
+                Object category = type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("category").invoke(null);
+                List<?> groups = ((List<?>) call(category, "groups")).stream().filter(group -> {
+                    try { return !((List<?>) call(group, "options")).isEmpty(); }
+                    catch (Exception e) { throw new RuntimeException(e); }
+                }).toList();
+                if (groups.size() != 3) throw new IllegalStateException("Unexpected add-on config groups: " + groups.size());
+                System.out.println("MANHUNT_YACL_CONFIG_OK");
                 render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
             } else System.out.println("MANHUNT_SERVER_PROBE_COMPLETE");
         } catch (Throwable error) { throw new RuntimeException("Manhunt render probe failed", error); }

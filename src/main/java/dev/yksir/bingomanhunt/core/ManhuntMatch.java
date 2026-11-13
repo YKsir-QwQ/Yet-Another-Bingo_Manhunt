@@ -6,6 +6,11 @@ import java.util.*;
 public final class ManhuntMatch {
     public static final int SIZE = 25;
     public static final long SEAL_TICKS = 120 * 20;
+    public static final long SHUFFLE_TICKS = 10 * 60 * 20;
+    public static long shuffleIntervalTicks(int minutes) {
+        if (minutes < 1 || minutes > 1440) throw new IllegalArgumentException("调换间隔必须为 1–1440 分钟");
+        return minutes * 60L * 20;
+    }
     public enum Role { HUNTER, PREY }
     public enum Winner { NONE, HUNTERS, PREY }
     private final Set<UUID> hunters;
@@ -78,6 +83,38 @@ public final class ManhuntMatch {
         return (int) lineSlots().stream().filter(line -> Arrays.stream(line).allMatch(this::effective)).count();
     }
     public int hunterLines() { return (int) lineSlots().stream().filter(line -> Arrays.stream(line).allMatch(i -> hunterCompleted[i])).count(); }
+    /** newToOld[i] identifies the objective moved into slot i. Seals belong to prey objectives. */
+    public void permute(int[] hunterNewToOld, int[] preyNewToOld) {
+        validatePermutation(hunterNewToOld); validatePermutation(preyNewToOld);
+        boolean[] oldHunters = hunterCompleted.clone(), oldPrey = preyCompleted.clone();
+        long[] oldSeals = sealedUntil.clone();
+        for (int i = 0; i < SIZE; i++) {
+            hunterCompleted[i] = oldHunters[hunterNewToOld[i]];
+            preyCompleted[i] = oldPrey[preyNewToOld[i]];
+            sealedUntil[i] = oldSeals[preyNewToOld[i]];
+        }
+        // A line formed by the new positions has the same sealing effect as a captured line.
+        for (int[] line : lineSlots())
+            if (Arrays.stream(line).allMatch(i -> hunterCompleted[i])
+                    && Arrays.stream(line).anyMatch(i -> !oldHunters[i]))
+                for (int i : line) sealedUntil[i] = ticks + SEAL_TICKS;
+    }
+    public static void validatePermutation(int[] order) {
+        if (order == null || order.length != SIZE) throw new IllegalArgumentException("Expected 25 slots");
+        boolean[] seen = new boolean[SIZE];
+        for (int i : order) {
+            if (i < 0 || i >= SIZE || seen[i]) throw new IllegalArgumentException("Invalid slot permutation");
+            seen[i] = true;
+        }
+    }
+    /** Sattolo's algorithm: keep every objective exactly once, and move every slot. */
+    public static int[] shuffleOrder(java.util.random.RandomGenerator random) {
+        int[] order = java.util.stream.IntStream.range(0, SIZE).toArray();
+        for (int i = SIZE - 1; i > 0; i--) {
+            int j = random.nextInt(i), value = order[i]; order[i] = order[j]; order[j] = value;
+        }
+        return order;
+    }
     private static List<int[]> lineSlots() {
         var result = new ArrayList<int[]>();
         for (int n = 0; n < 5; n++) {

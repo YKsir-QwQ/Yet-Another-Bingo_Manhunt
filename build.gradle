@@ -18,6 +18,7 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
     // Version ID taken from the supplied mrpack, not the latest upstream release.
     compileOnly 'maven.modrinth:mHeNceaH:2tozmqV3'
+    compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.3.21'
     runtimeOnly 'maven.modrinth:mHeNceaH:2tozmqV3'
     // Coordinate/direction/time action bar from the supplied pack; optional in production.
     runtimeOnly 'maven.modrinth:D0D7J5Jj:Cq1cSSdf'

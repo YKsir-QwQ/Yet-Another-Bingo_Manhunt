@@ -11,7 +11,7 @@ public final class OptionalClientMixinPlugin implements IMixinConfigPlugin {
     public String getRefMapperConfig() { return null; }
     public boolean shouldApplyMixin(String targetClass, String mixinClass) {
         if (mixinClass.endsWith("CoordsHudMixin")) return FabricLoader.getInstance().isModLoaded("coords-hud");
-        return !mixinClass.endsWith("YaclIntegrationMixin") || FabricLoader.getInstance().isModLoaded("yet_another_config_lib_v3");
+        return true;
     }
     public void acceptTargets(Set<String> mine, Set<String> others) {}
     public List<String> getMixins() { return null; }

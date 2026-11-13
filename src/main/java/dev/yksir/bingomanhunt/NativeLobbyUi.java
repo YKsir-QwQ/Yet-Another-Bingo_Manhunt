@@ -43,6 +43,26 @@ public final class NativeLobbyUi {
                         type("me.jfenn.bingo.platform.text.ITextFactory"), int.class, Object.class},
                 component, position, width, 0d, text(title), null, null, (1 << 2) | (1 << 4) | (1 << 5), null);
     }
+    public static void iconButton(Object component, Vector3d position, String icon, Component label, Component hint,
+                                  BooleanSupplier active, Consumer<Object> click) {
+        Object activeProperty = BingoAccess.call(component, "computedProperty", function0(active::getAsBoolean));
+        Object labelProperty = BingoAccess.call(component, "computedProperty", function0(() -> text(label)));
+        Object callback = function1(player -> {
+            try { click.accept(player); }
+            catch (RuntimeException e) {
+                ServerPlayer target = player(player);
+                if (target != null) target.sendSystemMessage(Component.literal("无法修改猎人游戏选项：" + e.getMessage()));
+                ManhuntMod.LOG.error("Manhunt lobby option failed", e);
+            }
+            return BingoAccess.singleton("kotlin.Unit");
+        });
+        invoke(MENU + "ButtonKt", "registerIconButton$default", new Class<?>[]{type(MENU + "MenuComponent"), Vector3d.class,
+                String.class, type("me.jfenn.bingo.platform.text.IText"), type(MENU + "Property"), java.util.List.class,
+                type(MENU + "Property"), double.class, double.class, type("kotlin.jvm.functions.Function1"),
+                type("kotlin.jvm.functions.Function1"), int.class, Object.class},
+                component, position, icon, text(label), labelProperty, java.util.List.of(text(hint)), activeProperty,
+                1.2, 0.7, null, callback, 1 << 8, null);
+    }
     @SuppressWarnings("unchecked")
     public static int entityCount(Object component) { return ((java.util.List<?>) BingoAccess.field(component, "entities")).size(); }
     /** Preserve the original controls in a child, and switch children without reconstructing the lobby. */

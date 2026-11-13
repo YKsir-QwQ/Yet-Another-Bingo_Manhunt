@@ -18,7 +18,16 @@
     "LobbyTeamsMixin",
     "LobbyDifficultyMixin",
     "CoordsHudMixin",
-    "LobbyNativePagesMixin"
+    "LobbyNativePagesMixin",
+    "CardViewPrivacyMixin",
+    "GameMessagePrivacyMixin",
+    "ScoreNotificationPrivacyMixin",
+    "ManhuntScoreboardMixin",
+    "LobbyFeaturesMixin",
+    "LobbySettingGuardMixin",
+    "StartingItemDeathMixin",
+    "StartingItemRespawnMixin",
+    "CountdownTitleMixin"
   ],
   "injectors": {
     "defaultRequire": 1

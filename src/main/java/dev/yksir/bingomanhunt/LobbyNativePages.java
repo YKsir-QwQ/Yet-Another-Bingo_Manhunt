@@ -38,13 +38,7 @@ public final class LobbyNativePages {
         button(page, origin, -4.45, -2.5, 1.0, () -> text("back_lobby"), () -> false, p -> runtime().openOptions(p));
         NativeLobbyUi.title(page, new Vector3d(origin).add(-2.65, -0.78, 0), 2.5, text("starting_items"));
         button(page, origin, -2.65, -1.4, 2.5, () -> text("edit_items"), () -> false, p -> editItems(page, p, role));
-        button(page, origin, -2.65, -2.0, 2.5, () -> text("append_held_item"), () -> false, p -> {
-            if (p.getMainHandItem().isEmpty()) throw new IllegalArgumentException("请先在主手拿起要添加的物品");
-            List<String> kit = new ArrayList<>(hunter ? runtime().data.hunterItems : runtime().data.preyItems);
-            kit.add(ManhuntLoadout.serialize(runtime().server, p.getMainHandItem()));
-            runtime().configure(Map.of(role + "Items", GSON.toJson(kit)));
-        });
-        button(page, origin, -2.65, -2.6, 2.5, () -> text("clear_items"), () -> false,
+        button(page, origin, -2.65, -2.0, 2.5, () -> text("clear_items"), () -> false,
                 p -> runtime().configure(Map.of(role + "Items", "[]")));
         NativeLobbyUi.title(page, new Vector3d(origin).add(0.1, -0.78, 0), 2.3, text("spawn_dimension"));
         button(page, origin, 0.1, -1.4, 2.3, () -> dimension(hunter ? runtime().data.hunterDimension : runtime().data.preyDimension), () -> true, p -> {
@@ -52,8 +46,6 @@ public final class LobbyNativePages {
             String selected = hunter ? runtime().data.hunterDimension : runtime().data.preyDimension;
             runtime().configure(Map.of(role + "Dimension", dimensions.get((dimensions.indexOf(selected) + 1) % dimensions.size())));
         });
-        button(page, origin, 0.1, -2.15, 2.3, () -> text("show_tracking_bar"), () -> runtime().data.showTrackingBar,
-                p -> runtime().setTrackingBar(!runtime().data.showTrackingBar));
         NativeLobbyUi.title(page, new Vector3d(origin).add(3.1, -0.78, 0), 3.0, text(role + "_difficulty"));
         List<String> names = new ArrayList<>(ManhuntDefaults.DIFFICULTIES); names.add("custom");
         for (int i = 0; i < names.size(); i++) {

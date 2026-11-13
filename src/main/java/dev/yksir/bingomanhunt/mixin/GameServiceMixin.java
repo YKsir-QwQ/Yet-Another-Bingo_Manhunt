@@ -1,11 +1,18 @@
 package dev.yksir.bingomanhunt.mixin;
 import dev.yksir.bingomanhunt.*;
 import net.minecraft.network.chat.Component;
+import me.jfenn.bingo.platform.IPlayerHandle;
+import me.jfenn.bingo.platform.text.IText;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(targets = "me.jfenn.bingo.common.game.GameService", remap = false)
 public abstract class GameServiceMixin {
+    @Redirect(method = "start", at = @At(value = "INVOKE", target =
+            "Lme/jfenn/bingo/platform/IPlayerHandle;sendTitle(Lme/jfenn/bingo/platform/text/IText;Lme/jfenn/bingo/platform/text/IText;)V"))
+    private void manhunt$startingTitle(IPlayerHandle player, IText title, IText subtitle) {
+        ManhuntOpeningText.send(player, title, subtitle);
+    }
     @Inject(method = "start", at = @At("HEAD"), cancellable = true)
     private void manhunt$validate(boolean ignoreWarnings, boolean allowSpectators, CallbackInfoReturnable<Boolean> cir) {
         String error = BingoBridge.validateStart();

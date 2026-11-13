@@ -48,14 +48,24 @@ public final class ManhuntLoadout {
         boolean preventScoring = (boolean) call(field(spawnService, "config"), "getPreventScoringSpawnKitItems");
         for (Object player : players) {
             UUID id = (UUID) call(player, "getUuid");
+            if (!claimInitialKit(runtime.data, BingoBridge.gameId(), id)) continue;
             List<String> kit = BingoBridge.players(BingoBridge.HUNTERS).contains(id) ? runtime.data.hunterItems
                     : BingoBridge.players(BingoBridge.PREY).contains(id) ? runtime.data.preyItems : List.of();
             for (String entry : kit) {
                 ItemStack stack = parse(runtime.server, entry);
+                ManhuntKeepItems.mark(stack);
                 Object wrapped = call(singleton("me.jfenn.bingo.impl.item.ItemStackFactory"), "forStack", stack);
                 if (preventScoring) call(wrapped, "addCustomTag", "bingo_ignore");
                 call(player, "giveOrEquipStack", wrapped);
             }
         }
+        runtime.save();
+    }
+    /** A reconnect or respawn must never refill consumed starting supplies. */
+    static boolean claimInitialKit(ManhuntRuntime.Saved data, UUID game, UUID player) {
+        if (!game.equals(data.kitGame)) {
+            data.kitGame = game; data.kitGranted = new HashSet<>();
+        }
+        return data.kitGranted.add(player);
     }
 }

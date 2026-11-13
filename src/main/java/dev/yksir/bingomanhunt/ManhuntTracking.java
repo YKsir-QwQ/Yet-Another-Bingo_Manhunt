@@ -18,8 +18,10 @@ public final class ManhuntTracking {
     }
     public static Component append(Component original, ServerPlayer player) {
         var runtime = ManhuntRuntime.current();
-        if (original == null || runtime == null || !runtime.data.showTrackingBar || !runtime.hunter(player)) return original;
+        if (runtime == null || !runtime.hunter(player)) return original;
         String tracking = text(player);
-        return tracking.isEmpty() ? original : original.copy().append(Component.literal("  |  " + tracking).withColor(0xffd966));
+        if (tracking.isEmpty()) return original;
+        if (original == null) return Component.literal(tracking).withColor(0xffd966);
+        return original.copy().append(Component.literal("  |  " + tracking).withColor(0xffd966));
     }
 }
