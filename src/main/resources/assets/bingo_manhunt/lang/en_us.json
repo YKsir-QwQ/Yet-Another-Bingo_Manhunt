@@ -1,0 +1,8 @@
+{
+  "item.bingo_manhunt.tracking_compass": "Prey Tracking Compass",
+  "bingo_manhunt.title": "Manhunt Bingo",
+  "bingo_manhunt.lobby": "Manhunt Lobby",
+  "bingo_manhunt.select": "Select Prey",
+  "bingo_manhunt.show_tracking_bar": "Show Tracking Bar",
+  "bingo_manhunt.show_tracking_bar.hint": "Show target names and distance for this game. Compasses keep working when hidden."
+}

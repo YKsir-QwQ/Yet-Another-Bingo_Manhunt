@@ -1,0 +1,41 @@
+{
+  "pack": "Yet Another Bingo: Ultimate",
+  "packVersion": "2.15.1",
+  "dependencies": {
+    "fabric-loader": "0.19.5",
+    "minecraft": "26.3"
+  },
+  "upstreamSourceCommit": "a9e232c6a2b0d70137f31490544cf9531dfcb58b",
+  "requiredMods": [
+    {
+      "path": "mods/bingo-2.15.1+mc26.3.jar",
+      "hashes": {
+        "sha1": "342704afb5b0dd69ec8683fa6501c57a64317b21",
+        "sha512": "b345517cb935cb758b87602e7d9be2a5d73ca4284b9ef5d65fb60bd3ecd86d8787ee0c607f98ca750af22591dfa1d93d7439827381712805cea1cf34a89783d1"
+      },
+      "env": {
+        "client": "required",
+        "server": "required"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/mHeNceaH/versions/2tozmqV3/bingo-2.15.1%2Bmc26.3.jar"
+      ],
+      "fileSize": 31041521
+    },
+    {
+      "path": "mods/fabric-api-0.165.0+26.3.jar",
+      "hashes": {
+        "sha1": "8f8a23d6c9fbf7b075b31b4fb0a1007b0488d1d2",
+        "sha512": "0a4b8a14e847b71567b557b43d906c2167fa263eeeef37454a821ba286996e3da1616dc2d9647736d28a250d5ecf400541cae808359b29a62324a8a6f2ad5e30"
+      },
+      "env": {
+        "client": "required",
+        "server": "required"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/P7dR8mSH/versions/EQKgpeKu/fabric-api-0.165.0%2B26.3.jar"
+      ],
+      "fileSize": 1778588
+    }
+  ]
+}

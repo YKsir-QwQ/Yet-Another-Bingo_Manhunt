@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "bingo_manhunt",
+  "version": "${version}",
+  "name": "Yet Another Bingo_Manhunt",
+  "description": "Hunters versus explorers: tracking compasses, separate Bingo cards and timed tile seals.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.yksir.bingomanhunt.ManhuntMod"],
+    "client": ["dev.yksir.bingomanhunt.client.ManhuntClient"]
+  },
+  "mixins": ["bingo_manhunt.mixins.json", {"config": "bingo_manhunt.client.mixins.json", "environment": "client"}],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabric-api": ">=0.165.0+26.3",
+    "yet-another-minecraft-bingo": "2.15.1+mc26.3"
+  }
+}

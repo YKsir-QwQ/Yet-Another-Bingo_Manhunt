@@ -1,0 +1,16 @@
+package dev.yksir.bingomanhunt.mixin;
+import dev.yksir.bingomanhunt.BingoBridge;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+@Mixin(targets = "me.jfenn.bingo.common.team.TeamService", remap = false)
+public abstract class TeamServiceMixin {
+    @Inject(method = "joinTeam", at = @At("HEAD"), cancellable = true)
+    private void manhunt$fixedFaction(@Coerce Object player, @Coerce Object team, CallbackInfo ci) {
+        if (BingoBridge.match() != null) ci.cancel();
+    }
+    @Inject(method = "joinSpectators", at = @At("HEAD"), cancellable = true)
+    private void manhunt$noEscape(@Coerce Object player, CallbackInfo ci) {
+        if (BingoBridge.match() != null) ci.cancel();
+    }
+}

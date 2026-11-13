@@ -1,0 +1,38 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.18-SNAPSHOT'
+}
+group = 'dev.yksir'
+version = "${mod_version}+mc${minecraft_version}"
+base { archivesName = 'yet-another-bingo-manhunt' }
+repositories {
+    mavenCentral()
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+}
+loom {
+    splitEnvironmentSourceSets()
+    mods { bingo_manhunt { sourceSet sourceSets.main; sourceSet sourceSets.client } }
+}
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+    // Version ID taken from the supplied mrpack, not the latest upstream release.
+    compileOnly 'maven.modrinth:mHeNceaH:2tozmqV3'
+    runtimeOnly 'maven.modrinth:mHeNceaH:2tozmqV3'
+}
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    withSourcesJar()
+}
+tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand version: project.version }
+}
+tasks.register('coreTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.yksir.bingomanhunt.core.ManhuntMatchTest'
+    enableAssertions = true
+}
+check.dependsOn coreTest
