@@ -77,6 +77,8 @@ final class LobbyLayoutTest {
         // Bingo 2.15.1 registerGoal passes y=-0.1 to registerCardGoal; Timer's title occupies [-1.6,-1.3].
         Vector3d origin = new Vector3d(0, -0.1, 0);
         var hunter = LobbyLayout.goalPosition(origin, 0); var prey = LobbyLayout.goalPosition(origin, 1);
+        assertEquals(-0.6, hunter.y + LobbyLayout.GOAL_HEIGHT, 0.00001);
+        assertEquals(-0.6, LobbyFeatures.position(new Vector3d(), 0).y + 0.43, 0.00001, "First row matches the native player-items button top");
         assertTrue(hunter.y - (prey.y + LobbyLayout.GOAL_HEIGHT) >= 0.05);
         assertTrue(prey.y - (-1.3) >= 0.05);
         assertTrue(-0.5 - (hunter.y + LobbyLayout.GOAL_HEIGHT) >= 0.05);

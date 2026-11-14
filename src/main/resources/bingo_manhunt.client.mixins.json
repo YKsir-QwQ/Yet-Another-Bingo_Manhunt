@@ -5,6 +5,9 @@
   "plugin": "dev.yksir.bingomanhunt.mixin.OptionalClientMixinPlugin",
   "client": [
     "BingoHudActionsMixin",
+    "BingoCardSelectionMixin",
+    "BingoCardFocusMixin",
+    "HunterHudPositionMixin",
     "CardOverlayMixin",
     "SealTooltipMixin",
     "SealRefreshMixin",

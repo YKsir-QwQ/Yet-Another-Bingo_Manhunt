@@ -11,7 +11,7 @@ public final class LobbyFeatures {
         return Component.translatable((String) BingoAccess.call(BingoAccess.staticField("me.jfenn.bingo.generated.StringKey", name), "getKey"));
     }
     public static Vector3d position(Vector3d origin, int index) {
-        return new Vector3d(origin).add(index == 8 ? 0 : index % 2 == 0 ? -0.65 : 0.65, -1.05 - (index / 2) * 0.53, 0);
+        return new Vector3d(origin).add(index == 8 ? 0 : index % 2 == 0 ? -0.65 : 0.65, -1.03 - (index / 2) * 0.53, 0);
     }
     public static void register(Object component, Vector3d origin, Object service) {
         NativeLobbyUi.title(component, new Vector3d(origin).add(0, -0.5, 0), 2.5, nativeText("OptionsFeatures"));

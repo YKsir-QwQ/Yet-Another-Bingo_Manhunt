@@ -302,6 +302,74 @@ public final class ManhuntRenderProbe implements ModInitializer {
             System.out.println("MANHUNT_STARTER_GOALS_OK keep native goal pool, ignore only marked stacks in held-item exclusions");
         } finally { current.set(null, previous); }
     }
+    void starterAdvancements() throws Exception {
+        Object chest = type("net.minecraft.world.item.Items").getField("IRON_CHESTPLATE").get(null);
+        Object diamond = type("net.minecraft.world.item.Items").getField("DIAMOND").get(null);
+        for (Object item : List.of(chest, diamond)) {
+            Object components = type("net.minecraft.core.component.DataComponentMap").getMethod("builder").invoke(null);
+            call(components, "set", type("net.minecraft.core.component.DataComponents").getField("MAX_STACK_SIZE").get(null), 64);
+            call(call(item, "builtInRegistryHolder"), "bindComponents", call(components, "build"));
+        }
+        Object starter = make("net.minecraft.world.item.ItemStack", chest), earned = make("net.minecraft.world.item.ItemStack", chest), gem = make("net.minecraft.world.item.ItemStack", diamond);
+        type("dev.yksir.bingomanhunt.ManhuntKeepItems").getMethod("mark", type("net.minecraft.world.item.ItemStack")).invoke(null, starter);
+        Object inventory = make("net.minecraft.world.entity.player.Inventory", null, defaults("net.minecraft.world.entity.EntityEquipment"));
+        call(inventory, "setItem", 38, starter); call(inventory, "setItem", 0, gem);
+        List<Object> predicates = new ArrayList<>();
+        for (Object item : List.of(chest, diamond)) {
+            Object holders = type("net.minecraft.core.HolderSet").getMethod("direct", List.class).invoke(null, List.of(call(item, "builtInRegistryHolder")));
+            predicates.add(make("net.minecraft.advancements.predicates.ItemPredicate", Optional.of(holders),
+                    type("net.minecraft.advancements.predicates.MinMaxBounds$Ints").getField("ANY").get(null),
+                    type("net.minecraft.advancements.predicates.DataComponentMatchers").getField("ANY").get(null)));
+        }
+        Object slots = type("net.minecraft.advancements.triggers.InventoryChangeTrigger$TriggerInstance$Slots").getField("ANY").get(null);
+        Object single = make("net.minecraft.advancements.triggers.InventoryChangeTrigger$TriggerInstance", Optional.empty(), slots, List.of(predicates.getFirst()));
+        Object multiple = make("net.minecraft.advancements.triggers.InventoryChangeTrigger$TriggerInstance", Optional.empty(), slots, predicates);
+        for (Object changed : List.of(starter, call(starter, "copy")))
+            if (!Boolean.FALSE.equals(call(single, "matches", inventory, changed, 0, 0, 0))) throw new IllegalStateException("Starting chestplate awarded the iron-armor inventory criterion");
+        if (!Boolean.FALSE.equals(call(multiple, "matches", inventory, gem, 0, 0, 0))) throw new IllegalStateException("Unrelated pickup counted starting armor in a multi-item criterion");
+        call(inventory, "setItem", 1, earned);
+        if (!Boolean.TRUE.equals(call(single, "matches", inventory, earned, 0, 0, 0)) || !Boolean.TRUE.equals(call(multiple, "matches", inventory, gem, 0, 0, 0)))
+            throw new IllegalStateException("Earned ordinary chestplate cannot complete the same advancement");
+        Object trigger = defaults("net.minecraft.advancements.triggers.InventoryChangeTrigger");
+        Method slotReader = Arrays.stream(trigger.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$earnedSlots")).findFirst().orElseThrow(); slotReader.setAccessible(true);
+        if (!Boolean.TRUE.equals(call(slotReader.invoke(trigger, inventory, 38), "isEmpty")) || call(inventory, "getItem", 38) != starter)
+            throw new IllegalStateException("Starter slot count changed the real inventory");
+        System.out.println("MANHUNT_STARTER_ADVANCEMENTS_OK native single/multi-item criteria, unrelated pickup, copied armor, earned replacements, no inventory mutation");
+    }
+    void cardSelection() throws Exception {
+        Object hud = uninitialized("me.jfenn.bingo.client.common.hud.screen.BingoHudScreen");
+        Object state = defaults("me.jfenn.bingo.client.common.state.BingoHudState"); field(hud, "state", state);
+        Object widget = uninitialized("me.jfenn.bingo.client.common.hud.screen.BingoCardsWidget"); field(hud, "cardsWidget", widget);
+        List<Object> cards = new ArrayList<>();
+        for (String key : List.of("bingo_red", "bingo_blue")) cards.add(proxy("me.jfenn.bingo.client.common.state.ClientCard", (p, m, a) -> m.getName().startsWith("getTeamKey-") ? key : primitive(m.getReturnType())));
+        field(widget, "views", cards);
+        Method teamKey = type("me.jfenn.bingo.common.team.BingoTeamKey").getMethod("box-impl", String.class);
+        ((Map<Object, Object>) call(state, "getCards")).put(teamKey.invoke(null, "bingo_red"), cards.getFirst());
+        ((Map<Object, Object>) call(state, "getCards")).put(teamKey.invoke(null, "bingo_blue"), cards.getLast());
+        Method select = Arrays.stream(hud.getClass().getDeclaredMethods()).filter(m -> m.getName().equals("cardsWidget$lambda$1")).findFirst().orElseThrow(); select.setAccessible(true);
+        setViewJson("{\"enabled\":true,\"phase\":\"PLAYING\",\"role\":\"hunter\"}");
+        for (int index : new int[]{1, 0, 1}) {
+            if (!Boolean.TRUE.equals(select.invoke(null, hud, cards.get(index)))) throw new IllegalStateException("Card selection was not handled");
+            String key = index == 0 ? "bingo_red" : "bingo_blue";
+            if (!key.equals(call(state, "getSelectedTeam")) || !key.equals(call(widget, "getInterpolateKey")) || (float) readField(widget, "targetScrollX") != (float) index || (boolean) readField(hud, "isClosing"))
+                throw new IllegalStateException("Selecting a hunter card closed the browser or failed to focus");
+        }
+        Method order = Arrays.stream(widget.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$selectedInFront")).findFirst().orElseThrow(); order.setAccessible(true);
+        List<Object> overlapping = List.of(make("kotlin.collections.IndexedValue", 1, cards.getLast()), make("kotlin.collections.IndexedValue", 0, cards.getFirst()));
+        List<?> foreground = (List<?>) order.invoke(widget, overlapping, (Comparator<Object>) (a, b) -> 0);
+        if (foreground.size() != 2 || call(foreground.getLast(), "getValue") != cards.getLast()) throw new IllegalStateException("Selected card was still covered by another card");
+        Object controller = uninitialized("me.jfenn.bingo.client.common.hud.BingoHudController");
+        field(controller, "state", state); field(controller, "config", defaults("me.jfenn.bingo.common.config.BingoConfig"));
+        if (call(controller, "getSelectedCard") != cards.getLast()) throw new IllegalStateException("HUD lost the selected card");
+        Object pos = call(controller, "getCardPos");
+        if (((Number) call(pos, "getFirst")).floatValue() < 0 || ((Number) call(pos, "getSecond")).floatValue() < 0) throw new IllegalStateException("Invalid top-left HUD position");
+        setViewJson("{\"enabled\":false,\"phase\":\"PLAYING\",\"role\":\"player\"}");
+        if (Boolean.TRUE.equals(type("dev.yksir.bingomanhunt.client.ManhuntCardSelection").getMethod("select", Object.class, Object.class).invoke(null, hud, cards.getFirst()))) throw new IllegalStateException("Ordinary card browser was changed");
+        System.out.println("MANHUNT_CARD_SELECTION_OK actual selection callback stays open, chosen card focused and retained by native HUD, ordinary mode unchanged");
+    }
+    static Object readField(Object target, String name) throws Exception {
+        Field field = target.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(target);
+    }
     static void setView(long seconds) throws Exception {
         String json = "{\"enabled\":true,\"phase\":\"PLAYING\",\"seals\":[" + seconds + ",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}";
         setViewJson(json);
@@ -489,14 +557,14 @@ public final class ManhuntRenderProbe implements ModInitializer {
 
                     "me.jfenn.bingo.common.game.GameService", "me.jfenn.bingo.common.timer.CountdownService",
                     "me.jfenn.bingo.common.options.OptionsService", "me.jfenn.bingo.common.game.GameOverService",
-                    "me.jfenn.bingo.common.menu.GoalKt", "me.jfenn.bingo.common.menu.TimerKt", "me.jfenn.bingo.common.menu.SpawnDistanceKt",
+                    "me.jfenn.bingo.common.menu.GoalKt", "me.jfenn.bingo.common.menu.TimerKt", "me.jfenn.bingo.common.menu.SpawnDistanceKt", "me.jfenn.bingo.common.menu.SpawnDimensionKt",
                     "me.jfenn.bingo.common.menu.ButtonKt", "me.jfenn.bingo.common.menu.FeaturesKt", "me.jfenn.bingo.common.menu.GameModesKt",
                     "me.jfenn.bingo.common.map.CardViewService", "me.jfenn.bingo.common.scoring.GameMessageService",
                     "me.jfenn.bingo.common.scoring.ScoreUpdateService", "me.jfenn.bingo.common.scoreboard.ScoreboardController",
                     "me.jfenn.bingo.common.spawn.SpawnService", "me.jfenn.bingo.common.spawn.SpawnPreloadingController", "me.jfenn.bingo.common.spawn.SpawnKitService", "me.jfenn.bingo.common.spawn.PlayerController", "me.jfenn.bingo.common.menu.MenuInstance", "me.jfenn.bingo.impl.DisplayEntityImpl", "me.jfenn.bingo.common.card.objective.ItemObjectiveManager", "me.jfenn.coordshud.common.hud.HudController")) {
                 Class.forName(name, false, loader); System.out.println("MANHUNT_TARGET_OK " + name);
             }
-            voicePlugin(); privacy(); settings(); compactMenu(); starterGoals();
+            voicePlugin(); privacy(); settings(); compactMenu(); starterGoals(); starterAdvancements();
             if (FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT")) {
                 for (String target : List.of("net.minecraft.client.player.KeyboardInput", "net.minecraft.client.gui.spectator.categories.TeleportToPlayerMenuCategory")) Class.forName(target, false, loader);
                 iconFont();
@@ -519,7 +587,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
                 }
                 if (checkedDefaults.size() != 3) throw new IllegalStateException("Missing team feature or camera option");
                 System.out.println("MANHUNT_YACL_CONFIG_OK");
-                nativeActions(); render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
+                nativeActions(); cardSelection(); render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
             } else System.out.println("MANHUNT_SERVER_PROBE_COMPLETE");
         } catch (Throwable error) { throw new RuntimeException("Manhunt render probe failed", error); }
     }

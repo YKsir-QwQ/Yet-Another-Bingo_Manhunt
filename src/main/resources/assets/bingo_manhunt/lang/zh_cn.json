@@ -133,7 +133,7 @@
   "bingo_manhunt.join_spectator.hint": "选择后开局不参赛，可观战本局所有存活玩家。重新选择阵营可取消观战。",
   "bingo_manhunt.spectate.select": "选择观战",
   "bingo_manhunt.vanilla_locator_bar.hint": "控制原版定位栏（经验条）的开启与关闭。普通 Bingo 与猎人模式均可使用。",
-  "bingo_manhunt.goal": "棋盘完成目标",
+  "bingo_manhunt.goal": "通关目标",
   "bingo_manhunt.hunter_goal": "猎人棋盘完成目标",
   "bingo_manhunt.prey_goal": "猎物棋盘完成目标",
   "bingo_manhunt.hunter_goal.hint": "默认完成整张棋盘。独立于猎物设置，用于推进猎人的下一张棋盘，完成猎人棋盘不会直接赢得整局。",
@@ -154,5 +154,10 @@
   "bingo_manhunt.hunter_card_count_summary": "猎人完成棋盘不会直接获胜",
   "bingo_manhunt.prey_card_count_summary": "完成设定数量棋盘后获胜",
   "bingo_manhunt.starting_item.hint": "初始物品 · 不参与 Bingo 计分",
-  "bingo_manhunt.attach_spectating.warning": "该模式当前并不完善，观战时可能会产生眩晕感，谨慎开启"
+  "bingo_manhunt.attach_spectating.warning": "该模式当前并不完善，观战时可能会产生眩晕感，谨慎开启",
+  "bingo_manhunt.goal.items.name": "任务数量",
+  "bingo_manhunt.goal.lines.name": "连线数量",
+  "bingo_manhunt.tier_summary": "任务数量",
+  "bingo_manhunt.tier_sum": "总数：%s / 25",
+  "bingo_manhunt.tier_blanks": "空白格：%s"
 }

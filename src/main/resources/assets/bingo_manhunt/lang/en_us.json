@@ -133,7 +133,7 @@
   "bingo_manhunt.join_spectator.hint": "Start as an outside spectator and watch any living participant. Rejoin a team to participate instead.",
   "bingo_manhunt.spectate.select": "Choose player to spectate",
   "bingo_manhunt.vanilla_locator_bar.hint": "Toggle Minecraft’s locator bar. Available in normal Bingo and Manhunt.",
-  "bingo_manhunt.goal": "Card completion goal",
+  "bingo_manhunt.goal": "Completion goal",
   "bingo_manhunt.hunter_goal": "Hunter card goal",
   "bingo_manhunt.prey_goal": "Prey card goal",
   "bingo_manhunt.hunter_goal.hint": "Defaults to completing a full card. Independent of prey; advances the hunter card sequence without winning the match.",
@@ -154,5 +154,10 @@
   "bingo_manhunt.hunter_card_count_summary": "Hunter cards do not directly win the match",
   "bingo_manhunt.prey_card_count_summary": "Complete the required cards to win",
   "bingo_manhunt.starting_item.hint": "Starting item · Excluded from Bingo scoring",
-  "bingo_manhunt.attach_spectating.warning": "This mode is not yet complete. Spectating may cause motion sickness. Enable with caution."
+  "bingo_manhunt.attach_spectating.warning": "This mode is not yet complete. Spectating may cause motion sickness. Enable with caution.",
+  "bingo_manhunt.goal.items.name": "Items",
+  "bingo_manhunt.goal.lines.name": "Lines",
+  "bingo_manhunt.tier_summary": "Objective counts",
+  "bingo_manhunt.tier_sum": "Total: %s / 25",
+  "bingo_manhunt.tier_blanks": "Free spaces: %s"
 }

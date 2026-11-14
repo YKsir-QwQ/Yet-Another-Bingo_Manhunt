@@ -7,12 +7,20 @@ import net.minecraft.resources.Identifier;
 public final class ManhuntUiText {
     public static net.minecraft.network.chat.Component goalLabel(String goal) {
         int count = ManhuntGoals.count(goal);
-        return goal.equals(ManhuntGoals.HUNTER) ? net.minecraft.network.chat.Component.translatable("bingo_manhunt.goal.full_card")
+        return goal.equals(ManhuntGoals.HUNTER) || goal.equals("lines:12") ? net.minecraft.network.chat.Component.translatable("bingo_manhunt.goal.full_card")
                 : net.minecraft.network.chat.Component.translatable("bingo_manhunt.goal." + ManhuntGoals.kind(goal), count);
     }
     private static final FontDescription.Resource ICON_FONT = new FontDescription.Resource(
             Identifier.fromNamespaceAndPath("bingo_manhunt", "icons"));
     private ManhuntUiText() {}
+    public static Component dimension(String id) {
+        return switch (id) {
+            case "minecraft:overworld", "Overworld" -> Component.translatable("bingo_manhunt.dimension.overworld");
+            case "minecraft:the_nether", "The Nether" -> Component.translatable("bingo_manhunt.dimension.nether");
+            case "minecraft:the_end", "The End" -> Component.translatable("bingo_manhunt.dimension.end");
+            default -> Component.literal(id);
+        };
+    }
     public static MutableComponent dizzyGlyph() {
         return Component.literal("𖦹").withStyle(style -> style.withFont(ICON_FONT));
     }

@@ -6,6 +6,11 @@ import me.jfenn.bingo.platform.item.IItemStack;
 /** Starting stacks are independent from ordinary stacks with the same vanilla item ID. */
 public final class BingoStarterItems {
     private BingoStarterItems() {}
+    public static net.minecraft.world.item.ItemStack advancementStack(net.minecraft.world.item.ItemStack stack) {
+        var data = stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        return ManhuntKeepItems.marked(stack) || data != null && data.copyTag().getBooleanOr("bingo_ignore", false)
+                || stack.getItem() == ManhuntMod.TRACKER ? net.minecraft.world.item.ItemStack.EMPTY : stack;
+    }
     public static boolean trackerObjective(String id) { return id.equals("bingo_manhunt:tracking_compass") || id.equals("item!bingo_manhunt:tracking_compass"); }
     public static java.util.List<String> availableObjectives(Iterable<String> ids) {
         var available = new java.util.ArrayList<String>();

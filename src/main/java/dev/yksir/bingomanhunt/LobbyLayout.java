@@ -15,7 +15,7 @@ public final class LobbyLayout {
         return matrix.get(0, 0) == -1 && matrix.get(1, 1) == 1 && matrix.get(2, 2) == -1
                 ? new Vector3d(-0.5, 2, -0.95) : new Vector3d(0.5, 2, 0.05);
     }
-    public static Vector3d goalPosition(Vector3d origin, int role) { return new Vector3d(origin).add(0, -0.76 - role * 0.38, 0); }
+    public static Vector3d goalPosition(Vector3d origin, int role) { return new Vector3d(origin).add(0, -0.78 - role * 0.36, 0); }
     public static <T> T duringInit(Supplier<T> initializer) {
         Boolean previous = INITIALIZING.get();
         INITIALIZING.set(true);

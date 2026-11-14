@@ -8,12 +8,15 @@ import net.minecraft.server.level.ServerPlayer;
 import org.joml.Vector3d;
 import org.joml.Matrix4f;
 import me.jfenn.bingo.common.menu.MenuComponent;
+import me.jfenn.bingo.common.menu.*;
 import me.jfenn.bingo.platform.EntityType;
+import me.jfenn.bingo.platform.IDisplayEntity;
 import me.jfenn.bingo.platform.ITextDisplayEntity;
 import me.jfenn.bingo.platform.text.IText;
 
 /** Calls Bingo's native controls, retaining its permissions, sounds and ready-reset behavior. */
 public final class NativeLobbyUi {
+    public static final float NATIVE_TEXT_SCALE = 0.7f;
     private static final String MENU = "me.jfenn.bingo.common.menu.";
     private NativeLobbyUi() {}
     public static Object text(Component component) {
@@ -31,9 +34,14 @@ public final class NativeLobbyUi {
     public static void button(Object component, Vector3d position, double width, double height,
                               Supplier<Component> label, BooleanSupplier active, boolean publicButton, Consumer<Object> click,
                               Supplier<java.util.List<Component>> tooltip, float textScale) {
+        tile(component, position, width, height, label, active, publicButton, click, tooltip, textScale, null, null);
+    }
+    private static void tile(Object component, Vector3d position, double width, double height,
+                             Supplier<Component> label, BooleanSupplier active, boolean publicButton, Consumer<Object> click,
+                             Supplier<java.util.List<Component>> tooltip, float textScale, String icon, IDisplayEntity.Brightness brightness) {
         if (textScale == 0) textScale = LobbyLayout.TEXT_SCALE;
         Object labelProperty = BingoAccess.call(component, "computedProperty", function0(() -> text(label.get())));
-        Object activeProperty = BingoAccess.call(component, "computedProperty", function0(active::getAsBoolean));
+        Object activeProperty = active == null ? new ConstantProperty<>(false) : BingoAccess.call(component, "computedProperty", function0(active::getAsBoolean));
         Object tooltipProperty = BingoAccess.call(component, "computedProperty", function0(() -> tooltip.get().stream().map(NativeLobbyUi::text).toList()));
         Object callback = function1(player -> {
             try { click.accept(player); }
@@ -45,14 +53,51 @@ public final class NativeLobbyUi {
             return BingoAccess.singleton("kotlin.Unit");
         });
         Object permission = publicButton ? function1(player -> true) : null;
-        int defaults = (1 << 8) | (1 << 9) | (publicButton ? 0 : 1 << 12);
+        int defaults = (1 << 8) | (brightness == null ? 1 << 9 : 0) | (publicButton ? 0 : 1 << 12);
         invoke(MENU + "ButtonKt", "registerTileButton$default", new Class<?>[]{type(MENU + "MenuComponent"), Vector3d.class,
                         String.class, type("me.jfenn.bingo.platform.text.IText"), type(MENU + "Property"), float.class,
                         java.util.List.class, type(MENU + "Property"), type(MENU + "Property"), String.class,
                         type("me.jfenn.bingo.platform.IDisplayEntity$Brightness"), double.class, double.class,
                         type("kotlin.jvm.functions.Function1"), type("kotlin.jvm.functions.Function1"), int.class, Object.class},
-                component, position, null, text(label.get()), labelProperty, textScale, null, tooltipProperty, activeProperty, null, null,
+                component, position, icon, text(label.get()), labelProperty, textScale, null, tooltipProperty, activeProperty, null, brightness,
                 width, height, permission, callback, defaults, null);
+    }
+    /** Match Bingo's reset/defaults and other secondary action buttons. */
+    public static void action(Object page, Vector3d position, double width, double height, String icon,
+                              Supplier<Component> label, boolean publicButton, Consumer<Object> click, Supplier<java.util.List<Component>> tooltip, float scale) {
+        tile(page, position, width, height, label, null, publicButton, click, tooltip, scale, icon, new IDisplayEntity.Brightness(0, 8));
+    }
+    public static void back(Object page, Vector3d origin, Consumer<Object> click) {
+        action(page, new Vector3d(origin).add(-4.1, -2.6, 0), 0.8, 2.4, null,
+                () -> Component.literal("⬅"), false, click, java.util.List::of, 3.5f);
+    }
+    public static void number(Object page, Vector3d position, double width, IntSupplier value, int minimum, IntSupplier maximum,
+                              IntFunction<Component> format, IntConsumer change) {
+        NumberInputKt.registerNumberInput((MenuComponent) page, position, width, 0.3,
+                new DelegatedProperty<>(value::getAsInt, n -> { change.accept(n); return kotlin.Unit.INSTANCE; }),
+                new ConstantProperty<>(minimum), new DelegatedProperty<>(maximum::getAsInt, n -> kotlin.Unit.INSTANCE), 1,
+                n -> (IText) text(format.apply(n)), null, () -> true, "-", "+", (player, n) -> kotlin.Unit.INSTANCE);
+    }
+    public static void radio(Object page, Vector3d origin, double width, double height, Component title,
+                             java.util.List<Component> options, IntSupplier selected, IntConsumer change) {
+        RadioMenuKt.registerRadioMenu((MenuComponent) page, origin, width, height, (IText) text(title),
+                options.stream().map(c -> (IText) text(c)).toList(), java.util.List.of(), Math.max(1, Math.min(3, options.size())),
+                new DelegatedProperty<>(selected::getAsInt, i -> { change.accept(i); return kotlin.Unit.INSTANCE; }), (player, i) -> kotlin.Unit.INSTANCE);
+    }
+    public static void label(Object page, Vector3d position, Supplier<Component> label, float scale) {
+        ((MenuComponent) page).registerEntity(EntityType.Companion.getTEXT_DISPLAY(), display -> {
+            display.setPos(new Vector3d(position)); display.setValue((IText) text(label.get()));
+            display.setBillboard(ITextDisplayEntity.Billboard.FIXED); display.setAlignment(ITextDisplayEntity.TextAlignment.CENTER);
+            display.setBackground(0); display.setShadow(true); display.setTransformation(new Matrix4f().scale(scale));
+            return kotlin.Unit.INSTANCE;
+        });
+    }
+    public static void panel(Object page, Vector3d position, double width, double height) {
+        ((MenuComponent) page).registerEntity(EntityType.Companion.getBLOCK_DISPLAY(), display -> {
+            display.setPos(new Vector3d(position).add(-width / 2, 0, -0.051)); display.setBlockIdentifier("minecraft:gray_concrete");
+            display.setBrightness(new IDisplayEntity.Brightness(0, 8)); display.setTransformation(new Matrix4f().scale((float) width, (float) height, 0.05f));
+            return kotlin.Unit.INSTANCE;
+        });
     }
     public static void title(Object component, Vector3d position, double width, Component title) {
         invoke(MENU + "TitlePanelKt", "registerTitlePanel$default", new Class<?>[]{type(MENU + "MenuComponent"), Vector3d.class,
