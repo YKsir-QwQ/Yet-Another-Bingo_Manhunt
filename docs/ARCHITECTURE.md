@@ -97,3 +97,19 @@ Bingo 2.15.1 的 `GameState` 是带小写 identifier 的类，不是大写枚举
 `SpectatorRotationMixin` 在原 Camera.alignWithEntity 返回后、视锥和渲染状态生成前，仅为附身的第一人称相机覆盖角度；原实体的位置、碰撞、移动和动画不变。`SpectatorCameraPacketMixin` 跳过相同相机的重复通知，真正换目标时清理角度。客户端重试目标实体加载时优先使用新角度流与已到达的原生相机，避免较慢的界面快照造成来回切换。
 
 正式版由与 `mod_version` 一致的 `v*` 标签触发构建和 Release，`main` 日常构建保留产物与校验值。面向玩家的首页与完整规则、开发说明分开维护。
+
+
+## 1.0.1 附身显示
+
+`LevelExtractor.extractPlayerState` 后建立独立的 `SpectatorPlayerRenderState`，按原生帧缓冲缓存目标 `AvatarRenderState`，使用目标皮肤、袖子、主手偏好与原版 currentSwing/swingAnimation。`SpectatorHands` 适配远端玩家的双手模型、使用状态与地图数据；原版远端装备和挥手包继续提供数据。只在第一人称手部绘制调用中绕过旁观者的手部隐藏判断，实际游戏模式、玩家实体与观察者原渲染状态不变。
+
+`SpectatorPreferences` 本地保存四档显示偏好。上行 `ManhuntSpectatorOptionsPayload` 只有模式编号，不接受目标、背包或状态。服务端 `ManhuntSpectatorInventory` 复用 `rotationTarget` 的身份、队伍、局内、存活和维度检查；仅向实际获准附身者单向发送目标快捷栏与状态，“全部显示”才包含 36 格背包。快照按目标复用，检查间隔为 4 tick，仅发送变更槽位、状态变化及每秒保活；新目标或档位先发完整可见快照。物品采用原版带组件 StreamCodec，最多 41 格，离线清理服务端缓存。
+
+客户端只读镜像不写入实际 Inventory。原相机切换、换世界、退出附身、断线清除镜像；数据超过 3 秒不显示，缺失完整快照时重新请求当前本地偏好以补发。`SpectatorHudMixin` 只在目标镜像有效且原版选人菜单未打开时绘制目标快捷栏和状态，F1 继续由原 HUD 控制。`SpectatorBackpackScreen` 是无容器的普通 Screen，仅“全部显示”可用，背包键与 Y 侧栏共用入口，没有槽位点击、移动或取物协议。
+
+
+`SpectatorMode` 将观战规则分为 normal / attached / hybrid；新设置优先，旧 attachSpectating 布尔配置仍可迁移。服务端 attached 对所有观战者维持允许范围内的相机，hybrid 允许原版潜行解除相机及自由移动；客户端沿用服务端下发的 cameraLocked / attachSpectating，不从显示偏好推导权限。观战规则记忆与本地显示文件独立。
+
+极限模式在死亡登记后及 tick 结束检查已锁定的本局参赛名单，只有非空名单全部被淘汰才提前结算；离线期限内不改淘汰集合。使用原 ScoreService 的完成度比较并为唯一领先者设置 Finished，通过原 GameService.end 的非弃赛原因结束；不虚构完成棋盘或触发猎物多棋盘推进，完全并列由原结算处理为平局。猎物死亡的猎人胜利在极限模式下延至当 tick 结束，保证同 tick 双方最后一人死亡时优先判断全员淘汰。全员淘汰标记仅属于本局进度，不进入规则记忆，新局名单建立时清理。
+
+`OfflineDeathClock` 只在 PLAYING 的服务器 tick 推进，使用已锁定参赛集合并排除在线、已淘汰与外部观战者；默认 6000 tick，可配 1–1440 分钟。计数与待处理死亡持久化在当局进度，规则记忆只保存时限。超时复用 `registerDeath(UUID)` 立即结算一命规则；无生命限制者的死亡待重连后通过原版 kill 流程处理。新局清理计数、缓存名称和待死亡名单。

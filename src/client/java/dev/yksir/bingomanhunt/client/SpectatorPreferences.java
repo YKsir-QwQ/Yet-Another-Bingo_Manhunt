@@ -1,0 +1,33 @@
+package dev.yksir.bingomanhunt.client;
+
+import com.google.gson.*;
+import dev.yksir.bingomanhunt.*;
+import java.nio.file.*;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+
+public final class SpectatorPreferences {
+    private static SpectatorDisplay display = SpectatorDisplay.HANDS_HUD;
+    private SpectatorPreferences() {}
+    private static Path path() { return FabricLoader.getInstance().getConfigDir().resolve("bingo-manhunt-client.json"); }
+    public static SpectatorDisplay display() { return display; }
+    public static void load() {
+        if (!Files.exists(path())) return;
+        try { display = SpectatorDisplay.valueOf(JsonParser.parseString(Files.readString(path())).getAsJsonObject().get("spectatorDisplay").getAsString()); }
+        catch (Exception e) { ManhuntMod.LOG.warn("Could not read spectator display preference; using default", e); display = SpectatorDisplay.HANDS_HUD; }
+    }
+    public static void set(SpectatorDisplay value) {
+        display = value; SpectatorInventoryView.clear();
+        try {
+            Files.createDirectories(path().getParent());
+            JsonObject json = new JsonObject(); json.addProperty("spectatorDisplay", value.name());
+            Files.writeString(path(), new GsonBuilder().setPrettyPrinting().create().toJson(json));
+        } catch (Exception e) { ManhuntMod.LOG.warn("Could not save spectator display preference", e); }
+        send();
+    }
+    public static void send() {
+        var client = net.minecraft.client.Minecraft.getInstance();
+        if (client != null && client.getConnection() != null && ClientPlayNetworking.canSend(ManhuntSpectatorOptionsPayload.TYPE))
+            ClientPlayNetworking.send(new ManhuntSpectatorOptionsPayload(display.ordinal()));
+    }
+}

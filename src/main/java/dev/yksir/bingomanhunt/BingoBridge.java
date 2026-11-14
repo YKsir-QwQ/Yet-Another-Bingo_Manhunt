@@ -3,6 +3,7 @@ package dev.yksir.bingomanhunt;
 import dev.yksir.bingomanhunt.core.ManhuntMatch;
 import dev.yksir.bingomanhunt.core.ManhuntMatch.Role;
 import java.util.*;
+import net.minecraft.network.chat.Component;
 import static dev.yksir.bingomanhunt.BingoAccess.*;
 
 /** Version-pinned integration. Original objective managers, card packets, lobby and results stay in use. */
@@ -84,6 +85,10 @@ public final class BingoBridge {
     }
     public static void rememberParticipants() {
         var runtime = ManhuntRuntime.current(); if (runtime == null || !available()) return;
+        if (!gameId().equals(runtime.data.participantsGame)) {
+            runtime.data.hardcoreAllOut = false; runtime.data.hardcoreAllOutWinner = null;
+            runtime.data.offlineTicks.clear(); runtime.data.pendingOfflineDeaths.clear(); runtime.data.participantNames.clear();
+        }
         Set<UUID> participants = new HashSet<>();
         for (Object team : teams()) participants.addAll(players(teamId(team)));
         participants.removeIf(BingoBridge::selectedSpectator);
@@ -453,6 +458,24 @@ public final class BingoBridge {
                 || teams().stream().anyMatch(team -> (boolean) call(team, "isFinished"))) return;
         Object leader = call(singleton("me.jfenn.bingo.common.scoring.ScoreService"), "getLeadingByItems", state(), false);
         if (leader != null) call(leader, "setState", construct("me.jfenn.bingo.common.team.TeamState$Finished", new Class<?>[]{java.time.Instant.class}, java.time.Instant.now()));
+    }
+    public static void finishHardcoreAllOut() {
+        var runtime = ManhuntRuntime.current();
+        Object leader = call(singleton("me.jfenn.bingo.common.scoring.ScoreService"), "getLeadingByItems", state(), false);
+        runtime.data.hardcoreAllOutWinner = leader == null ? null : teamId(leader);
+        if (leader != null) call(leader, "setState", construct("me.jfenn.bingo.common.team.TeamState$Finished", new Class<?>[]{java.time.Instant.class}, java.time.Instant.now()));
+        // Use a native non-forfeit ending; do not award a fake completed card or advance a faction board.
+        call(field(checker, "gameService"), "end", singleton("me.jfenn.bingo.common.game.GameEndReason$Stalemate"));
+    }
+    public static boolean hardcoreAllOut() {
+        var runtime = ManhuntRuntime.current();
+        return runtime != null && runtime.data.hardcoreAllOut && gameId().equals(runtime.data.participantsGame);
+    }
+    public static Component hardcoreAllOutMessage() {
+        var runtime = ManhuntRuntime.current();
+        String id = runtime.data.hardcoreAllOutWinner;
+        return id == null ? Component.translatable("bingo_manhunt.hardcore.all_out.draw")
+                : Component.translatable("bingo_manhunt.hardcore.all_out.win", teamName(team(id)));
     }
     public static boolean hardcoreTimerWinner() {
         var runtime = ManhuntRuntime.current();

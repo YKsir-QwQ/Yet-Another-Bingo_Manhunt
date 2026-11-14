@@ -11,8 +11,8 @@ public final class ManhuntSpectating {
     private ManhuntSpectating() {}
     public static boolean locked(ServerPlayer player) {
         var runtime = ManhuntRuntime.current();
-        return runtime != null && runtime.data.attachSpectating && BingoBridge.phase().equals("PLAYING")
-                && player.isAlive() && player.isSpectator() && runtime.eliminated(player.getUUID());
+        return runtime != null && runtime.spectatorMode().locked() && BingoBridge.phase().equals("PLAYING")
+                && player.isAlive() && player.isSpectator();
     }
     private static boolean allowed(ServerPlayer source, Entity target) {
         var runtime = ManhuntRuntime.current();
@@ -22,12 +22,12 @@ public final class ManhuntSpectating {
     }
     public static ServerPlayer rotationTarget(ServerPlayer viewer) {
         var runtime = ManhuntRuntime.current();
-        if (runtime == null || !runtime.data.attachSpectating || !BingoBridge.phase().equals("PLAYING") || !viewer.isSpectator()) return null;
+        if (runtime == null || !runtime.spectatorMode().attachment() || !BingoBridge.phase().equals("PLAYING") || !viewer.isSpectator()) return null;
         return viewer.getCamera() instanceof ServerPlayer target && allowed(viewer, target) && target.level() == viewer.level() ? target : null;
     }
     public static void sendRotations(MinecraftServer server) {
         var runtime = ManhuntRuntime.current();
-        if (runtime == null || !runtime.data.attachSpectating || !BingoBridge.phase().equals("PLAYING")) return;
+        if (runtime == null || !runtime.spectatorMode().attachment() || !BingoBridge.phase().equals("PLAYING")) return;
         Map<UUID, ManhuntCameraPayload> poses = new HashMap<>();
         for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
             ServerPlayer target = rotationTarget(viewer);
@@ -39,7 +39,7 @@ public final class ManhuntSpectating {
     public static Entity camera(ServerPlayer player, Entity requested) {
         var runtime = ManhuntRuntime.current();
         if (runtime == null || !BingoBridge.phase().equals("PLAYING") || !player.isSpectator()) return requested;
-        if (!runtime.data.attachSpectating) return player;
+        if (!runtime.spectatorMode().attachment()) return player;
         if (!locked(player)) return requested == player || allowed(player, requested) ? requested : player;
         if (allowed(player, requested)) return requested;
         if (allowed(player, player.getCamera())) return player.getCamera();
@@ -47,7 +47,7 @@ public final class ManhuntSpectating {
                 .min(Comparator.comparing(ServerPlayer::getUUID)).map(target -> (Entity) target).orElse(player);
     }
     public static void update(ServerPlayer player) {
-        if (!ManhuntRuntime.current().data.attachSpectating) {
+        if (!ManhuntRuntime.current().spectatorMode().attachment()) {
             if (player.getCamera() != player) player.setCamera(player);
             return;
         }
@@ -65,7 +65,7 @@ public final class ManhuntSpectating {
     public static boolean choose(ServerPlayer player, Entity requested) {
         if (!player.isSpectator() || !allowed(player, requested)) return false;
         var target = (ServerPlayer) requested;
-        if (ManhuntRuntime.current().data.attachSpectating) player.setCamera(target);
+        if (ManhuntRuntime.current().spectatorMode().attachment()) player.setCamera(target);
         else {
             player.setCamera(player);
             // Start outside the player's model. The spectator remains free to fly and rotate afterwards.

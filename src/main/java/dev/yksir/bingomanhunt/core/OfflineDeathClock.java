@@ -1,0 +1,24 @@
+package dev.yksir.bingomanhunt.core;
+
+import java.util.*;
+
+/** Advances only while the match runs. Pauses, lobbies and server shutdown do not consume grace time. */
+public final class OfflineDeathClock {
+    private OfflineDeathClock() {}
+    public static long limit(int minutes) {
+        if (minutes < 1 || minutes > 1440) throw new IllegalArgumentException("离线死亡时间必须为 1–1440 分钟");
+        return minutes * 1200L;
+    }
+    public static Set<UUID> tick(Map<UUID, Long> ticks, Set<UUID> participants, Set<UUID> online, Set<UUID> eliminated, int minutes) {
+        long limit = limit(minutes); Set<UUID> expired = new HashSet<>();
+        ticks.keySet().removeIf(id -> !participants.contains(id) || online.contains(id) || eliminated.contains(id));
+        for (UUID id : participants) {
+            if (online.contains(id) || eliminated.contains(id)) continue;
+            long previous = ticks.getOrDefault(id, 0L);
+            if (previous >= limit) continue;
+            long next = previous + 1; ticks.put(id, next);
+            if (next >= limit) expired.add(id);
+        }
+        return expired;
+    }
+}

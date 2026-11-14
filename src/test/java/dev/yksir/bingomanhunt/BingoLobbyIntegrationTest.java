@@ -190,6 +190,8 @@ final class BingoLobbyIntegrationTest {
         runtime.data.preyFreeRespawn = true; runtime.data.hunterRespawnNearPrey = true;
         runtime.data.teamTeleport = true; runtime.data.teamChest = true; runtime.data.teamChestSize = 18;
         runtime.data.attachSpectating = true;
+        runtime.data.spectatorMode = "hybrid";
+        runtime.data.offlineDeathMinutes = 7;
         runtime.data.hunterCards = 4; runtime.data.preyCards = 3; BingoBridge.useFactionCards();
         runtime.data.chestContents.put("prey", List.of("match-only-inventory"));
         runtime.data.participants.add(UUID.randomUUID());
@@ -211,6 +213,8 @@ final class BingoLobbyIntegrationTest {
         assertTrue(nextWorld.preyFreeRespawn); assertTrue(nextWorld.hunterRespawnNearPrey);
         assertTrue(nextWorld.teamTeleport); assertTrue(nextWorld.teamChest); assertEquals(18, nextWorld.teamChestSize);
         assertTrue(nextWorld.attachSpectating);
+        assertEquals("hybrid", nextWorld.spectatorMode);
+        assertEquals(7, nextWorld.offlineDeathMinutes);
         assertEquals(4, nextWorld.hunterCards); assertEquals(3, nextWorld.preyCards);
         assertTrue(nextWorld.chestContents.isEmpty()); assertTrue(nextWorld.participants.isEmpty());
         assertFalse(java.nio.file.Files.readString(ManhuntRules.file).contains("match-only-inventory"));
@@ -300,6 +304,91 @@ final class BingoLobbyIntegrationTest {
         Object timer = singleton("me.jfenn.bingo.common.game.GameEndReason$Timer");
         BingoBridge.resolveHardcoreTimeout(timer); assertTrue(BingoBridge.timeout(timer));
         assertEquals(ManhuntMatch.Winner.HUNTERS, runtime.match.winner());
+    }
+    private void beginHardcore(ManhuntRuntime runtime) {
+        runtime.data.hardcore = true;
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        BingoBridge.rememberParticipants();
+    }
+    private void scores(int hunters, int prey) {
+        call(BingoBridge.team(BingoBridge.HUNTERS), "setCurrentScore", make("me.jfenn.bingo.common.team.TeamScore", hunters, 0, 0));
+        call(BingoBridge.team(BingoBridge.PREY), "setCurrentScore", make("me.jfenn.bingo.common.team.TeamScore", prey, 0, 0));
+    }
+    @Test void allHardcoreParticipantsEliminatedEndsImmediatelyAndExcludedSpectatorsDoNotBlockIt() throws Exception {
+        var runtime = normalSharedCard(); UUID watcher = player("Watcher"); BingoBridge.joinSpectator(watcher);
+        beginHardcore(runtime); scores(7, 6);
+        assertFalse(runtime.data.participants.contains(watcher));
+        runtime.data.eliminatedPlayers.addAll(BingoBridge.players(BingoBridge.HUNTERS));
+        assertFalse(runtime.settleHardcoreAllOut(), "One surviving team must continue, including disconnected participants");
+        runtime.data.eliminatedPlayers.addAll(BingoBridge.players(BingoBridge.PREY));
+        assertTrue(runtime.settleHardcoreAllOut());
+        assertEquals("POSTGAME", BingoBridge.phase()); assertEquals(1, game.endReasons.size());
+        assertEquals("Stalemate", game.endReasons.getFirst().getClass().getSimpleName());
+        assertEquals(BingoBridge.HUNTERS, runtime.data.hardcoreAllOutWinner);
+        assertEquals(7, call(call(BingoBridge.team(BingoBridge.HUNTERS), "getCurrentScore"), "getItems"));
+        assertFalse(runtime.settleHardcoreAllOut(), "Do not settle the same round twice");
+    }
+    @Test void allOutProgressCanAwardPreyInsteadOfThePendingHunterDeathVictory() throws Exception {
+        var runtime = hunterMode(); beginHardcore(runtime); scores(5, 6);
+        runtime.data.eliminatedPlayers.addAll(runtime.data.participants);
+        runtime.match.die(runtime.match.prey().iterator().next());
+        assertEquals(ManhuntMatch.Winner.HUNTERS, runtime.match.winner());
+        runtime.settleDeaths();
+        assertEquals(BingoBridge.PREY, runtime.data.hardcoreAllOutWinner);
+        assertTrue((boolean) call(BingoBridge.team(BingoBridge.PREY), "isFinished"));
+        assertFalse((boolean) call(BingoBridge.team(BingoBridge.HUNTERS), "isFinished"));
+        assertEquals(0, call(BingoBridge.team(BingoBridge.PREY), "countCards"), "A progress win must not award a fake completed board");
+        assertEquals(1, game.endReasons.size());
+    }
+    @Test void allOutTiesEndAsDrawAndNextRoundsClearTheResult() throws Exception {
+        var runtime = normalSharedCard(); beginHardcore(runtime); scores(6, 6);
+        runtime.data.eliminatedPlayers.addAll(runtime.data.participants);
+        assertTrue(runtime.settleHardcoreAllOut()); assertNull(runtime.data.hardcoreAllOutWinner);
+        assertTrue(BingoBridge.teams().stream().noneMatch(team -> (boolean) call(team, "isFinished")));
+        assertEquals(1, game.endReasons.size()); assertTrue(BingoBridge.hardcoreAllOut());
+        runtime.data.participantsGame = UUID.randomUUID(); BingoBridge.rememberParticipants();
+        assertFalse(runtime.data.hardcoreAllOut); assertNull(runtime.data.hardcoreAllOutWinner);
+    }
+    @Test void allOutSettlementRequiresHardcoreAndANonemptyRoster() throws Exception {
+        var runtime = normalSharedCard(); beginHardcore(runtime);
+        runtime.data.eliminatedPlayers.addAll(runtime.data.participants); runtime.data.hardcore = false;
+        assertFalse(runtime.settleHardcoreAllOut());
+        runtime.data.hardcore = true; runtime.data.participants.clear(); assertFalse(runtime.settleHardcoreAllOut());
+        assertTrue(game.endReasons.isEmpty());
+    }
+    @Test void offlineTimeoutUsesTheSameEliminationRulesAndCanFinishAnAllOutMatch() throws Exception {
+        var runtime = hunterMode(); beginHardcore(runtime); scores(7, 6);
+        for (UUID id : runtime.data.participants) runtime.data.offlineTicks.put(id, 5999L);
+        var expired = dev.yksir.bingomanhunt.core.OfflineDeathClock.tick(runtime.data.offlineTicks, runtime.data.participants, Set.of(), Set.of(), 5);
+        assertEquals(runtime.data.participants, expired);
+        for (UUID id : expired) assertTrue(runtime.registerDeath(id));
+        runtime.settleDeaths();
+        assertEquals("POSTGAME", BingoBridge.phase()); assertEquals(BingoBridge.HUNTERS, runtime.data.hardcoreAllOutWinner);
+    }
+    @Test void offlinePreyDeathRespectsFreeRespawnAndHardcoreOverridesFreeRespawn() throws Exception {
+        var runtime = hunterMode(); UUID prey = runtime.match.prey().iterator().next();
+        runtime.match.configurePreyRespawn(true);
+        assertFalse(runtime.registerDeath(prey)); assertFalse(runtime.eliminated(prey));
+        beginHardcore(runtime); assertTrue(runtime.registerDeath(prey)); assertTrue(runtime.eliminated(prey));
+    }
+    static final class Observer extends net.minecraft.server.level.ServerPlayer {
+        Observer() { super(null, null, null, null); }
+        @Override public boolean isAlive() { return true; }
+        @Override public boolean isSpectator() { return true; }
+    }
+    @Test void hybridPermitsNativeCameraDetachingWhileAttachedModeLocksEveryObserver() throws Exception {
+        net.minecraft.SharedConstants.tryDetectVersion(); net.minecraft.server.Bootstrap.bootStrap();
+        var runtime = hunterMode();
+        var unsafe = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); unsafe.setAccessible(true);
+        var observer = (Observer) ((sun.misc.Unsafe) unsafe.get(null)).allocateInstance(Observer.class);
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        runtime.data.spectatorMode = "normal";
+        assertFalse(ManhuntSpectating.locked(observer)); assertSame(observer, ManhuntSpectating.camera(observer, observer));
+        runtime.data.spectatorMode = "attached"; assertTrue(ManhuntSpectating.locked(observer));
+        runtime.data.spectatorMode = "hybrid";
+        assertFalse(ManhuntSpectating.locked(observer)); assertSame(observer, ManhuntSpectating.camera(observer, observer));
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PREGAME"));
+        runtime.data.spectatorMode = "attached"; assertFalse(ManhuntSpectating.locked(observer));
     }
     @Test void eachFactionGoalChangesIndependentlyAndIsRemembered() throws Exception {
         var runtime = hunterMode();

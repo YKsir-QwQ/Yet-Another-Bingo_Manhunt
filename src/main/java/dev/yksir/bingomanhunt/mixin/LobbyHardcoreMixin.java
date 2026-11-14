@@ -18,10 +18,11 @@ public abstract class LobbyHardcoreMixin {
                 player -> ManhuntRuntime.current().configure(Map.of("hardcore", Boolean.toString(!ManhuntRuntime.current().data.hardcore))),
                 () -> List.of(Component.translatable("bingo_manhunt.hardcore").withColor(0xff5555), Component.translatable("bingo_manhunt.hardcore.hint")), LobbyLayout.MODE_TEXT_SCALE);
         NativeLobbyUi.textOnlyButton(component, new Vector3d(origin).add(0, -2.72, 0), width, 0.43,
-                () -> Component.translatable("bingo_manhunt.attach_spectating"), () -> ManhuntRuntime.current().data.attachSpectating,
-                player -> ManhuntRuntime.current().configure(Map.of("attachSpectating", Boolean.toString(!ManhuntRuntime.current().data.attachSpectating))),
-                () -> List.of(Component.translatable("bingo_manhunt.attach_spectating").withColor(0x55ff55),
-                        Component.translatable("bingo_manhunt.attach_spectating.hint"),
-                        Component.translatable("bingo_manhunt.attach_spectating.warning").withColor(0xff5555)), 0.56f);
+                () -> Component.translatable("bingo_manhunt.spectator_mode." + ManhuntRuntime.current().spectatorMode().id),
+                () -> ManhuntRuntime.current().spectatorMode().attachment(),
+                player -> ManhuntRuntime.current().configure(Map.of("spectatorMode", ManhuntRuntime.current().spectatorMode().next().id)),
+                () -> List.of(Component.translatable("bingo_manhunt.spectator_mode").withColor(0x55ff55),
+                        Component.translatable("bingo_manhunt.spectator_mode.hint"),
+                        Component.translatable("bingo_manhunt.attach_spectating.warning").withColor(0xff5555)), LobbyLayout.MODE_TEXT_SCALE);
     }
 }

@@ -32,6 +32,10 @@ public final class ManhuntMod implements ModInitializer {
         TRACKER = Registry.register(BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key).stacksTo(1)));
         PayloadTypeRegistry.clientboundPlay().register(ManhuntPayload.TYPE, ManhuntPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ManhuntCameraPayload.TYPE, ManhuntCameraPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ManhuntSpectatorInventoryPayload.TYPE, ManhuntSpectatorInventoryPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(ManhuntSpectatorOptionsPayload.TYPE, ManhuntSpectatorOptionsPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(ManhuntSpectatorOptionsPayload.TYPE, (packet, context) ->
+                context.server().execute(() -> ManhuntSpectatorInventory.preference(context.player(), packet.mode())));
         PayloadTypeRegistry.serverboundPlay().register(ManhuntPayload.TYPE, ManhuntPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ManhuntPayload.TYPE, (packet, context) ->
                 context.server().execute(() -> {
@@ -43,8 +47,12 @@ public final class ManhuntMod implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             var runtime = ManhuntRuntime.current(); if (runtime != null) runtime.joinedPlayers.add(handler.player.getUUID());
         });
+        ServerTickEvents.END_SERVER_TICK.register(server -> { var runtime = ManhuntRuntime.current(); if (runtime != null) runtime.settleDeaths(); });
         ServerTickEvents.END_SERVER_TICK.register(server -> ManhuntRespawn.tick());
         ServerTickEvents.END_SERVER_TICK.register(ManhuntSpectating::sendRotations);
+        ServerTickEvents.END_SERVER_TICK.register(ManhuntSpectatorInventory::tick);
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ManhuntSpectatorInventory.forget(handler.player.getUUID()));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ManhuntSpectatorInventory.reset());
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             ManhuntVoiceChat.end();
             var runtime = ManhuntRuntime.current(); if (runtime != null) { runtime.rememberRules(); runtime.save(); }

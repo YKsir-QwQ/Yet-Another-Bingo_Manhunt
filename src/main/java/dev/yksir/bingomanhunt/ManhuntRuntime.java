@@ -33,7 +33,14 @@ public final class ManhuntRuntime {
         public boolean hunterRespawnNearPrey;
         public boolean teamTeleport;
         public boolean hardcore;
+        boolean hardcoreAllOut;
+        String hardcoreAllOutWinner;
         public boolean attachSpectating;
+        public String spectatorMode;
+        public int offlineDeathMinutes = 5;
+        Map<UUID, Long> offlineTicks = new HashMap<>();
+        Map<UUID, String> participantNames = new HashMap<>();
+        Set<UUID> pendingOfflineDeaths = new HashSet<>();
         Set<UUID> eliminatedPlayers = new HashSet<>();
         public boolean teamChest;
         public int teamChestSize = 9;
@@ -80,7 +87,7 @@ public final class ManhuntRuntime {
                        boolean teamTeleport, List<Target> teammates, long[] hunterSeals, int hunterCards, int preyCards,
                        boolean teamChest, int teamChestSize, boolean chestAvailable, List<Target> spectatorTargets, String cameraTarget,
                        String hunterGoal, String preyGoal, Map<String, long[]> teamSeals, boolean hardcore, boolean cameraLocked,
-                       boolean attachSpectating, boolean spectator) {}
+                       boolean attachSpectating, boolean spectator, String spectatorMode, int offlineDeathMinutes) {}
     public final MinecraftServer server;
     public Saved data;
     public ManhuntMatch match;
@@ -110,6 +117,8 @@ public final class ManhuntRuntime {
         data.teamTeleport = ManhuntDefaults.get().teamTeleport;
         data.hardcore = ManhuntDefaults.get().hardcore;
         data.attachSpectating = ManhuntDefaults.get().attachSpectating;
+        data.spectatorMode = ManhuntDefaults.get().spectatorMode;
+        data.offlineDeathMinutes = ManhuntDefaults.get().offlineDeathMinutes;
         data.teamChest = ManhuntDefaults.get().teamChest; data.teamChestSize = ManhuntDefaults.get().teamChestSize;
         data.hunterCards = ManhuntDefaults.get().hunterCards; data.preyCards = ManhuntDefaults.get().preyCards;
         data.hunterGoal = ManhuntDefaults.get().hunterGoal; data.preyGoal = ManhuntDefaults.get().preyGoal;
@@ -132,6 +141,7 @@ public final class ManhuntRuntime {
             } catch (IOException | RuntimeException e) { throw new IllegalStateException("Cannot read " + path, e); }
         }
         data.upgradeDefaultLoadout();
+        if (data.offlineDeathMinutes < 1 || data.offlineDeathMinutes > 1440) data.offlineDeathMinutes = 5;
         if (!Set.of(9, 18, 27).contains(data.teamChestSize)) data.teamChestSize = 9;
         if (data.chestContents == null) data.chestContents = new HashMap<>();
         if (data.teamSeals == null) data.teamSeals = new HashMap<>();
@@ -191,9 +201,13 @@ public final class ManhuntRuntime {
     }
     public void configure(Map<String, String> changes) {
         BingoBridge.requireLobby();
-        if (!enabled() && !changes.containsKey("enabled") && !Set.of("attachSpectating", "hardcore", "teamTeleport", "teamChest", "teamChestSize").containsAll(changes.keySet())) throw new IllegalStateException("请先在大厅选择猎人游戏");
+        if (!enabled() && !changes.containsKey("enabled") && !Set.of("offlineDeathMinutes", "spectatorMode", "attachSpectating", "hardcore", "teamTeleport", "teamChest", "teamChestSize").containsAll(changes.keySet())) throw new IllegalStateException("请先在大厅选择猎人游戏");
         for (var entry : changes.entrySet()) {
-            if (Set.of("hunterGoal", "preyGoal").contains(entry.getKey())) {
+            if (entry.getKey().equals("offlineDeathMinutes")) {
+                dev.yksir.bingomanhunt.core.OfflineDeathClock.limit(Integer.parseInt(entry.getValue()));
+            } else if (entry.getKey().equals("spectatorMode")) {
+                dev.yksir.bingomanhunt.core.SpectatorMode.parse(entry.getValue());
+            } else if (Set.of("hunterGoal", "preyGoal").contains(entry.getKey())) {
                 ManhuntGoals.validate(entry.getValue());
             } else if (entry.getKey().equals("teamChestSize")) {
                 if (!Set.of(9, 18, 27).contains(Integer.parseInt(entry.getValue()))) throw new IllegalArgumentException("团队宝箱只能使用 9、18 或 27 格");
@@ -247,7 +261,15 @@ public final class ManhuntRuntime {
         if (changes.containsKey("hunterRespawnNearPrey")) data.hunterRespawnNearPrey = Boolean.parseBoolean(changes.get("hunterRespawnNearPrey"));
         if (changes.containsKey("teamTeleport")) data.teamTeleport = Boolean.parseBoolean(changes.get("teamTeleport"));
         if (changes.containsKey("hardcore")) data.hardcore = Boolean.parseBoolean(changes.get("hardcore"));
-        if (changes.containsKey("attachSpectating")) data.attachSpectating = Boolean.parseBoolean(changes.get("attachSpectating"));
+        if (changes.containsKey("offlineDeathMinutes")) data.offlineDeathMinutes = Integer.parseInt(changes.get("offlineDeathMinutes"));
+        if (changes.containsKey("attachSpectating")) {
+            data.attachSpectating = Boolean.parseBoolean(changes.get("attachSpectating"));
+            data.spectatorMode = data.attachSpectating ? "attached" : "normal";
+        }
+        if (changes.containsKey("spectatorMode")) {
+            var mode = dev.yksir.bingomanhunt.core.SpectatorMode.parse(changes.get("spectatorMode"));
+            data.spectatorMode = mode.id; data.attachSpectating = mode.attachment();
+        }
         if (changes.containsKey("teamChest")) data.teamChest = Boolean.parseBoolean(changes.get("teamChest"));
         if (changes.containsKey("teamChestSize")) data.teamChestSize = Integer.parseInt(changes.get("teamChestSize"));
         if (changes.containsKey("hunterCards")) data.hunterCards = Integer.parseInt(changes.get("hunterCards"));
@@ -313,12 +335,14 @@ public final class ManhuntRuntime {
                 if (player != null && BingoBridge.phase().equals("PLAYING")) {
                     if (!BingoBridge.gameId().equals(data.participantsGame)) BingoBridge.rememberParticipants();
                     if (!data.participants.contains(id)) { BingoBridge.joinSpectator(id); player.setGameMode(GameType.SPECTATOR); }
+                    else if (data.pendingOfflineDeaths.remove(id) && !eliminated(id)) player.kill(player.level());
                 }
             }
             joinedPlayers.clear();
         }
         chests.checkRound();
         teamSeals.tick();
+        if (BingoBridge.phase().equals("PLAYING")) tickOfflinePlayers();
         if (BingoBridge.phase().equals("PLAYING")) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (!player.isAlive() && isParticipant(player.getUUID())) died(player);
@@ -326,7 +350,7 @@ public final class ManhuntRuntime {
                     player.setGameMode(GameType.SPECTATOR);
                 }
                 if (player.isSpectator()) ManhuntSpectating.update(player);
-                if (data.attachSpectating && player.isSpectator() && player.getCamera() != player && server.getTickCount() % 20 == 0)
+                if (spectatorMode().attachment() && player.isSpectator() && player.getCamera() != player && server.getTickCount() % 20 == 0)
                     player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCameraPacket(player.getCamera()));
             }
         }
@@ -393,17 +417,49 @@ public final class ManhuntRuntime {
     }
     public void died(ServerPlayer player) {
         if (!BingoBridge.phase().equals("PLAYING") || (!enabled() && !data.hardcore)) return;
-        if (enabled()) ensureMatch();
-        boolean newlyEliminated = data.hardcore && isParticipant(player.getUUID()) && data.eliminatedPlayers.add(player.getUUID());
-        boolean preyDeath = enabled() && match.die(player.getUUID());
-        if (!newlyEliminated && !preyDeath) return;
+        if (!registerDeath(player.getUUID())) return;
         player.setGameMode(GameType.SPECTATOR);
         if (player.isAlive()) ManhuntSpectating.update(player);
         server.getPlayerList().broadcastSystemMessage(Component.translatable("bingo_manhunt.eliminated", player.getScoreboardName()), false);
         save();
+        if (data.hardcore) { settleHardcoreAllOut(); return; }
         if (enabled() && match.winner() == ManhuntMatch.Winner.HUNTERS && !ending) {
             ending = true;
             BingoBridge.huntersWin();
+        }
+    }
+    boolean registerDeath(UUID id) {
+        if (enabled()) ensureMatch();
+        boolean newlyEliminated = data.hardcore && isParticipant(id) && data.eliminatedPlayers.add(id);
+        boolean preyDeath = enabled() && match.die(id);
+        return newlyEliminated || preyDeath;
+    }
+    private void tickOfflinePlayers() {
+        Set<UUID> online = new HashSet<>(), eliminated = new HashSet<>(data.eliminatedPlayers);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            online.add(player.getUUID());
+            if (isParticipant(player.getUUID())) data.participantNames.put(player.getUUID(), player.getScoreboardName());
+        }
+        if (enabled()) { ensureMatch(); eliminated.addAll(match.eliminated()); }
+        var expired = dev.yksir.bingomanhunt.core.OfflineDeathClock.tick(data.offlineTicks, data.participants, online, eliminated, data.offlineDeathMinutes);
+        for (UUID id : expired) {
+            data.pendingOfflineDeaths.add(id); registerDeath(id);
+            if (eliminated(id)) data.pendingOfflineDeaths.remove(id);
+            server.getPlayerList().broadcastSystemMessage(Component.translatable("bingo_manhunt.offline_death", data.participantNames.getOrDefault(id, id.toString())), false);
+        }
+        if (!expired.isEmpty()) { save(); settleHardcoreAllOut(); }
+    }
+    public boolean settleHardcoreAllOut() {
+        if (!data.hardcore || ending || !BingoBridge.phase().equals("PLAYING") || !data.participantsLocked
+                || !BingoBridge.gameId().equals(data.participantsGame) || data.participants.isEmpty()
+                || !data.eliminatedPlayers.containsAll(data.participants)) return false;
+        ending = true; data.hardcoreAllOut = true;
+        BingoBridge.finishHardcoreAllOut(); save(); return true;
+    }
+    public void settleDeaths() {
+        if (!BingoBridge.available() || !BingoBridge.phase().equals("PLAYING") || settleHardcoreAllOut()) return;
+        if (data.hardcore && enabled() && match != null && match.winner() == ManhuntMatch.Winner.HUNTERS && !ending) {
+            ending = true; BingoBridge.huntersWin();
         }
     }
     public boolean eliminated(UUID id) {
@@ -600,7 +656,10 @@ public final class ManhuntRuntime {
                 data.sealSeconds, data.sealSingle, data.sealLines, data.compassSlot, data.spawnRange, preyCompletedCount, preyLineCount, data.preyFreeRespawn, data.hunterRespawnNearPrey,
                 data.teamTeleport, teammates, hunterSeals, data.hunterCards, data.preyCards, data.teamChest, data.teamChestSize, chests.available(player), spectatorTargets,
                 ManhuntSpectating.locked(player) && player.getCamera() != player ? player.getCamera().getUUID().toString() : null, data.hunterGoal, data.preyGoal,
-                !enabled() ? teamSeals.view() : Map.of(), data.hardcore, ManhuntSpectating.locked(player), data.attachSpectating, spectator))));
+                !enabled() ? teamSeals.view() : Map.of(), data.hardcore, ManhuntSpectating.locked(player), spectatorMode().attachment(), spectator, spectatorMode().id, data.offlineDeathMinutes))));
+    }
+    public dev.yksir.bingomanhunt.core.SpectatorMode spectatorMode() {
+        return dev.yksir.bingomanhunt.core.SpectatorMode.resolve(data.spectatorMode, data.attachSpectating);
     }
     public boolean locatorBarEnabled() {
         return server.overworld() == null || server.overworld().getGameRules().get(

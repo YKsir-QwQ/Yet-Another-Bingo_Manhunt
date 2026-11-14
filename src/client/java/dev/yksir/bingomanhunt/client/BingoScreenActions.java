@@ -15,7 +15,7 @@ import org.joml.Vector2i;
 public final class BingoScreenActions {
     private final Object hud;
     private final IMutableScreenHelper helper;
-    private final IButton teleport, chest, spectate;
+    private final IButton teleport, chest, spectate, backpack;
     public BingoScreenActions(Object hud) {
         this.hud = hud;
         helper = (IMutableScreenHelper) BingoAccess.field(hud, "helper");
@@ -28,6 +28,7 @@ public final class BingoScreenActions {
             ManhuntClient.send("open_team_chest", "unused", "");
         });
         spectate = button(factory, "spectate.select", () -> Minecraft.getInstance().gui.setScreen(new TargetSelectionScreen(helper.getScreen(), true)));
+        backpack = button(factory, "spectator_backpack", () -> Minecraft.getInstance().gui.setScreen(new SpectatorBackpackScreen(helper.getScreen())));
     }
     private static IButton button(IButtonFactory factory, String key, Runnable click) {
         var textures = (IButtonFactory.ButtonTextures) BingoAccess.staticCall("me.jfenn.bingo.client.common.ConstantsKt", "getBUTTON_GAME_GENERIC");
@@ -37,7 +38,7 @@ public final class BingoScreenActions {
         return button;
     }
     public void install() {
-        helper.addButton(teleport); helper.addButton(chest); helper.addButton(spectate);
+        helper.addButton(teleport); helper.addButton(chest); helper.addButton(spectate); helper.addButton(backpack);
         layout();
     }
     public void layout() {
@@ -47,10 +48,11 @@ public final class BingoScreenActions {
         visible(teleport, playing && view.teamTeleport() && view.teammates() != null && !view.teammates().isEmpty());
         visible(chest, playing && view.chestAvailable());
         visible(spectate, inGame && view.spectator());
+        visible(backpack, inGame && view.spectator() && SpectatorInventoryView.backpack());
         int x = (int) BingoAccess.field(hud, "sidebarX") + 12;
         int width = Math.max(24, (int) BingoAccess.field(hud, "sidebarWidth") - 24);
         int y = (int) BingoAccess.field(hud, "lastButtonY");
-        for (IButton button : List.of(spectate, chest, teleport)) {
+        for (IButton button : List.of(spectate, backpack, chest, teleport)) {
             if (!((ButtonImpl) button).getButton().visible) continue;
             y -= 24; button.setPosition(new Vector2i(x, y)); button.setSize(new Vector2i(width, 20));
         }

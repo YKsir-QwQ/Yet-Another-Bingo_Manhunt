@@ -51,7 +51,15 @@ public final class ManhuntYaclConfig {
         current.option(toggle("seal_lines", () -> view() != null && view().sealLines(), value -> ManhuntClient.configure("sealLines", value.toString()), ManhuntYaclConfig::canEdit));
         current.option(toggle("team_tp", false, () -> view() != null && view().teamTeleport(), value -> ManhuntClient.configure("teamTeleport", value.toString()), ManhuntYaclConfig::canConfigure));
         current.option(toggle("hardcore", false, () -> view() != null && view().hardcore(), value -> ManhuntClient.configure("hardcore", value.toString()), ManhuntYaclConfig::canConfigure));
-        current.option(toggle("attach_spectating", false, () -> view() != null && view().attachSpectating(), value -> ManhuntClient.configure("attachSpectating", value.toString()), ManhuntYaclConfig::canConfigure));
+        current.option(integer("offline_death_minutes", 5, () -> view() == null ? 5 : view().offlineDeathMinutes(),
+                value -> ManhuntClient.configure("offlineDeathMinutes", value.toString()), 1440, ManhuntYaclConfig::canConfigure));
+        current.option(track(Option.<String>createBuilder().name(text("spectator_mode"))
+                .description(OptionDescription.of(text("spectator_mode.hint"), text("attach_spectating.warning").copy().withColor(0xff5555)))
+                .binding("normal", () -> view() == null ? "normal" : dev.yksir.bingomanhunt.core.SpectatorMode.resolve(view().spectatorMode(), view().attachSpectating()).id,
+                        value -> ManhuntClient.configure("spectatorMode", value))
+                .controller(option -> CyclingListControllerBuilder.create(option).values(List.of("normal", "attached", "hybrid"))
+                        .formatValue(value -> text("spectator_mode." + value)))
+                .available(canConfigure()).build(), ManhuntYaclConfig::canConfigure));
         current.option(toggle("team_chest", false, () -> view() != null && view().teamChest(), value -> ManhuntClient.configure("teamChest", value.toString()), ManhuntYaclConfig::canConfigure));
         current.option(track(Option.<Integer>createBuilder().name(text("team_chest_size")).description(OptionDescription.of(text("team_chest_size.hint")))
                 .binding(9, () -> view() == null ? 9 : view().teamChestSize(), value -> ManhuntClient.configure("teamChestSize", value.toString()))
@@ -75,6 +83,13 @@ public final class ManhuntYaclConfig {
                 .option(integer("compass_slot", 9, () -> ManhuntDefaults.get().compassSlot, value -> { ManhuntDefaults.get().compassSlot = value; ManhuntDefaults.save(); }, 9, () -> true))
                 .option(spawnRange(() -> ManhuntDefaults.get().spawnRange, value -> { ManhuntDefaults.get().spawnRange = value; ManhuntDefaults.save(); }, () -> true)).build();
         return ConfigCategory.createBuilder().name(text("mode")).group(current.build()).group(defaults)
+                .group(OptionGroup.createBuilder().name(text("spectator_display.local"))
+                        .option(Option.<SpectatorDisplay>createBuilder().name(text("spectator_display"))
+                                .description(OptionDescription.of(text("spectator_display.hint")))
+                                .binding(SpectatorDisplay.HANDS_HUD, SpectatorPreferences::display, SpectatorPreferences::set)
+                                .controller(option -> CyclingListControllerBuilder.create(option).values(List.of(SpectatorDisplay.values()))
+                                        .formatValue(value -> text("spectator_display." + value.name().toLowerCase(Locale.ROOT))))
+                                .build()).build())
                 .group(OptionGroup.createBuilder().name(text("rules")).option(LabelOption.create(text("rules.hint"))).build()).build();
     }
     private static ManhuntRuntime.View view() { return ManhuntClient.view; }

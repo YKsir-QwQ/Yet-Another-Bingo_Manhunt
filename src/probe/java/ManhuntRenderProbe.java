@@ -54,7 +54,11 @@ public final class ManhuntRenderProbe implements ModInitializer {
         return unsafeClass.getMethod("allocateInstance", Class.class).invoke(field.get(null), type(name));
     }
     static void field(Object target, String name, Object value) throws Exception {
-        Field field = target.getClass().getDeclaredField(name); field.setAccessible(true); field.set(target, value);
+        for (Class<?> owner = target.getClass(); owner != null; owner = owner.getSuperclass()) {
+            try { Field field = owner.getDeclaredField(name); field.setAccessible(true); field.set(target, value); return; }
+            catch (NoSuchFieldException ignored) {}
+        }
+        throw new NoSuchFieldException(name);
     }
     void privacy() throws Exception {
         Class<?> runtimeClass = type("dev.yksir.bingomanhunt.ManhuntRuntime");
@@ -368,7 +372,11 @@ public final class ManhuntRenderProbe implements ModInitializer {
         System.out.println("MANHUNT_CARD_SELECTION_OK actual selection callback stays open, chosen card focused and retained by native HUD, ordinary mode unchanged");
     }
     static Object readField(Object target, String name) throws Exception {
-        Field field = target.getClass().getDeclaredField(name); field.setAccessible(true); return field.get(target);
+        for (Class<?> owner = target.getClass(); owner != null; owner = owner.getSuperclass()) {
+            try { Field field = owner.getDeclaredField(name); field.setAccessible(true); return field.get(target); }
+            catch (NoSuchFieldException ignored) {}
+        }
+        throw new NoSuchFieldException(name);
     }
     static void setView(long seconds) throws Exception {
         String json = "{\"enabled\":true,\"phase\":\"PLAYING\",\"seals\":[" + seconds + ",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}";
@@ -425,6 +433,76 @@ public final class ManhuntRenderProbe implements ModInitializer {
             System.out.println("MANHUNT_SPECTATOR_ROTATION_OK injected native camera/quaternion update, duplicate packet, third-person/free camera, switch reset");
         } finally { sync.getMethod("reset").invoke(null); type("dev.yksir.bingomanhunt.client.ManhuntClient").getField("view").set(null, previousView); }
     }
+    static boolean matrixNear(Object a, Object b) throws Exception {
+        return Boolean.TRUE.equals(a.getClass().getMethod("equals", type("org.joml.Matrix4fc"), float.class).invoke(a, b, .0001f));
+    }
+    void spectatorHands() throws Exception {
+        Object parent = defaults("net.minecraft.client.renderer.state.level.PlayerRenderState");
+        Object view = call(parent, "manhunt$cachedHands");
+        // The child snapshot and native skin are independent of the observer's own HUD state.
+        Object avatar = readField(view, "avatarSnapshot"); field(view, "hasPlayer", true); field(view, "avatarRenderState", avatar);
+        field(avatar, "skin", type("net.minecraft.client.resources.DefaultPlayerSkin").getMethod("getDefaultSkin").invoke(null));
+        Object right = type("net.minecraft.world.entity.HumanoidArm").getField("RIGHT").get(null);
+        field(avatar, "mainArm", right); field(avatar, "showRightSleeve", true); field(avatar, "showLeftSleeve", true);
+        call(parent, "manhunt$handsVisible", true);
+        Object game = uninitialized("net.minecraft.client.renderer.GameRenderer"), mode = uninitialized("net.minecraft.client.multiplayer.MultiPlayerGameMode");
+        Object spectator = type("net.minecraft.world.level.GameType").getField("SPECTATOR").get(null); field(mode, "localPlayerMode", spectator);
+        Method select = Arrays.stream(game.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$targetHands")).findFirst().orElseThrow(); select.setAccessible(true);
+        Method gate = Arrays.stream(game.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$allowHandPass")).findFirst().orElseThrow(); gate.setAccessible(true);
+        Object cameraState = defaults("net.minecraft.client.renderer.state.level.CameraRenderState");
+        if (select.invoke(game, parent) != view || !"survival".equals(call(gate.invoke(game, mode, cameraState, view, null), "getName"))) throw new IllegalStateException("Spectator hand pass is still blocked");
+        if (call(mode, "getPlayerMode") != spectator || gate.invoke(game, mode, cameraState, parent, null) != spectator) throw new IllegalStateException("Hand rendering changed spectator game mode or ordinary rendering");
+
+        Object minecraft = uninitialized("net.minecraft.client.Minecraft"), dispatcher = uninitialized("net.minecraft.client.renderer.entity.EntityRenderDispatcher");
+        field(minecraft, "entityRenderDispatcher", dispatcher);
+        Object playerRenderer = uninitialized("net.minecraft.client.renderer.entity.player.AvatarRenderer");
+        Object mesh = type("net.minecraft.client.model.player.PlayerModel").getMethod("createMesh", type("net.minecraft.client.model.geom.builders.CubeDeformation"), boolean.class)
+                .invoke(null, type("net.minecraft.client.model.geom.builders.CubeDeformation").getField("NONE").get(null), false);
+        Object layer = type("net.minecraft.client.model.geom.builders.LayerDefinition").getMethod("create", type("net.minecraft.client.model.geom.builders.MeshDefinition"), int.class, int.class).invoke(null, mesh, 64, 64);
+        Object model = make("net.minecraft.client.model.player.PlayerModel", call(layer, "bakeRoot"), false); field(playerRenderer, "model", model);
+        Map<Object, Object> skins = new HashMap<>(); for (Object skin : type("net.minecraft.world.entity.player.PlayerModelType").getEnumConstants()) skins.put(skin, playerRenderer);
+        field(dispatcher, "playerRenderers", skins);
+        Object renderer = make("net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer", minecraft), hands = readField(view, "firstPersonHandsAndItems");
+        Object mainHand = type("net.minecraft.world.InteractionHand").getField("MAIN_HAND").get(null), offHand = type("net.minecraft.world.InteractionHand").getField("OFF_HAND").get(null);
+        field(hands, "attackHand", mainHand);
+        field(avatar, "currentSwing", make("net.minecraft.world.entity.LivingEntity$SwingDescription", mainHand, type("net.minecraft.world.item.component.SwingAnimation").getField("DEFAULT").get(null), 6));
+        field(hands, "handRenderSelection", type("net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState$HandRenderSelection").getField("RENDER_BOTH_HANDS").get(null));
+        for (String height : List.of("mainHandHeight", "oldMainHandHeight", "offHandHeight", "oldOffHandHeight", "mainHandSwapScale", "offHandSwapScale")) field(hands, height, 1f);
+        for (String itemName : List.of("IRON_SWORD", "IRON_AXE")) {
+            Object item = type("net.minecraft.world.item.Items").getField(itemName).get(null);
+            Object components = type("net.minecraft.core.component.DataComponentMap").getMethod("builder").invoke(null);
+            call(components, "set", type("net.minecraft.core.component.DataComponents").getField("MAX_STACK_SIZE").get(null), 1);
+            call(call(item, "builtInRegistryHolder"), "bindComponents", call(components, "build"));
+        }
+        field(hands, "mainHandItem", make("net.minecraft.world.item.ItemStack", type("net.minecraft.world.item.Items").getField("IRON_SWORD").get(null)));
+        field(hands, "offHandItem", make("net.minecraft.world.item.ItemStack", type("net.minecraft.world.item.Items").getField("IRON_AXE").get(null)));
+        Map<String, Object> poses = new HashMap<>(); List<Object> arms = new ArrayList<>();
+        Object special = proxy("net.minecraft.client.renderer.special.SpecialModelRenderer", (p, m, a) -> {
+            if (m.getName().equals("submit")) poses.put((String) a[0], make("org.joml.Matrix4f", call(call(a[1], "last"), "pose")));
+            return primitive(m.getReturnType());
+        });
+        for (String hand : List.of("main", "off")) call(call(readField(hands, hand + "HandRenderState"), "newLayer"), "setupSpecialModel", special, hand);
+        Object collector = proxy("net.minecraft.client.renderer.SubmitNodeCollector", (p, m, a) -> {
+            if (m.getName().equals("submitModelPart")) arms.add(a[0]);
+            return primitive(m.getReturnType());
+        });
+        Method submit = renderer.getClass().getMethod("submitHandsWithItems", float.class, type("com.mojang.blaze3d.vertex.PoseStack"), type("net.minecraft.client.renderer.SubmitNodeCollector"), type("net.minecraft.client.renderer.state.level.PlayerRenderState"), hands.getClass());
+        field(avatar, "swingAnimation", 0f); submit.invoke(renderer, .5f, defaults("com.mojang.blaze3d.vertex.PoseStack"), collector, view, hands);
+        if (!poses.keySet().equals(Set.of("main", "off"))) throw new IllegalStateException("Native renderer did not submit both equipped hands");
+        Object restingMain = poses.get("main"), restingOff = poses.get("off"); poses.clear();
+        field(avatar, "swingAnimation", .6f); submit.invoke(renderer, .5f, defaults("com.mojang.blaze3d.vertex.PoseStack"), collector, view, hands);
+        if (matrixNear(restingMain, poses.get("main")) || !matrixNear(restingOff, poses.get("off"))) throw new IllegalStateException("Main-hand attack/mining swing did not reach native item transforms");
+        poses.clear(); field(hands, "attackHand", offHand); field(avatar, "currentSwing", make("net.minecraft.world.entity.LivingEntity$SwingDescription", offHand, type("net.minecraft.world.item.component.SwingAnimation").getField("DEFAULT").get(null), 6)); submit.invoke(renderer, .5f, defaults("com.mojang.blaze3d.vertex.PoseStack"), collector, view, hands);
+        if (!matrixNear(restingMain, poses.get("main")) || matrixNear(restingOff, poses.get("off"))) throw new IllegalStateException("Off-hand swing animation was lost");
+        Object empty = type("net.minecraft.world.item.ItemStack").getField("EMPTY").get(null);
+        field(hands, "mainHandItem", empty); field(hands, "offHandItem", empty); field(hands, "attackHand", mainHand);
+        submit.invoke(renderer, .5f, defaults("com.mojang.blaze3d.vertex.PoseStack"), collector, view, hands);
+        if (arms.isEmpty()) throw new IllegalStateException("Native first-person skin arm was not submitted");
+        Object cached = call(parent, "manhunt$cachedHands"); call(parent, "reset");
+        if (select.invoke(game, parent) != parent || call(parent, "manhunt$visibleHands") != null || (boolean) readField(view, "hasPlayer") || call(parent, "manhunt$cachedHands") != cached)
+            throw new IllegalStateException("Spectator hand state leaked or allocated a new buffer on reset");
+        System.out.println("MANHUNT_SPECTATOR_HANDS_OK actual native hand/item/skin-arm submissions and main/off swing transforms; isolated render gate and reset");
+    }
     void nativeActions() throws Exception {
         Object hud = uninitialized("me.jfenn.bingo.client.common.hud.screen.BingoHudScreen");
         List<Object> children = new ArrayList<>();
@@ -445,7 +523,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
             setViewJson("{\"enabled\":" + hunter + ",\"phase\":\"PLAYING\",\"role\":\"" + (hunter ? "hunter" : "player") + "\",\"teamTeleport\":true,\"teammates\":[{\"id\":\"test\",\"name\":\"Alex\",\"online\":true}],\"chestAvailable\":true}");
             for (int update = 0; update < 6; update++) {
                 call(helper, "clearChildren"); install.invoke(hud, callback);
-                if (children.size() != 3) throw new IllegalStateException("HUD update removed or duplicated native action buttons");
+                if (children.size() != 4) throw new IllegalStateException("HUD update removed or duplicated native action buttons");
                 int visible = 0;
                 for (Object button : children) {
                     Object widget = call(button, "getButton");
@@ -612,28 +690,46 @@ public final class ManhuntRenderProbe implements ModInitializer {
             }
             voicePlugin(); privacy(); settings(); compactMenu(); starterGoals(); starterAdvancements(); cameraChannel();
             if (FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT")) {
-                for (String target : List.of("net.minecraft.client.player.KeyboardInput", "net.minecraft.client.Camera", "net.minecraft.client.multiplayer.ClientPacketListener", "net.minecraft.client.gui.spectator.categories.TeleportToPlayerMenuCategory")) Class.forName(target, false, loader);
+                for (String target : List.of("net.minecraft.client.player.KeyboardInput", "net.minecraft.client.Camera", "net.minecraft.client.multiplayer.ClientPacketListener", "net.minecraft.client.renderer.extract.LevelExtractor", "net.minecraft.client.renderer.GameRenderer", "net.minecraft.client.gui.Hud", "net.minecraft.client.renderer.state.level.PlayerRenderState", "net.minecraft.client.gui.spectator.categories.TeleportToPlayerMenuCategory")) Class.forName(target, false, loader);
                 iconFont();
                 Object category = type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("category").invoke(null);
                 List<?> groups = ((List<?>) call(category, "groups")).stream().filter(group -> {
                     try { return !((List<?>) call(group, "options")).isEmpty(); }
                     catch (Exception e) { throw new RuntimeException(e); }
                 }).toList();
-                if (groups.size() != 3) throw new IllegalStateException("Unexpected add-on config groups: " + groups.size());
+                if (groups.size() != 4) throw new IllegalStateException("Unexpected add-on config groups: " + groups.size());
                 for (String role : List.of("hunter", "prey")) type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("roleCategory", String.class).invoke(null, role);
                 Set<String> checkedDefaults = new HashSet<>();
                 for (Object group : groups) for (Object option : (List<?>) call(group, "options")) {
                     Object contents = call(call(option, "name"), "getContents");
                     if (!contents.getClass().getName().endsWith("TranslatableContents")) continue;
                     String key = (String) call(contents, "getKey");
-                    if (Set.of("bingo_manhunt.team_tp", "bingo_manhunt.team_chest", "bingo_manhunt.attach_spectating").contains(key)) {
+                    if (Set.of("bingo_manhunt.team_tp", "bingo_manhunt.team_chest").contains(key)) {
                         if (!Boolean.FALSE.equals(call(call(option, "binding"), "defaultValue"))) throw new IllegalStateException("Team feature reset must default off: " + key);
                         checkedDefaults.add(key);
                     }
                 }
-                if (checkedDefaults.size() != 3) throw new IllegalStateException("Missing team feature or camera option");
+                if (checkedDefaults.size() != 2) throw new IllegalStateException("Missing team feature or camera option");
+                Object cameraMode = groups.stream().flatMap(group -> {
+                    try { return ((List<?>) call(group, "options")).stream(); }
+                    catch (Exception e) { throw new RuntimeException(e); }
+                }).filter(option -> {
+                    try { return "bingo_manhunt.spectator_mode".equals(call(call(call(option, "name"), "getContents"), "getKey")); }
+                    catch (Exception ignored) { return false; }
+                }).findFirst().orElseThrow();
+                if (!"normal".equals(call(call(cameraMode, "binding"), "defaultValue")))
+                    throw new IllegalStateException("Spectator camera mode must default to observer mode");
+                Object personal = groups.stream().flatMap(group -> {
+                    try { return ((List<?>) call(group, "options")).stream(); }
+                    catch (Exception e) { throw new RuntimeException(e); }
+                }).filter(option -> {
+                    try { return "bingo_manhunt.spectator_display".equals(call(call(call(option, "name"), "getContents"), "getKey")); }
+                    catch (Exception ignored) { return false; }
+                }).findFirst().orElseThrow();
+                if (!"HANDS_HUD".equals(call(call(personal, "binding"), "defaultValue").toString()) || !Boolean.TRUE.equals(call(personal, "available")))
+                    throw new IllegalStateException("Personal spectator display must default to hands + HUD and remain editable");
                 System.out.println("MANHUNT_YACL_CONFIG_OK");
-                nativeActions(); cardSelection(); spectatorRotation(); render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
+                nativeActions(); cardSelection(); spectatorRotation(); spectatorHands(); render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
             } else System.out.println("MANHUNT_SERVER_PROBE_COMPLETE");
         } catch (Throwable error) { throw new RuntimeException("Manhunt render probe failed", error); }
     }

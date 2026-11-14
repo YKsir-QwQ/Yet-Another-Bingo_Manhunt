@@ -26,13 +26,14 @@ public final class SpectatorCameraSync {
     public static SpectatorRotation.Angles rotation(Entity camera, long now) {
         return attachedMode() && camera != null && camera == attached ? ROTATIONS.sample(camera.getUUID(), now) : null;
     }
+    public static boolean attachedTo(Entity camera) { return attachedMode() && camera != null && camera == attached; }
     public static boolean duplicateCamera(Minecraft client, Entity target) {
         return attachedMode() && target != client.player && client.getCameraEntity() == target;
     }
-    public static void nativeCameraChanged() { ROTATIONS.reset(); }
+    public static void nativeCameraChanged() { ROTATIONS.reset(); SpectatorInventoryView.clear(); }
     public static void tick(Minecraft client) {
         var view = ManhuntClient.view;
-        if (level != client.level) { ROTATIONS.reset(); level = client.level; }
+        if (level != client.level) { ROTATIONS.reset(); SpectatorInventoryView.clear(); level = client.level; }
         boolean eligible = attachedMode() && client.player != null && client.player.isSpectator() && client.level != null;
         if (!eligible) {
             if (client.player != null && client.getCameraEntity() != client.player && (client.getCameraEntity() == attached
@@ -68,7 +69,7 @@ public final class SpectatorCameraSync {
     }
     private static void release(Minecraft client) {
         if (previousCamera != null) client.options.setCameraType(previousCamera);
-        previousCamera = null; attached = null; ROTATIONS.reset();
+        previousCamera = null; attached = null; ROTATIONS.reset(); SpectatorInventoryView.clear();
     }
-    public static void reset() { ROTATIONS.reset(); attached = null; level = null; previousCamera = null; }
+    public static void reset() { ROTATIONS.reset(); SpectatorInventoryView.clear(); attached = null; level = null; previousCamera = null; }
 }

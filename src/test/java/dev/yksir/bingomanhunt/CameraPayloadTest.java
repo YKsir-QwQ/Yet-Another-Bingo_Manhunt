@@ -8,6 +8,26 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class CameraPayloadTest {
+    @Test void onlyDisplayPreferencesGoUpstreamAndInventorySnapshotsAreServerToClientOnly() throws Exception {
+        var node = new org.objectweb.asm.tree.ClassNode();
+        try (var bytes = getClass().getClassLoader().getResourceAsStream("dev/yksir/bingomanhunt/ManhuntMod.class")) {
+            assertNotNull(bytes); new org.objectweb.asm.ClassReader(bytes).accept(node, 0);
+        }
+        var registered = new java.util.HashMap<String, java.util.List<String>>();
+        for (var method : node.methods) for (var instruction : method.instructions) {
+            if (!(instruction instanceof org.objectweb.asm.tree.FieldInsnNode field) || !field.name.equals("TYPE")) continue;
+            if (!java.util.Set.of("dev/yksir/bingomanhunt/ManhuntSpectatorInventoryPayload", "dev/yksir/bingomanhunt/ManhuntSpectatorOptionsPayload").contains(field.owner)) continue;
+            var before = instruction.getPrevious();
+            while (before != null && !(before instanceof org.objectweb.asm.tree.MethodInsnNode)) before = before.getPrevious();
+            if (before instanceof org.objectweb.asm.tree.MethodInsnNode call && call.owner.endsWith("PayloadTypeRegistry")
+                    && java.util.Set.of("clientboundPlay", "serverboundPlay").contains(call.name))
+                registered.computeIfAbsent(field.owner, ignored -> new java.util.ArrayList<>()).add(call.name);
+        }
+        assertEquals(java.util.List.of("clientboundPlay"), registered.get("dev/yksir/bingomanhunt/ManhuntSpectatorInventoryPayload"));
+        assertEquals(java.util.List.of("serverboundPlay"), registered.get("dev/yksir/bingomanhunt/ManhuntSpectatorOptionsPayload"));
+        assertEquals(java.util.List.of(int.class), java.util.Arrays.stream(ManhuntSpectatorOptionsPayload.class.getRecordComponents()).map(java.lang.reflect.RecordComponent::getType).toList(),
+                "Client preference must not contain an authoritative target, inventory or health");
+    }
     @Test void cameraPayloadIsOnlyRegisteredForServerToClientDelivery() throws Exception {
         var node = new org.objectweb.asm.tree.ClassNode();
         try (var bytes = getClass().getClassLoader().getResourceAsStream("dev/yksir/bingomanhunt/ManhuntMod.class")) {

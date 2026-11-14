@@ -16,6 +16,7 @@ public abstract class TimeoutResultMixin {
     }
     @Inject(method = "getMessage", at = @At("HEAD"), cancellable = true)
     private void manhunt$timeoutMessage(@Coerce Object info, CallbackInfoReturnable<Object> cir) {
+        if (BingoBridge.hardcoreAllOut()) { cir.setReturnValue(NativeLobbyUi.text(BingoBridge.hardcoreAllOutMessage())); return; }
         if (BingoBridge.hardcoreTimerWinner() && BingoAccess.call(info, "getReason").getClass().getSimpleName().equals("Timer")) {
             Object winner = BingoBridge.teams().stream().filter(team -> (boolean) BingoAccess.call(team, "isFinished")).findFirst().orElse(null);
             if (winner != null) cir.setReturnValue(NativeLobbyUi.text(Component.translatable("bingo_manhunt.hardcore.timeout_win", BingoBridge.teamName(winner))));
