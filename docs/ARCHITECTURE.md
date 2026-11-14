@@ -85,3 +85,15 @@ Bingo 2.15.1 的 `GameState` 是带小写 identifier 的类，不是大写枚举
 - `View.spectator` 独立于角色名称和瞬间原版模式；`PlayerSpectatorModeMixin` 在原异步模式/复活流程后维护名单身份。锁定名单前读取最终队伍，锁定后按 UUID 区分重连参赛者与外部观战者。
 - `attachSpectating` 是默认关闭的独立规则，保存于 defaults/rules/当局文件并网络同步。关闭时不运行相机锁定、输入拦截或强制同步，目标选择改为传送到目标身边。选择范围继续按 SpectatorPolicy 过滤，比赛胜负和语音分组不变。
 - `BingoStarterItems` 只标记具体初始堆栈（含嵌套内容），保留物品 ID、组件及普通同类任务。原生成器的 spawn-kit ID 排除在附属环境中停用，背包排除列表跳过已忽略堆栈；原 ItemObjectiveManager 的计数/扣除仍通过 bingo_ignore 区分普通物品。追踪指南针单独标记并从物品任务目录移除。
+
+## 正式版附身与目标入口
+
+`LobbyGoalMixin` 直接进入对应阵营配置，`LobbyNativePages` 只保留阵营设置、数量与难度子页，目标通过阵营设置内的原生数字控件即时修改。
+
+`ManhuntSpectating.sendRotations` 在服务端 tick 结束时读取已由原版处理的玩家角度，只发送给开启附身、当前相机指向在线存活且可观战玩家、同维度并支持通道的观察者。原版左键与 Y 选人共用 `setCamera` 权限过滤；没有客户端角度上行通道，也不接受客户端提供的权威目标。
+
+`ManhuntCameraPayload` 使用固定二进制字段，独立于大厅 JSON。`SpectatorRotation` 按本机接收时间保存有限样本，使用 50 ms 的一次线性过渡，跨 ±180° 走最短角度；不外推或指数追赶。超过 250 ms 停用该流，切换目标、原生相机切换、换世界和断开连接清理旧状态。
+
+`SpectatorRotationMixin` 在原 Camera.alignWithEntity 返回后、视锥和渲染状态生成前，仅为附身的第一人称相机覆盖角度；原实体的位置、碰撞、移动和动画不变。`SpectatorCameraPacketMixin` 跳过相同相机的重复通知，真正换目标时清理角度。客户端重试目标实体加载时优先使用新角度流与已到达的原生相机，避免较慢的界面快照造成来回切换。
+
+正式版由与 `mod_version` 一致的 `v*` 标签触发构建和 Release，`main` 日常构建保留产物与校验值。面向玩家的首页与完整规则、开发说明分开维护。

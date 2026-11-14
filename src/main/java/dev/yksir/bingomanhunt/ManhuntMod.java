@@ -31,6 +31,7 @@ public final class ManhuntMod implements ModInitializer {
         var key = ResourceKey.create(Registries.ITEM, id);
         TRACKER = Registry.register(BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key).stacksTo(1)));
         PayloadTypeRegistry.clientboundPlay().register(ManhuntPayload.TYPE, ManhuntPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ManhuntCameraPayload.TYPE, ManhuntCameraPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(ManhuntPayload.TYPE, ManhuntPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ManhuntPayload.TYPE, (packet, context) ->
                 context.server().execute(() -> {
@@ -43,6 +44,7 @@ public final class ManhuntMod implements ModInitializer {
             var runtime = ManhuntRuntime.current(); if (runtime != null) runtime.joinedPlayers.add(handler.player.getUUID());
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> ManhuntRespawn.tick());
+        ServerTickEvents.END_SERVER_TICK.register(ManhuntSpectating::sendRotations);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             ManhuntVoiceChat.end();
             var runtime = ManhuntRuntime.current(); if (runtime != null) { runtime.rememberRules(); runtime.save(); }

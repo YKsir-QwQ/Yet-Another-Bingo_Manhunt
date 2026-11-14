@@ -12,6 +12,8 @@
     "SealTooltipMixin",
     "SealRefreshMixin",
     "SpectatorInputMixin",
+    "SpectatorRotationMixin",
+    "SpectatorCameraPacketMixin",
     "SpectatorMenuMixin"
   ],
   "injectors": {

@@ -20,7 +20,7 @@ public abstract class LobbyGoalMixin {
                 String role = i == 0 ? "hunter" : "prey";
                 NativeLobbyUi.textOnlyButton(page, LobbyLayout.goalPosition(origin, i), 2.0, LobbyLayout.GOAL_HEIGHT,
                         () -> Component.translatable("bingo_manhunt." + role).append(": ").append(ManhuntUiText.goalLabel(role.equals("hunter") ? ManhuntRuntime.current().data.hunterGoal : ManhuntRuntime.current().data.preyGoal)),
-                        () -> false, player -> ManhuntRuntime.current().beginGoal(NativeLobbyUi.player(player), role), java.util.List::of, 0.4f);
+                        () -> false, player -> ManhuntRuntime.current().openOptions(NativeLobbyUi.player(player), role), java.util.List::of, 0.4f);
             }
         });
     }

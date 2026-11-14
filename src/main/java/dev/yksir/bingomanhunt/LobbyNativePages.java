@@ -18,9 +18,9 @@ public final class LobbyNativePages {
             NativeLobbyUi.branchWhole(component, () -> ManhuntSpawns.active() && !runtime().lobbyTab.equals("root"), replacement -> {
                 Map<String, Object> pages = new LinkedHashMap<>();
                 for (String role : List.of("hunter", "prey")) {
-                    Object settings = NativeLobbyUi.child(replacement), tiers = NativeLobbyUi.child(replacement), cards = NativeLobbyUi.child(replacement), goal = NativeLobbyUi.child(replacement);
-                    settings(settings, origin, role); tiers(tiers, origin, role); cards(cards, origin, role); goal(goal, origin, role);
-                    pages.put(role, settings); pages.put(role + "_tiers", tiers); pages.put(role + "_cards", cards); pages.put(role + "_goal", goal);
+                    Object settings = NativeLobbyUi.child(replacement), tiers = NativeLobbyUi.child(replacement), cards = NativeLobbyUi.child(replacement);
+                    settings(settings, origin, role); tiers(tiers, origin, role); cards(cards, origin, role);
+                    pages.put(role, settings); pages.put(role + "_tiers", tiers); pages.put(role + "_cards", cards);
                 }
                 NativeLobbyUi.switchChildren(replacement, () -> pages.getOrDefault(runtime().lobbyTab, pages.get("hunter")), pages.values());
             });
@@ -86,14 +86,6 @@ public final class LobbyNativePages {
         NativeLobbyUi.action(page, new Vector3d(origin).add(0, -1.3, 0), 2.0, 0.3, "⇄",
                 () -> text("goal." + ManhuntGoals.kind(goal.get()) + ".name"), false,
                 p -> change.accept(ManhuntGoals.withKind(goal.get(), ManhuntGoals.kind(goal.get()).equals("items") ? "lines" : "items")), List::of, 0.7f);
-    }
-    private static void goal(Object page, Vector3d origin, String role) {
-        NativeLobbyUi.back(page, origin, p -> runtime().openOptions(NativeLobbyUi.player(p), role));
-        Supplier<String> draft = () -> runtime().goalDrafts.getOrDefault(role, configuredGoal(role));
-        goalControls(page, new Vector3d(origin), draft, value -> runtime().goalDrafts.put(role, value));
-        action(page, origin, 0, -2.6, 2.0, "apply", p -> {
-            runtime().configure(Map.of(role + "Goal", draft.get())); runtime().openOptions(p, role);
-        });
     }
     private static void cards(Object page, Vector3d origin, String role) {
         NativeLobbyUi.back(page, origin, p -> runtime().openOptions(NativeLobbyUi.player(p), role));

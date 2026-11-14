@@ -35,6 +35,10 @@ public final class ManhuntClient implements ClientModInitializer {
                 }
             }
         }));
+        ClientPlayNetworking.registerGlobalReceiver(ManhuntCameraPayload.TYPE, (packet, context) -> {
+            long received = System.nanoTime();
+            context.client().execute(() -> SpectatorCameraSync.receive(packet, received));
+        });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { view = null; ManhuntRuntime.clientCompassSlot(9); pendingSettings.clear(); ManhuntCards.reset(); SpectatorCameraSync.reset(); });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             SpectatorCameraSync.tick(client);

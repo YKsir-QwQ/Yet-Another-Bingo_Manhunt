@@ -1,32 +1,74 @@
 package dev.yksir.bingomanhunt.client;
 
 import java.util.UUID;
+import dev.yksir.bingomanhunt.ManhuntCameraPayload;
+import dev.yksir.bingomanhunt.core.SpectatorRotation;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 
-/** A distant camera packet can arrive before the target player's entity. Retry after entity tracking catches up. */
+/** Retry distant entity attachment, and render authoritative angles without the remote entity's extra easing. */
 public final class SpectatorCameraSync {
+    private static final SpectatorRotation ROTATIONS = new SpectatorRotation();
     private static Entity attached;
-    private static net.minecraft.client.CameraType previousCamera;
+    private static ClientLevel level;
+    private static CameraType previousCamera;
     private SpectatorCameraSync() {}
+    private static boolean attachedMode() {
+        var view = ManhuntClient.view;
+        return view != null && view.attachSpectating() && "PLAYING".equals(view.phase()) && (view.spectator() || view.cameraLocked());
+    }
+    public static void receive(ManhuntCameraPayload pose, long received) {
+        if (attachedMode()) ROTATIONS.accept(pose.target(), pose.tick(), pose.yaw(), pose.pitch(), received);
+    }
+    public static SpectatorRotation.Angles rotation(Entity camera, long now) {
+        return attachedMode() && camera != null && camera == attached ? ROTATIONS.sample(camera.getUUID(), now) : null;
+    }
+    public static boolean duplicateCamera(Minecraft client, Entity target) {
+        return attachedMode() && target != client.player && client.getCameraEntity() == target;
+    }
+    public static void nativeCameraChanged() { ROTATIONS.reset(); }
     public static void tick(Minecraft client) {
         var view = ManhuntClient.view;
-        boolean locked = view != null && view.attachSpectating() && view.cameraLocked() && "PLAYING".equals(view.phase())
-                && client.player != null && client.player.isSpectator() && client.level != null;
-        if (!locked) {
-            if (client.player != null && client.getCameraEntity() != client.player && (attached != null && client.getCameraEntity() == attached
+        if (level != client.level) { ROTATIONS.reset(); level = client.level; }
+        boolean eligible = attachedMode() && client.player != null && client.player.isSpectator() && client.level != null;
+        if (!eligible) {
+            if (client.player != null && client.getCameraEntity() != client.player && (client.getCameraEntity() == attached
                     || view != null && !view.attachSpectating() && view.spectator() && "PLAYING".equals(view.phase()))) client.setCameraEntity(client.player);
-            if (previousCamera != null) client.options.setCameraType(previousCamera);
-            previousCamera = null;
-            attached = null; return;
+            release(client); return;
         }
-        Entity target = view.cameraTarget() == null ? client.player : client.level.getPlayerByUUID(UUID.fromString(view.cameraTarget()));
-        if (target != null && target.isAlive()) {
+        if (view.cameraLocked()) {
+            // A fresh per-tick camera feed wins over the slower UI snapshot. Otherwise respect a
+            // native camera switch already received, rather than reattaching the previous UI target.
+            Entity target = null;
+            UUID fresh = ROTATIONS.target(System.nanoTime());
+            if (fresh != null) target = client.level.getPlayerByUUID(fresh);
+            if (!valid(target, client)) target = valid(client.getCameraEntity(), client) ? client.getCameraEntity() : null;
+            if (target == null && view.cameraTarget() != null) {
+                try { target = client.level.getPlayerByUUID(UUID.fromString(view.cameraTarget())); }
+                catch (IllegalArgumentException ignored) {}
+            }
+            if (valid(target, client) && client.getCameraEntity() != target) client.setCameraEntity(target);
+        }
+        Entity camera = client.getCameraEntity();
+        if (valid(camera, client)) {
+            if (attached != null && attached != camera && attached.getUUID().equals(camera.getUUID())) ROTATIONS.reset();
             if (previousCamera == null) previousCamera = client.options.getCameraType();
-            client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-            if (client.getCameraEntity() != target) client.setCameraEntity(target);
-            attached = target;
+            if (client.options.getCameraType() != CameraType.FIRST_PERSON) client.options.setCameraType(CameraType.FIRST_PERSON);
+            attached = camera;
+        } else {
+            if (client.player != null && camera == attached) client.setCameraEntity(client.player);
+            release(client);
         }
     }
-    public static void reset() { attached = null; previousCamera = null; }
+    private static boolean valid(Entity target, Minecraft client) {
+        return target instanceof Player && target != client.player && target.isAlive() && target.level() == client.level;
+    }
+    private static void release(Minecraft client) {
+        if (previousCamera != null) client.options.setCameraType(previousCamera);
+        previousCamera = null; attached = null; ROTATIONS.reset();
+    }
+    public static void reset() { ROTATIONS.reset(); attached = null; level = null; previousCamera = null; }
 }

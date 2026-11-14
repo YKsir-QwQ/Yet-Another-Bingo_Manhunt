@@ -4,6 +4,8 @@ import java.util.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.MinecraftServer;
 
 public final class ManhuntSpectating {
     private ManhuntSpectating() {}
@@ -18,10 +20,27 @@ public final class ManhuntSpectating {
                 && runtime.server.getPlayerList().getPlayer(player.getUUID()) == player
                 && runtime.spectatable(source.getUUID(), player.getUUID());
     }
+    public static ServerPlayer rotationTarget(ServerPlayer viewer) {
+        var runtime = ManhuntRuntime.current();
+        if (runtime == null || !runtime.data.attachSpectating || !BingoBridge.phase().equals("PLAYING") || !viewer.isSpectator()) return null;
+        return viewer.getCamera() instanceof ServerPlayer target && allowed(viewer, target) && target.level() == viewer.level() ? target : null;
+    }
+    public static void sendRotations(MinecraftServer server) {
+        var runtime = ManhuntRuntime.current();
+        if (runtime == null || !runtime.data.attachSpectating || !BingoBridge.phase().equals("PLAYING")) return;
+        Map<UUID, ManhuntCameraPayload> poses = new HashMap<>();
+        for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
+            ServerPlayer target = rotationTarget(viewer);
+            if (target != null && ServerPlayNetworking.canSend(viewer, ManhuntCameraPayload.TYPE))
+                ServerPlayNetworking.send(viewer, poses.computeIfAbsent(target.getUUID(), id -> new ManhuntCameraPayload(id,
+                        Integer.toUnsignedLong(server.getTickCount()), target.getYRot(), target.getXRot())));
+        }
+    }
     public static Entity camera(ServerPlayer player, Entity requested) {
         var runtime = ManhuntRuntime.current();
-        if (runtime != null && !runtime.data.attachSpectating && BingoBridge.phase().equals("PLAYING") && player.isSpectator()) return player;
-        if (!locked(player)) return requested;
+        if (runtime == null || !BingoBridge.phase().equals("PLAYING") || !player.isSpectator()) return requested;
+        if (!runtime.data.attachSpectating) return player;
+        if (!locked(player)) return requested == player || allowed(player, requested) ? requested : player;
         if (allowed(player, requested)) return requested;
         if (allowed(player, player.getCamera())) return player.getCamera();
         return ManhuntRuntime.current().server.getPlayerList().getPlayers().stream().filter(target -> allowed(player, target))

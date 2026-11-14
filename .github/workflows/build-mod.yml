@@ -3,6 +3,7 @@ name: Build Manhunt Mod
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -46,6 +47,10 @@ jobs:
           version = props['mod_version'] + '+mc' + props['minecraft_version']
           jar_path = pathlib.Path('build/libs') / ('yet-another-bingo-manhunt-' + version + '.jar')
           assert jar_path.is_file() and jar_path.stat().st_size > 0
+          ref = os.environ.get('GITHUB_REF', '')
+          if ref.startswith('refs/tags/'):
+              assert ref == 'refs/tags/v' + props['mod_version'], 'Release tag must match mod_version'
+              assert pathlib.Path('docs/releases/' + props['mod_version'] + '.md').is_file(), 'Missing reviewed release notes'
           with zipfile.ZipFile(jar_path) as jar:
               metadata = json.loads(jar.read('fabric.mod.json'))
               assert metadata['id'] == 'bingo_manhunt'
@@ -59,6 +64,8 @@ jobs:
           jar_path.with_suffix('.jar.sha256').write_text(f'{digest}  {jar_path.name}\n')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f'path={jar_path}\n')
+              output.write(f"mod_version={props['mod_version']}\n")
+              output.write(f"minecraft_version={props['minecraft_version']}\n")
           print('Mod metadata, entrypoint classes and Mixin manifests verified:', version)
           PY
 
@@ -79,29 +86,19 @@ jobs:
           path: build-output.log
           if-no-files-found: ignore
 
-      - name: Publish development prerelease
+      - name: Publish stable release
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           MOD_JAR: ${{ steps.artifact.outputs.path }}
-          RELEASE_TAG: dev-${{ github.run_number }}
+          MOD_VERSION: ${{ steps.artifact.outputs.mod_version }}
+          MC_VERSION: ${{ steps.artifact.outputs.minecraft_version }}
+          RELEASE_TAG: ${{ github.ref_name }}
         shell: bash
         run: |
           set -euo pipefail
-          cat > release-notes.md <<'EOF'
-          Yet Another Bingo_Manhunt 开发预发行构建。
-
-          适用于 Minecraft 26.3、Fabric Loader 0.19.5+、Fabric API 0.165.0+26.3，依赖 Yet Another Bingo 2.15.1+mc26.3。客户端和服务端均需安装。
-
-          猎人在 Y 界面选择棋盘后保持界面打开并切换焦点，取消后左上角保留所选棋盘。
-
-          统一观战和猎人游戏按钮字号，观战按钮匹配恢复默认设置的样式；普通模式出生维度支持中文。对齐游戏特色和阵营目标按钮顶边，收紧阵营配置四栏，使用原生高箭头返回按钮、数字目标与五级难度分配布局。
-
-          修复初始铁胸甲等物品仍能触发背包类成就任务的问题：过滤单物品、整包扫描与格数统计，普通获取的同类物品继续正常计入。
-
-          此构建已通过编译、规则测试和 JAR 结构检查；不代表已经通过 Minecraft 客户端启动或多人实测。请先备份测试世界，并参考仓库 docs/VALIDATION.md。
-          EOF
           gh release create "$RELEASE_TAG" "$MOD_JAR" "$MOD_JAR.sha256" \
-            --target "$GITHUB_SHA" --prerelease \
-            --title "Yet Another Bingo_Manhunt dev build $GITHUB_RUN_NUMBER (MC 26.3)" \
-            --notes-file release-notes.md
+            --verify-tag --latest \
+            --title "Yet Another Bingo_Manhunt $MOD_VERSION (MC $MC_VERSION)" \
+            --notes-file "docs/releases/$MOD_VERSION.md"

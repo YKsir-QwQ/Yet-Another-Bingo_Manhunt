@@ -92,7 +92,6 @@ public final class ManhuntRuntime {
     public String lobbyTab = "root";
     public final Map<String, List<Integer>> tierDrafts = new HashMap<>();
     public final Map<String, Integer> cardDrafts = new HashMap<>();
-    public final Map<String, String> goalDrafts = new HashMap<>();
     private boolean ending;
     private int lastSave;
     private String rememberedProfile;
@@ -183,7 +182,7 @@ public final class ManhuntRuntime {
     public void openOptions(ServerPlayer player, String tab) {
         BingoBridge.requireLobby();
         enable();
-        lobbyTab = Set.of("hunter", "prey", "hunter_tiers", "prey_tiers", "hunter_cards", "prey_cards", "hunter_goal", "prey_goal").contains(tab) ? tab : "root";
+        lobbyTab = Set.of("hunter", "prey", "hunter_tiers", "prey_tiers", "hunter_cards", "prey_cards").contains(tab) ? tab : "root";
         BingoAccess.call(BingoBridge.state(), "setMenu", BingoAccess.singleton("me.jfenn.bingo.common.menu.MenuState$Root"));
         BingoBridge.optionsChanged(); broadcast();
     }
@@ -284,9 +283,6 @@ public final class ManhuntRuntime {
     }
     public void beginCards(ServerPlayer player, String role) {
         cardDrafts.put(role, role.equals("hunter") ? data.hunterCards : data.preyCards); openOptions(player, role + "_cards");
-    }
-    public void beginGoal(ServerPlayer player, String role) {
-        goalDrafts.put(role, role.equals("hunter") ? data.hunterGoal : data.preyGoal); openOptions(player, role + "_goal");
     }
     private static List<String> parseItems(String json) {
         List<String> items = new ArrayList<>();

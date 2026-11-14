@@ -50,7 +50,7 @@ final class NativeLobbyGeometryTest {
         previous = ManhuntRuntime.current();
         var runtime = (ManhuntRuntime) allocate(ManhuntRuntime.class.getName());
         var data = ManhuntRuntime.class.getDeclaredField("data"); data.setAccessible(true); data.set(runtime, new ManhuntRuntime.Saved());
-        for (String name : List.of("tierDrafts", "goalDrafts", "cardDrafts")) { var draft = ManhuntRuntime.class.getDeclaredField(name); draft.setAccessible(true); draft.set(runtime, new HashMap<>()); }
+        for (String name : List.of("tierDrafts", "cardDrafts")) { var draft = ManhuntRuntime.class.getDeclaredField(name); draft.setAccessible(true); draft.set(runtime, new HashMap<>()); }
         var current = ManhuntRuntime.class.getDeclaredField("current"); current.setAccessible(true); current.set(null, runtime);
         Object koin = Class.forName("me.jfenn.bingo.koin.core.Koin").getConstructor().newInstance();
         scope = call(call(koin, "getScopeRegistry"), "getRootScope");

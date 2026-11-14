@@ -379,6 +379,52 @@ public final class ManhuntRenderProbe implements ModInitializer {
         Object view = type("com.google.gson.Gson").getMethod("fromJson", String.class, Class.class).invoke(gson, json, type("dev.yksir.bingomanhunt.ManhuntRuntime$View"));
         type("dev.yksir.bingomanhunt.client.ManhuntClient").getField("view").set(null, view);
     }
+    void cameraChannel() throws Exception {
+        Object bytes = make("net.minecraft.network.RegistryFriendlyByteBuf", type("io.netty.buffer.Unpooled").getMethod("buffer").invoke(null), type("net.minecraft.core.RegistryAccess").getField("EMPTY").get(null));
+        Object pose = make("dev.yksir.bingomanhunt.ManhuntCameraPayload", UUID.randomUUID(), 1234L, 37.12345f, -12.3456f);
+        Object codec = type("dev.yksir.bingomanhunt.ManhuntCameraPayload").getField("CODEC").get(null);
+        try {
+            type("net.minecraft.network.codec.StreamCodec").getMethod("encode", Object.class, Object.class).invoke(codec, bytes, pose);
+            Object decoded = type("net.minecraft.network.codec.StreamCodec").getMethod("decode", Object.class).invoke(codec, bytes);
+            if (!pose.equals(decoded)) throw new IllegalStateException("Camera payload changed angle precision");
+        } finally { type("io.netty.buffer.ByteBuf").getMethod("release").invoke(bytes); }
+        System.out.println("MANHUNT_CAMERA_CHANNEL_OK high-precision binary codec; S2C-only registration is checked by the bytecode contract test");
+    }
+    void spectatorRotation() throws Exception {
+        Class<?> sync = type("dev.yksir.bingomanhunt.client.SpectatorCameraSync");
+        Field attached = sync.getDeclaredField("attached"); attached.setAccessible(true);
+        Object previousView = type("dev.yksir.bingomanhunt.client.ManhuntClient").getField("view").get(null);
+        try {
+            setViewJson("{\"phase\":\"PLAYING\",\"attachSpectating\":true,\"spectator\":true,\"cameraLocked\":true}");
+            Object target = uninitialized("net.minecraft.client.player.RemotePlayer"); UUID id = UUID.randomUUID(); call(target, "setUUID", id);
+            Object camera = uninitialized("net.minecraft.client.Camera"); field(camera, "entity", target);
+            field(camera, "rotation", defaults("org.joml.Quaternionf"));
+            for (String axis : List.of("forwards", "up", "left")) field(camera, axis, defaults("org.joml.Vector3f"));
+            Method apply = Arrays.stream(camera.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$directAngles")).findFirst().orElseThrow(); apply.setAccessible(true);
+            Method nativeRotation = camera.getClass().getDeclaredMethod("setRotation", float.class, float.class); nativeRotation.setAccessible(true);
+            Object callback = make("org.spongepowered.asm.mixin.injection.callback.CallbackInfo", "alignWithEntity", false);
+            attached.set(null, target);
+            Object pose = make("dev.yksir.bingomanhunt.ManhuntCameraPayload", id, 10L, 37.12345f, -12.3456f);
+            sync.getMethod("receive", pose.getClass(), long.class).invoke(null, pose, System.nanoTime());
+            apply.invoke(camera, .5f, callback);
+            if (Math.abs((float) call(camera, "yRot") - 37.12345f) > .00001 || Math.abs((float) call(camera, "xRot") + 12.3456f) > .00001) throw new IllegalStateException("Real camera lost authoritative angles");
+            Object minecraft = uninitialized("net.minecraft.client.Minecraft"), renderer = uninitialized("net.minecraft.client.renderer.GameRenderer");
+            field(renderer, "mainCamera", camera); field(minecraft, "gameRenderer", renderer);
+            Object packets = uninitialized("net.minecraft.client.multiplayer.ClientPacketListener");
+            Method duplicate = Arrays.stream(packets.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$keepAttachedCamera")).findFirst().orElseThrow(); duplicate.setAccessible(true);
+            duplicate.invoke(packets, minecraft, target); // Reapplying would invoke uninitialized post-effect state and fail.
+            if (call(camera, "entity") != target) throw new IllegalStateException("Duplicate camera packet changed the entity");
+            nativeRotation.invoke(camera, 12f, 3f); field(camera, "detached", true); apply.invoke(camera, .5f, callback);
+            if ((float) call(camera, "yRot") != 12f) throw new IllegalStateException("Third-person camera was overridden");
+            field(camera, "detached", false);
+            setViewJson("{\"phase\":\"PLAYING\",\"attachSpectating\":false,\"spectator\":true}"); apply.invoke(camera, .5f, callback);
+            if ((float) call(camera, "yRot") != 12f) throw new IllegalStateException("Free spectator rotation was overridden");
+            setViewJson("{\"phase\":\"PLAYING\",\"attachSpectating\":true,\"spectator\":true}");
+            sync.getMethod("nativeCameraChanged").invoke(null); apply.invoke(camera, .5f, callback);
+            if ((float) call(camera, "yRot") != 12f) throw new IllegalStateException("Old target rotation survived a camera switch");
+            System.out.println("MANHUNT_SPECTATOR_ROTATION_OK injected native camera/quaternion update, duplicate packet, third-person/free camera, switch reset");
+        } finally { sync.getMethod("reset").invoke(null); type("dev.yksir.bingomanhunt.client.ManhuntClient").getField("view").set(null, previousView); }
+    }
     void nativeActions() throws Exception {
         Object hud = uninitialized("me.jfenn.bingo.client.common.hud.screen.BingoHudScreen");
         List<Object> children = new ArrayList<>();
@@ -564,9 +610,9 @@ public final class ManhuntRenderProbe implements ModInitializer {
                     "me.jfenn.bingo.common.spawn.SpawnService", "me.jfenn.bingo.common.spawn.SpawnPreloadingController", "me.jfenn.bingo.common.spawn.SpawnKitService", "me.jfenn.bingo.common.spawn.PlayerController", "me.jfenn.bingo.common.menu.MenuInstance", "me.jfenn.bingo.impl.DisplayEntityImpl", "me.jfenn.bingo.common.card.objective.ItemObjectiveManager", "me.jfenn.coordshud.common.hud.HudController")) {
                 Class.forName(name, false, loader); System.out.println("MANHUNT_TARGET_OK " + name);
             }
-            voicePlugin(); privacy(); settings(); compactMenu(); starterGoals(); starterAdvancements();
+            voicePlugin(); privacy(); settings(); compactMenu(); starterGoals(); starterAdvancements(); cameraChannel();
             if (FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT")) {
-                for (String target : List.of("net.minecraft.client.player.KeyboardInput", "net.minecraft.client.gui.spectator.categories.TeleportToPlayerMenuCategory")) Class.forName(target, false, loader);
+                for (String target : List.of("net.minecraft.client.player.KeyboardInput", "net.minecraft.client.Camera", "net.minecraft.client.multiplayer.ClientPacketListener", "net.minecraft.client.gui.spectator.categories.TeleportToPlayerMenuCategory")) Class.forName(target, false, loader);
                 iconFont();
                 Object category = type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("category").invoke(null);
                 List<?> groups = ((List<?>) call(category, "groups")).stream().filter(group -> {
@@ -587,7 +633,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
                 }
                 if (checkedDefaults.size() != 3) throw new IllegalStateException("Missing team feature or camera option");
                 System.out.println("MANHUNT_YACL_CONFIG_OK");
-                nativeActions(); cardSelection(); render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
+                nativeActions(); cardSelection(); spectatorRotation(); render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
             } else System.out.println("MANHUNT_SERVER_PROBE_COMPLETE");
         } catch (Throwable error) { throw new RuntimeException("Manhunt render probe failed", error); }
     }

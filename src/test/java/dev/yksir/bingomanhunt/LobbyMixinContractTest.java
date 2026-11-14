@@ -10,6 +10,18 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Checks actual packaged Bingo bytecode, without initializing a Minecraft world. */
 final class LobbyMixinContractTest {
     private static final String ARGS = "Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;";
+    @Test void goalEntriesRouteDirectlyToFactionConfiguration() throws IOException {
+        ClassNode entry = read("dev/yksir/bingomanhunt/mixin/LobbyGoalMixin");
+        boolean opensFaction = false;
+        for (MethodNode method : entry.methods) for (AbstractInsnNode instruction : method.instructions) {
+            if (instruction instanceof MethodInsnNode call && call.owner.equals("dev/yksir/bingomanhunt/ManhuntRuntime")) {
+                assertNotEquals("beginGoal", call.name, "A goal click must not open a second goal-only page");
+                if (call.name.equals("openOptions") && call.desc.equals("(Lnet/minecraft/server/level/ServerPlayer;Ljava/lang/String;)V")) opensFaction = true;
+            }
+        }
+        assertTrue(opensFaction, "Both generated role callbacks must use the faction settings entry");
+        assertTrue(read("dev/yksir/bingomanhunt/LobbyNativePages").methods.stream().noneMatch(method -> method.name.equals("goal")));
+    }
     @Test
     void lobbyArgumentInjectorsMatchBingoBinary() throws IOException {
         for (String name : List.of("LobbyGameModesMixin", "LobbySpectatorOptionMixin")) {
