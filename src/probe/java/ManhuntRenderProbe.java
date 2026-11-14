@@ -223,20 +223,54 @@ public final class ManhuntRenderProbe implements ModInitializer {
     }
     void compactMenu() throws Exception {
         Object menu = uninitialized("me.jfenn.bingo.common.menu.MenuInstance"); field(menu, "matrix", defaults("org.joml.Matrix4d"));
-        Map<String, Object> props = new HashMap<>(); props.put("Pos", make("org.joml.Vector3d", 2.0, 0.9, 0.05)); props.put("Yaw", 0f);
+        Object adapter = uninitialized("me.jfenn.bingo.impl.DisplayEntityImpl");
+        // Exercise the exact pinned adapter contract that the old geometry fixture missed.
+        Object identity = call(adapter, "getTransformation");
+        if ((float) call(identity, "m00") != 1f || (float) call(identity, "m11") != 1f || (float) call(identity, "m22") != 1f)
+            throw new IllegalStateException("Unexpected pinned display getter contract");
+        Method resize = Arrays.stream(adapter.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$resizeLayout")).findFirst().orElseThrow(); resize.setAccessible(true);
         Object transformation = defaults("org.joml.Matrix4f");
-        transformation.getClass().getMethod("scale", float.class, float.class, float.class).invoke(transformation, 2f, 0.43f, 0.05f); props.put("Transformation", transformation);
+        transformation.getClass().getMethod("scale", float.class, float.class, float.class).invoke(transformation, 2f, 0.43f, 0.05f);
+        Object entityType = make("me.jfenn.bingo.platform.EntityType", "BLOCK_DISPLAY");
+        Map<String, Object> props = new HashMap<>(); props.put("Type", entityType);
         Object display = proxy("me.jfenn.bingo.platform.IBlockDisplayEntity", (p, m, a) -> {
+            if (m.getName().equals("getTransformation")) return call(adapter, "getTransformation");
+            // The real adapter's injected setter argument; the NBT sink is recorded without a world.
+            if (m.getName().equals("setTransformation")) { props.put("Transformation", resize.invoke(adapter, a[0])); return null; }
             if (m.getName().startsWith("get")) return props.get(m.getName().substring(3));
             if (m.getName().startsWith("set")) props.put(m.getName().substring(3), a[0]);
             return primitive(m.getReturnType());
         });
-        call(menu, "transformPos", display);
-        Object pos = props.get("Pos");
-        double x = pos.getClass().getField("x").getDouble(pos), y = pos.getClass().getField("y").getDouble(pos);
-        float scaleX = (float) call(props.get("Transformation"), "m00");
-        if (Math.abs(x - 1.76) > .00001 || Math.abs(y - 1.076) > .00001 || Math.abs(scaleX - 1.68) > .00001) throw new IllegalStateException("Menu entity compaction failed");
-        System.out.println("MANHUNT_LOBBY_LAYOUT_OK transformed native MenuInstance display position and scale");
+        boolean[] existing = {false}; int[] created = {0}, spawned = {0};
+        field(menu, "entityManager", proxy("me.jfenn.bingo.platform.IEntityManager", (p, m, a) -> switch (m.getName()) {
+            case "getEntity" -> existing[0] ? display : null;
+            case "createEntity" -> { created[0]++; yield display; }
+            case "spawnEntity" -> { spawned[0]++; yield true; }
+            default -> primitive(m.getReturnType());
+        }));
+        field(menu, "world", proxy("me.jfenn.bingo.platform.IServerWorld", (p, m, a) -> m.getName().equals("isChunkLoaded") ? true : primitive(m.getReturnType())));
+        field(menu, "instanceTag", "manhunt-layout-probe");
+        Object init = proxy("kotlin.jvm.functions.Function1", (p, m, a) -> {
+            call(a[0], "setPos", make("org.joml.Vector3d", 2.0, 0.9, 0.05));
+            call(a[0], "setTransformation", transformation);
+            return type("kotlin.Unit").getField("INSTANCE").get(null);
+        });
+        Object handle = make("me.jfenn.bingo.common.menu.MenuEntityHandle", UUID.randomUUID(), entityType, init, defaults("me.jfenn.bingo.common.utils.ReturnEventListener"));
+        for (int redraw = 0; redraw < 8; redraw++) {
+            if (call(menu, "spawn", handle) != display) throw new IllegalStateException("Native menu spawn failed");
+            Object pos = props.get("Pos"), scaled = props.get("Transformation");
+            double x = pos.getClass().getField("x").getDouble(pos), y = pos.getClass().getField("y").getDouble(pos);
+            if (Math.abs(x - 1.76) > .00001 || Math.abs(y - 1.076) > .00001
+                    || Math.abs((float) call(scaled, "m00") - 1.68) > .00001
+                    || Math.abs((float) call(scaled, "m11") - 0.3612) > .00001
+                    || Math.abs((float) call(scaled, "m22") - 0.042) > .00001)
+                throw new IllegalStateException("Menu background lost its native rectangular proportions");
+            if (resize.invoke(adapter, transformation) != transformation) throw new IllegalStateException("Menu scaling leaked to other displays");
+            existing[0] = true;
+        }
+        if (created[0] != 1 || spawned[0] != 1 || (float) call(transformation, "m00") != 2f)
+            throw new IllegalStateException("Native menu creation/redraw or input matrix changed");
+        System.out.println("MANHUNT_LOBBY_LAYOUT_OK native spawn and redraw; real adapter getter, injected setter argument, rectangular geometry, isolated scope");
     }
     void starterGoals() throws Exception {
         Class<?> runtimeType = type("dev.yksir.bingomanhunt.ManhuntRuntime");
@@ -459,7 +493,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
                     "me.jfenn.bingo.common.menu.ButtonKt", "me.jfenn.bingo.common.menu.FeaturesKt", "me.jfenn.bingo.common.menu.GameModesKt",
                     "me.jfenn.bingo.common.map.CardViewService", "me.jfenn.bingo.common.scoring.GameMessageService",
                     "me.jfenn.bingo.common.scoring.ScoreUpdateService", "me.jfenn.bingo.common.scoreboard.ScoreboardController",
-                    "me.jfenn.bingo.common.spawn.SpawnService", "me.jfenn.bingo.common.spawn.SpawnPreloadingController", "me.jfenn.bingo.common.spawn.SpawnKitService", "me.jfenn.bingo.common.spawn.PlayerController", "me.jfenn.bingo.common.menu.MenuInstance", "me.jfenn.bingo.common.card.objective.ItemObjectiveManager", "me.jfenn.coordshud.common.hud.HudController")) {
+                    "me.jfenn.bingo.common.spawn.SpawnService", "me.jfenn.bingo.common.spawn.SpawnPreloadingController", "me.jfenn.bingo.common.spawn.SpawnKitService", "me.jfenn.bingo.common.spawn.PlayerController", "me.jfenn.bingo.common.menu.MenuInstance", "me.jfenn.bingo.impl.DisplayEntityImpl", "me.jfenn.bingo.common.card.objective.ItemObjectiveManager", "me.jfenn.coordshud.common.hud.HudController")) {
                 Class.forName(name, false, loader); System.out.println("MANHUNT_TARGET_OK " + name);
             }
             voicePlugin(); privacy(); settings(); compactMenu(); starterGoals();
