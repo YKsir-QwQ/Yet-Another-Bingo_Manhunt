@@ -251,6 +251,21 @@ final class BingoLobbyIntegrationTest {
         assertNull(runtime.teammateTeam(one, BingoBridge.players(BingoBridge.PREY).iterator().next()));
         runtime.data.eliminatedPlayers.add(other); assertNull(runtime.teammateTeam(one, other));
     }
+    @Test void aTpSealOnOneFreeSpaceDoesNotSealOtherFreeSpacesWithTheSameObjectiveId() throws Exception {
+        var runtime = normalSharedCard(); Object original = BingoBridge.cards().getFirst();
+        Object free = make("me.jfenn.bingo.common.card.objective.BingoObjective$FreeSpace");
+        String id = (String) call(free, "getId");
+        var entries = new ArrayList<>(list(original, "getEntries")); var objectives = new HashMap<>(map(original, "getObjectives"));
+        objectives.put(id, free);
+        entries.set(0, make("me.jfenn.bingo.common.card.BingoCardEntry", id, null, null, null));
+        entries.set(1, make("me.jfenn.bingo.common.card.BingoCardEntry", id, null, null, null));
+        Object card = make("me.jfenn.bingo.common.card.BingoCard", call(original, "getId"), null, 1L, entries, objectives, call(original, "getOptions"), 0);
+        BingoBridge.cards().set(0, card); runtime.teamSeals.seal(BingoBridge.HUNTERS, card, 0, 600);
+        long[] seals = runtime.teamSeals.view().get(BingoBridge.HUNTERS);
+        assertEquals(600, seals[0]); assertEquals(0, seals[1]);
+        assertEquals(1, call(BingoBridge.score(card, BingoBridge.team(BingoBridge.HUNTERS)), "getItems"));
+        assertEquals(2, call(call(card, "getTeamScore", BingoBridge.team(BingoBridge.PREY)), "getItems"));
+    }
     @Test void fullyEliminatedHardcoreTeamRetainsObjectivesAndCanWinAtTheDeadline() throws Exception {
         var runtime = normalSharedCard(); runtime.data.hardcore = true;
         runtime.data.eliminatedPlayers.addAll(BingoBridge.players(BingoBridge.HUNTERS));

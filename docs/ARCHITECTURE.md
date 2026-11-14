@@ -74,7 +74,7 @@ Bingo 2.15.1 的 `GameState` 是带小写 identifier 的类，不是大写枚举
 
 - `BingoHudActionsMixin` 在原 `BingoHudScreen.init` 重建后安装原生九宫格纹理按钮，随 `updatePositions` 与侧栏动画重排并为历史消息预留空间；不再依赖一次性的 ScreenEvents.AFTER_INIT。打开容器、确认 TP/观战前关闭暂停棋盘。
 - `LobbyFeatures` 统一注册 9 个文字控件，移除原按钮的钻石图案实体，保留选中底色、权限与 OptionsService 回调；`LobbyHardcoreMixin` 在队伍间距下方添加独立极限模式开关，附属控件不受共享设置的禁用规则误拦截。
-- 普通 Bingo 的 `BingoTeamSeals` 按队伍、卡片 UUID 和任务 ID 保存 TP 封印，以游戏 tick 计时；目标检测只还原被封印队伍的状态，其他队伍不受影响。
+- 普通 Bingo 的 `BingoTeamSeals` 按队伍、卡片 UUID、任务 ID 与槽位保存 TP 封印，以游戏 tick 计时；目标检测只还原被封印队伍的状态，其他队伍不受影响。
 - 极限模式淘汰 UUID 属于当局进度，与规则文件分开。全队淘汰后冻结目标状态以保留库存模式等任务的已有成绩；普通 Bingo 超时允许原排名中的明确领先队伍获胜，猎人模式沿用原死亡/超时规则。
 - `SpectatorPolicy` 统一普通/猎人模式的观战权限。原版相机包周期补发，`SpectatorCameraSync` 等待目标实体加载后再切换第一人称相机，处理远程追踪包的先后顺序；跨维度时同步观战者所在维度。
 - 双方目标以 `items:N` / `lines:N` 独立保存；猎人默认 items:25，猎物默认 lines:1。修改、重生成、下一张卡与独立规则文件均保留所属阵营目标。

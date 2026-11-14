@@ -19,11 +19,18 @@ public final class BingoTeamSeals {
     }
     private static String key(Object card, Object objective) { return call(card, "getId") + "/" + call(objective, "getId"); }
     public long remaining(String team, Object card, Object objective) {
-        return Math.max(0, runtime.data.teamSeals.getOrDefault(team, Map.of()).getOrDefault(key(card, objective), 0L) - runtime.data.utilityTicks);
+        String prefix = key(card, objective) + "/";
+        long until = runtime.data.teamSeals.getOrDefault(team, Map.of()).entrySet().stream()
+                .filter(entry -> entry.getKey().startsWith(prefix) && entry.getKey().indexOf('/', prefix.length()) < 0)
+                .mapToLong(Map.Entry::getValue).max().orElse(0);
+        return Math.max(0, until - runtime.data.utilityTicks);
+    }
+    private long remainingSlot(String team, Object card, Object objective, int slot) {
+        return Math.max(0, runtime.data.teamSeals.getOrDefault(team, Map.of()).getOrDefault(key(card, objective) + "/" + slot, 0L) - runtime.data.utilityTicks);
     }
     public void seal(String team, Object card, int slot, int seconds) {
         Object objective = map(card, "getObjectives").get(call(list(card, "getEntries").get(slot), "getObjectiveId"));
-        runtime.data.teamSeals.computeIfAbsent(team, ignored -> new HashMap<>()).merge(key(card, objective), runtime.data.utilityTicks + seconds * 20L, Math::max);
+        runtime.data.teamSeals.computeIfAbsent(team, ignored -> new HashMap<>()).merge(key(card, objective) + "/" + slot, runtime.data.utilityTicks + seconds * 20L, Math::max);
     }
     public boolean sealed(Object objective, String team) {
         Object card = BingoBridge.activeCard(team);
@@ -67,7 +74,7 @@ public final class BingoTeamSeals {
         var entries = list(card, "getEntries"); var objectives = map(card, "getObjectives");
         for (int i = 0; i < 25; i++) {
             Object objective = objectives.get(call(entries.get(i), "getObjectiveId"));
-            boolean locked = remaining(id, card, objective) > 0; sealed |= locked;
+            boolean locked = remainingSlot(id, card, objective, i) > 0; sealed |= locked;
             achieved[i] = !locked && (boolean) call(objective, "hasTeamAchieved", id);
         }
         if (!sealed) return null;
@@ -81,7 +88,7 @@ public final class BingoTeamSeals {
         for (String team : runtime.data.teamSeals.keySet()) {
             Object card = BingoBridge.activeCard(team); if (card == null) continue;
             long[] seconds = new long[25]; var entries = list(card, "getEntries"); var objectives = map(card, "getObjectives");
-            for (int i = 0; i < 25; i++) seconds[i] = (remaining(team, card, objectives.get(call(entries.get(i), "getObjectiveId"))) + 19) / 20;
+            for (int i = 0; i < 25; i++) seconds[i] = (remainingSlot(team, card, objectives.get(call(entries.get(i), "getObjectiveId")), i) + 19) / 20;
             result.put(team, seconds);
         }
         return result;
