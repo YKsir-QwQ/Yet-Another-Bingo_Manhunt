@@ -29,6 +29,8 @@
     "StartingItemRespawnMixin",
     "CountdownTitleMixin",
     "GoalOptionsMixin",
+    "LobbyGoalMixin",
+    "LobbyHardcoreMixin",
     "TimeoutResultMixin",
     "RuleMemoryMixin",
     "SpectatorCameraMixin",

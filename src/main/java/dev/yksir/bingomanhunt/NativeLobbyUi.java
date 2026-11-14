@@ -59,6 +59,18 @@ public final class NativeLobbyUi {
                         type("me.jfenn.bingo.platform.text.ITextFactory"), int.class, Object.class},
                 component, position, width, 0d, text(title), null, null, (1 << 2) | (1 << 4) | (1 << 5), null);
     }
+    /** Tile backgrounds retain their selected state, without the native diamond toggle decorations. */
+    @SuppressWarnings("unchecked")
+    public static void textOnlyButton(Object component, Vector3d position, double width, double height,
+                                     Supplier<Component> label, BooleanSupplier active, Consumer<Object> click,
+                                     Supplier<java.util.List<Component>> tooltip) {
+        int start = entityCount(component);
+        button(component, position, width, height, label, active, false, click, tooltip, 0.4f);
+        var entities = (java.util.List<Object>) BingoAccess.field(component, "entities");
+        // Pinned Bingo registerTileButton creates interaction, background, two toggle glyphs, then caption.
+        if (entities.size() - start != 5) throw new IllegalStateException("Unsupported Bingo text button structure");
+        entities.subList(start + 2, start + 4).clear();
+    }
     public static void iconButton(Object component, Vector3d position, String icon, Component label, Component hint,
                                   BooleanSupplier active, Consumer<Object> click) {
         Object activeProperty = BingoAccess.call(component, "computedProperty", function0(active::getAsBoolean));

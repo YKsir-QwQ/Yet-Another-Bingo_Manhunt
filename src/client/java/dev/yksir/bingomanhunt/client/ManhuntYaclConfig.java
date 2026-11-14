@@ -49,7 +49,8 @@ public final class ManhuntYaclConfig {
         current.option(integer("seal_seconds", 300, () -> view() == null ? 300 : view().sealSeconds(), value -> ManhuntClient.configure("sealSeconds", value.toString()), 3600, ManhuntYaclConfig::canEdit));
         current.option(toggle("seal_single", () -> view() != null && view().sealSingle(), value -> ManhuntClient.configure("sealSingle", value.toString()), ManhuntYaclConfig::canEdit));
         current.option(toggle("seal_lines", () -> view() != null && view().sealLines(), value -> ManhuntClient.configure("sealLines", value.toString()), ManhuntYaclConfig::canEdit));
-        current.option(toggle("team_tp", false, () -> view() != null && view().teamTeleport(), value -> ManhuntClient.configure("teamTeleport", value.toString()), ManhuntYaclConfig::canEdit));
+        current.option(toggle("team_tp", false, () -> view() != null && view().teamTeleport(), value -> ManhuntClient.configure("teamTeleport", value.toString()), ManhuntYaclConfig::canConfigure));
+        current.option(toggle("hardcore", false, () -> view() != null && view().hardcore(), value -> ManhuntClient.configure("hardcore", value.toString()), ManhuntYaclConfig::canConfigure));
         current.option(toggle("team_chest", false, () -> view() != null && view().teamChest(), value -> ManhuntClient.configure("teamChest", value.toString()), ManhuntYaclConfig::canConfigure));
         current.option(track(Option.<Integer>createBuilder().name(text("team_chest_size")).description(OptionDescription.of(text("team_chest_size.hint")))
                 .binding(9, () -> view() == null ? 9 : view().teamChestSize(), value -> ManhuntClient.configure("teamChestSize", value.toString()))
@@ -97,6 +98,12 @@ public final class ManhuntYaclConfig {
     public static ConfigCategory roleCategory(String role) {
         boolean hunter = role.equals("hunter");
         var current = OptionGroup.createBuilder().name(text(role + "_config")).description(OptionDescription.of(text("role_hint"))).collapsed(false);
+        current.option(track(Option.<String>createBuilder().name(text("goal")).description(OptionDescription.of(text(role + "_goal.hint")))
+                .binding(hunter ? ManhuntGoals.HUNTER : ManhuntGoals.PREY,
+                        () -> view() == null ? hunter ? ManhuntGoals.HUNTER : ManhuntGoals.PREY : hunter ? view().hunterGoal() : view().preyGoal(),
+                        value -> ManhuntClient.configure(role + "Goal", value))
+                .controller(option -> CyclingListControllerBuilder.create(option).values(ManhuntGoals.choices()).formatValue(ManhuntUiText::goalLabel))
+                .available(canEdit()).build(), ManhuntYaclConfig::canEdit));
         current.option(track(Option.<Integer>createBuilder().name(text("card_count")).description(OptionDescription.of(text(role + "_card_count_hint")))
                 .binding(hunter ? 2 : 1, () -> view() == null ? hunter ? 2 : 1 : hunter ? view().hunterCards() : view().preyCards(),
                         value -> ManhuntClient.configure(role + "Cards", value.toString()))

@@ -167,7 +167,7 @@ public final class ManhuntMatch {
         }
         return order;
     }
-    private static List<int[]> lineSlots() {
+    public static List<int[]> lineSlots() {
         var result = new ArrayList<int[]>();
         for (int n = 0; n < 5; n++) {
             int[] row = new int[5], col = new int[5];

@@ -21,7 +21,9 @@ public final class TargetSelectionScreen extends Screen {
             page = Math.min(page, Math.max(0, (count - 1) / capacity));
             for (var target : targets.subList(Math.min(page * capacity, count), Math.min((page + 1) * capacity, count))) {
                 addRenderableWidget(Button.builder(Component.literal(target.name() + (target.online() ? "" : " · 离线")), b -> {
-                    ManhuntClient.send(spectator ? "spectate" : "select", "target", target.id()); onClose();
+                    if (spectator) minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                    minecraft.gui.setScreen(null);
+                    ManhuntClient.send(spectator ? "spectate" : "select", "target", target.id());
                 }).bounds(x, y, 220, 20).build()); y += 24;
             }
             if (page > 0) addRenderableWidget(Button.builder(Component.translatable("bingo_manhunt.previous"), b -> { page--; rebuildWidgets(); }).bounds(x, height - 62, 100, 20).build());

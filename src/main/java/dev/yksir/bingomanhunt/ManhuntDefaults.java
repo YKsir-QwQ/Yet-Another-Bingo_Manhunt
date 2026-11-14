@@ -15,9 +15,11 @@ public final class ManhuntDefaults {
         public boolean preyFreeRespawn;
         public boolean hunterRespawnNearPrey;
         public boolean teamTeleport;
+        public boolean hardcore;
         public boolean teamChest;
         public int teamChestSize = 9;
         public int hunterCards = 2, preyCards = 1;
+        public String hunterGoal = ManhuntGoals.HUNTER, preyGoal = ManhuntGoals.PREY;
         public int shuffleMinutes = 10;
         public int sealSeconds = 300, compassSlot = 9;
         public boolean sealSingle = true, sealLines = true;
@@ -26,11 +28,11 @@ public final class ManhuntDefaults {
         public List<String> hunterItems = ManhuntLoadout.DEFAULT_HUNTER_ITEMS, preyItems = ManhuntLoadout.DEFAULT_PREY_ITEMS;
         public int loadoutDefaultsVersion;
         void upgradeDefaultLoadout() {
-            if (loadoutDefaultsVersion >= 2) return;
+            if (loadoutDefaultsVersion >= 3) return;
             if (hunterItems == null || (loadoutDefaultsVersion < 1 && hunterItems.isEmpty())) hunterItems = ManhuntLoadout.DEFAULT_HUNTER_ITEMS;
             preyItems = ManhuntLoadout.upgradePreyDefaults(preyItems, loadoutDefaultsVersion);
             if (sealSeconds == 120) sealSeconds = 300;
-            loadoutDefaultsVersion = 2;
+            loadoutDefaultsVersion = 3;
         }
     }
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

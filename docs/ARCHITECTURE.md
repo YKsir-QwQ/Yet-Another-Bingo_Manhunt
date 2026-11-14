@@ -37,7 +37,7 @@ Bingo 2.15.1 的 `GameState` 是带小写 identifier 的类，不是大写枚举
 
 `SpawnRing` 按所选预设生成有界搜索范围，默认 200–400 格；固定 500 格使用整点圆并单独验证列的安全地形，同地点使用猎物维度与出生点。队伍间距通过服务层与界面权限一起锁定。
 
-`GoalOptionsMixin` 同步两张卡的目标，保留时限与获胜条件；服务层拒绝修改结束、僵局与原队伍间距。超时通过原结束流程生成猎人获胜记录，避免按普通计分领先者结算。
+`GoalOptionsMixin` 记录修改所属阵营的目标，`ManhuntGoals` 独立应用双方目标，保留时限与获胜条件；服务层拒绝修改结束、僵局与原队伍间距。超时通过原结束流程生成猎人获胜记录，避免按普通计分领先者结算。
 
 `BingoPrivacy` 在 CardViewService、GameMessageService 和 ScoreUpdateService 创建/发送数据前限制猎物访问猎人数据，包含预览、淘汰旁观和历史补发路径。猎物计分板只列自身成绩，隐藏猎人领先信息。猎人可接收猎物卡片，按 Y 查看完成与有效连线；服务端同步计数，客户端原生卡片标题及提示显示。
 
@@ -69,3 +69,12 @@ Bingo 2.15.1 的 `GameState` 是带小写 identifier 的类，不是大写枚举
 - `ManhuntRespawn` 在死亡重生回调结束后异步寻找目标维度内的 400–600 格安全位置，完成时重新验证回合、玩家实体和猎物当前位置；不改初始出生设置或队伍出生票据。
 - `VoicechatIntegration` 使用可选 voicechat 插件入口；主路径通过 `ManhuntVoiceChat` 隔离 API 类加载。`VoiceGroupSession` 创建一次性的原生语音群组，连接/重连时分配，结束后清理；不把语音依赖装入 JAR。
 - 规则记忆使用 Settings 字段白名单，排除宝箱内容、参赛名单、死亡与完成记录，避免复制局内物品并减少周期配置比较的开销。
+
+## 0.1.9 原生界面与极限模式
+
+- `BingoHudActionsMixin` 在原 `BingoHudScreen.init` 重建后安装原生九宫格纹理按钮，随 `updatePositions` 与侧栏动画重排并为历史消息预留空间；不再依赖一次性的 ScreenEvents.AFTER_INIT。打开容器、确认 TP/观战前关闭暂停棋盘。
+- `LobbyFeatures` 统一注册 9 个文字控件，移除原按钮的钻石图案实体，保留选中底色、权限与 OptionsService 回调；`LobbyHardcoreMixin` 在队伍间距下方添加独立极限模式开关，附属控件不受共享设置的禁用规则误拦截。
+- 普通 Bingo 的 `BingoTeamSeals` 按队伍、卡片 UUID 和任务 ID 保存 TP 封印，以游戏 tick 计时；目标检测只还原被封印队伍的状态，其他队伍不受影响。
+- 极限模式淘汰 UUID 属于当局进度，与规则文件分开。全队淘汰后冻结目标状态以保留库存模式等任务的已有成绩；普通 Bingo 超时允许原排名中的明确领先队伍获胜，猎人模式沿用原死亡/超时规则。
+- `SpectatorPolicy` 统一普通/猎人模式的观战权限。原版相机包周期补发，`SpectatorCameraSync` 等待目标实体加载后再切换第一人称相机，处理远程追踪包的先后顺序；跨维度时同步观战者所在维度。
+- 双方目标以 `items:N` / `lines:N` 独立保存；猎人默认 items:25，猎物默认 lines:1。修改、重生成、下一张卡与独立规则文件均保留所属阵营目标。

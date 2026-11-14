@@ -7,10 +7,14 @@ public final class LobbySettingGuard {
             "EndGameWhenKt", "StalemateBehaviorKt", "ItemFiltersKt", "ItemDistributionKt");
     private LobbySettingGuard() {}
     public static boolean sharedControl() {
-        return StackWalker.getInstance().walk(frames -> frames.anyMatch(frame -> {
+        return StackWalker.getInstance().walk(frames -> {
+            var stack = frames.toList();
+            if (stack.stream().anyMatch(frame -> frame.getClassName().equals(NativeLobbyUi.class.getName()))) return false;
+            return stack.stream().anyMatch(frame -> {
             String name = frame.getClassName();
             return name.startsWith("me.jfenn.bingo.common.menu.") && SHARED.contains(name.substring(name.lastIndexOf('.') + 1));
-        }));
+            });
+        });
     }
     public static String disabledHintKey() {
         return StackWalker.getInstance().walk(frames -> frames.map(StackWalker.StackFrame::getClassName)

@@ -5,6 +5,11 @@ import net.minecraft.resources.Identifier;
 
 /** Bundle the spiral glyph instead of relying on a system/default font covering Bamum characters. */
 public final class ManhuntUiText {
+    public static net.minecraft.network.chat.Component goalLabel(String goal) {
+        int count = ManhuntGoals.count(goal);
+        return goal.equals(ManhuntGoals.HUNTER) ? net.minecraft.network.chat.Component.translatable("bingo_manhunt.goal.full_card")
+                : net.minecraft.network.chat.Component.translatable("bingo_manhunt.goal." + ManhuntGoals.kind(goal), count);
+    }
     private static final FontDescription.Resource ICON_FONT = new FontDescription.Resource(
             Identifier.fromNamespaceAndPath("bingo_manhunt", "icons"));
     private ManhuntUiText() {}
@@ -16,13 +21,23 @@ public final class ManhuntUiText {
                 .append(Component.translatable("bingo_manhunt.dizzy_name").withStyle(style -> style.withFont(FontDescription.DEFAULT)));
     }
     public static MutableComponent scoreboardMode(Component original, Component normal, boolean dizzy) {
-        MutableComponent result = Component.empty().withColor(0xffff55);
+        return scoreboardMode(original, normal, dizzy, false, true);
+    }
+    private static MutableComponent colored(Component original, int color) {
+        MutableComponent copy = original.copy().withColor(color);
+        copy.getSiblings().replaceAll(child -> colored(child, color));
+        return copy;
+    }
+    public static MutableComponent scoreboardMode(Component original, Component normal, boolean dizzy, boolean hardcore, boolean manhunt) {
+        int color = hardcore ? 0xff5555 : 0xffff55;
+        if (!manhunt) return colored(original, color);
+        MutableComponent result = Component.empty().withColor(color);
         if (dizzy) {
-            result.append(dizzyGlyph().withColor(0xffff55));
+            result.append(dizzyGlyph().withColor(color));
             if (!original.getString().equals(normal.getString()))
-                result.append(Component.literal(" ")).append(original.copy().withStyle(s -> s.withFont(FontDescription.DEFAULT).withColor(0xffff55)));
-        } else result.append(original.copy().withColor(0xffff55));
+                result.append(Component.literal(" ")).append(colored(original, color).withStyle(s -> s.withFont(FontDescription.DEFAULT)));
+        } else result.append(colored(original, color));
         return result.append(Component.translatable("bingo_manhunt.mode.suffix")
-                .withStyle(s -> s.withFont(FontDescription.DEFAULT).withColor(0xffff55)));
+                .withStyle(s -> s.withFont(FontDescription.DEFAULT).withColor(color)));
     }
 }

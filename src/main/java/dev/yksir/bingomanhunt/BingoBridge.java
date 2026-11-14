@@ -137,6 +137,7 @@ public final class BingoBridge {
         Object previous = call(staticCall("me.jfenn.bingo.common.utils.JsonKt", "getJson"), "decodeFromString", serializer, saved);
         call(field(checker, "options"), "copyFrom", previous);
         syncCardRequirement();
+        applyFactionGoals();
     }
     public static void syncCardRequirement() {
         var runtime = ManhuntRuntime.current();
@@ -180,6 +181,8 @@ public final class BingoBridge {
             Object preyOptions = previous.isEmpty() ? newOptions(runtime.data.preyDifficulty, runtime.data.preyCounts) : copyCardOptions(previous.get(Math.min(1, previous.size() - 1)));
             call(hunterOptions, "setItemDistribution", runtime.counts("hunter"));
             call(preyOptions, "setItemDistribution", runtime.counts("prey"));
+            call(hunterOptions, "setGoal", ManhuntGoals.nativeGoal(runtime.data.hunterGoal));
+            call(preyOptions, "setGoal", ManhuntGoals.nativeGoal(runtime.data.preyGoal));
             call(hunterOptions, "setLockoutMode", false); call(preyOptions, "setLockoutMode", false);
             // Start with one independent card per faction; native multi-card play may append cards.
             call(options, "setCards", new ArrayList<>(List.of(hunterOptions, preyOptions)));
@@ -269,8 +272,23 @@ public final class BingoBridge {
     public static void syncGoal(Object changedCard) {
         if (!ManhuntSpawns.active() || !available() || !phase().equals("PREGAME")) return;
         Object goal = call(call(changedCard, "getOptions"), "getGoal");
-        for (Object card : cards()) call(call(card, "getOptions"), "setGoal", goal);
-        for (Object options : list(field(checker, "options"), "getCards")) call(options, "setGoal", goal);
+        var role = role(changedCard);
+        if (role == null) return;
+        var data = ManhuntRuntime.current().data;
+        if (role == Role.HUNTER) data.hunterGoal = ManhuntGoals.fromNative(goal); else data.preyGoal = ManhuntGoals.fromNative(goal);
+        applyFactionGoals();
+    }
+    public static void applyFactionGoals() {
+        if (!ManhuntSpawns.active() || !available()) return;
+        var data = ManhuntRuntime.current().data;
+        for (Object card : cards()) {
+            Role role = role(card); if (role != null) call(call(card, "getOptions"), "setGoal", ManhuntGoals.nativeGoal(role == Role.HUNTER ? data.hunterGoal : data.preyGoal));
+        }
+        List<Object> options = list(field(checker, "options"), "getCards");
+        if (options.size() >= 2) {
+            call(options.get(0), "setGoal", ManhuntGoals.nativeGoal(data.hunterGoal));
+            call(options.get(1), "setGoal", ManhuntGoals.nativeGoal(data.preyGoal));
+        }
     }
     public static Object activeCard(String faction) {
         Object team = team(faction);
@@ -321,6 +339,9 @@ public final class BingoBridge {
         }
     }
     public static void beforeObjectives(Object card) {
+        var runtime = ManhuntRuntime.current();
+        if (runtime != null && runtime.teamSeals != null) runtime.teamSeals.before(card);
+        if (runtime != null && !runtime.enabled()) return;
         var match = match();
         Role role = role(card);
         if (match == null || role == null) return;
@@ -337,6 +358,9 @@ public final class BingoBridge {
         }
     }
     public static void afterObjectives(Object card) {
+        var normal = ManhuntRuntime.current();
+        if (normal != null && normal.teamSeals != null) normal.teamSeals.after();
+        if (normal != null && !normal.enabled()) return;
         var match = match(); if (match == null) return;
         Role role = role(card); if (role == null) return;
         blocked.forEach((objective, snapshot) -> snapshot.forEach((property, value) -> call(objective, "set" + property, value)));
@@ -356,9 +380,14 @@ public final class BingoBridge {
         Object hunter = team(HUNTERS), prey = team(PREY);
         if (hunter != null && id.equals(call(hunter, "getCardId"))) return Role.HUNTER;
         if (prey != null && id.equals(call(prey, "getCardId"))) return Role.PREY;
+        if (preparingRound() && ManhuntSpawns.active() && cards().size() == 2) {
+            int index = cards().indexOf(card); if (index == 0) return Role.HUNTER; if (index == 1) return Role.PREY;
+        }
         return null;
     }
     public static Object score(Object card, Object team) {
+        var runtime = ManhuntRuntime.current();
+        if (runtime != null && !runtime.enabled() && runtime.teamSeals != null) return runtime.teamSeals.score(card, team);
         var match = match(); if (match == null) return null;
         Role role = role(card); if (role == null) return null;
         if (!teamId(team).equals(role == Role.HUNTER ? HUNTERS : PREY)) return null;
@@ -413,6 +442,19 @@ public final class BingoBridge {
         } finally { finishingTimeout = false; }
         return true;
     }
+    public static void resolveHardcoreTimeout(Object reason) {
+        var runtime = ManhuntRuntime.current();
+        if (runtime == null || runtime.enabled() || !runtime.data.hardcore || !phase().equals("PLAYING")
+                || !reason.getClass().getSimpleName().equals("Timer") || call(state(), "getEndedAt") != null
+                || teams().stream().anyMatch(team -> (boolean) call(team, "isFinished"))) return;
+        Object leader = call(singleton("me.jfenn.bingo.common.scoring.ScoreService"), "getLeadingByItems", state(), false);
+        if (leader != null) call(leader, "setState", construct("me.jfenn.bingo.common.team.TeamState$Finished", new Class<?>[]{java.time.Instant.class}, java.time.Instant.now()));
+    }
+    public static boolean hardcoreTimerWinner() {
+        var runtime = ManhuntRuntime.current();
+        return runtime != null && !runtime.enabled() && runtime.data.hardcore && available()
+                && teams().stream().anyMatch(team -> (boolean) call(team, "isFinished"));
+    }
     public static boolean hunterTimeout() {
         var runtime = ManhuntRuntime.current();
         return runtime != null && runtime.enabled() && runtime.match != null && runtime.match.timedOut()
@@ -421,6 +463,7 @@ public final class BingoBridge {
     public static boolean unsealedAchievement(Object objective, String team) {
         boolean achieved = (boolean) call(objective, "hasTeamAchieved", team);
         var runtime = ManhuntRuntime.current();
+        if (runtime != null && !runtime.enabled() && runtime.teamSeals != null && runtime.teamSeals.sealed(objective, team)) return false;
         if (!achieved || !Set.of(PREY, HUNTERS).contains(team) || runtime == null || !runtime.enabled() || runtime.match == null) return achieved;
         Role faction = PREY.equals(team) ? Role.PREY : Role.HUNTER;
         Object card = activeCard(team); if (card == null) return achieved;

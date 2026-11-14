@@ -18,9 +18,9 @@ public final class LobbyNativePages {
             NativeLobbyUi.branchWhole(component, () -> ManhuntSpawns.active() && !runtime().lobbyTab.equals("root"), replacement -> {
                 Map<String, Object> pages = new LinkedHashMap<>();
                 for (String role : List.of("hunter", "prey")) {
-                    Object settings = NativeLobbyUi.child(replacement), tiers = NativeLobbyUi.child(replacement), cards = NativeLobbyUi.child(replacement);
-                    settings(settings, origin, role); tiers(tiers, origin, role); cards(cards, origin, role);
-                    pages.put(role, settings); pages.put(role + "_tiers", tiers); pages.put(role + "_cards", cards);
+                    Object settings = NativeLobbyUi.child(replacement), tiers = NativeLobbyUi.child(replacement), cards = NativeLobbyUi.child(replacement), goal = NativeLobbyUi.child(replacement);
+                    settings(settings, origin, role); tiers(tiers, origin, role); cards(cards, origin, role); goal(goal, origin, role);
+                    pages.put(role, settings); pages.put(role + "_tiers", tiers); pages.put(role + "_cards", cards); pages.put(role + "_goal", goal);
                 }
                 NativeLobbyUi.switchChildren(replacement, () -> pages.getOrDefault(runtime().lobbyTab, pages.get("hunter")), pages.values());
             });
@@ -40,7 +40,9 @@ public final class LobbyNativePages {
         button(page, origin, -2.65, -1.4, 2.5, () -> text("edit_items"), () -> false, p -> editItems(page, p, role));
         button(page, origin, -2.65, -2.0, 2.5, () -> text("clear_items"), () -> false,
                 p -> runtime().configure(Map.of(role + "Items", "[]")));
-        button(page, origin, -2.65, -2.6, 2.5, () -> Component.translatable("bingo_manhunt.card_count_value", hunter ? runtime().data.hunterCards : runtime().data.preyCards),
+        button(page, origin, -2.65, -2.6, 2.5, () -> text("reset_items"), () -> false,
+                p -> runtime().configure(Map.of(role + "Items", GSON.toJson(hunter ? ManhuntLoadout.DEFAULT_HUNTER_ITEMS : ManhuntLoadout.DEFAULT_PREY_ITEMS))));
+        button(page, origin, -2.65, -3.2, 2.5, () -> Component.translatable("bingo_manhunt.card_count_value", hunter ? runtime().data.hunterCards : runtime().data.preyCards),
                 () -> true, p -> runtime().beginCards(p, role));
         NativeLobbyUi.title(page, new Vector3d(origin).add(0.1, -0.78, 0), 2.3, text("spawn_dimension"));
         button(page, origin, 0.1, -1.4, 2.3, () -> dimension(hunter ? runtime().data.hunterDimension : runtime().data.preyDimension), () -> true, p -> {
@@ -54,6 +56,8 @@ public final class LobbyNativePages {
                 p -> runtime().configure(Map.of(hunter ? "hunterRespawnNearPrey" : "preyFreeRespawn",
                         Boolean.toString(!(hunter ? runtime().data.hunterRespawnNearPrey : runtime().data.preyFreeRespawn)))),
                 () -> List.of(text(respawnKey).copy().withColor(0x55ff55), text(respawnKey + ".hint")));
+        button(page, origin, 0.1, -2.6, 2.3, () -> text("goal"), () -> false, p -> runtime().beginGoal(p, role));
+        button(page, origin, 0.1, -3.2, 2.3, () -> ManhuntUiText.goalLabel(hunter ? runtime().data.hunterGoal : runtime().data.preyGoal), () -> true, p -> runtime().beginGoal(p, role));
         NativeLobbyUi.title(page, new Vector3d(origin).add(3.1, -0.78, 0), 3.0, text(role + "_difficulty"));
         List<String> names = new ArrayList<>(ManhuntDefaults.DIFFICULTIES); names.add("custom");
         for (int i = 0; i < names.size(); i++) {
@@ -64,6 +68,21 @@ public final class LobbyNativePages {
                             : (hunter ? runtime().data.hunterCounts : runtime().data.preyCounts) == null && name.equals(hunter ? runtime().data.hunterDifficulty : runtime().data.preyDifficulty),
                     p -> { if (name.equals("custom")) runtime().beginTiers(p, role); else runtime().setDifficulty(role, name); });
         }
+    }
+    private static void goal(Object page, Vector3d origin, String role) {
+        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -0.3, 0), 10.0, text(role + "_goal"));
+        java.util.function.Supplier<String> draft = () -> runtime().goalDrafts.getOrDefault(role, role.equals("hunter") ? runtime().data.hunterGoal : runtime().data.preyGoal);
+        button(page, origin, 0, -1.0, 5, () -> ManhuntUiText.goalLabel(draft.get()), () -> true, p -> {});
+        button(page, origin, -2.5, -1.7, 1.5, () -> Component.literal("−"), () -> false, p ->
+                runtime().goalDrafts.put(role, ManhuntGoals.kind(draft.get()) + ":" + Math.max(1, ManhuntGoals.count(draft.get()) - 1)));
+        button(page, origin, 0, -1.7, 2.5, () -> text("goal.switch"), () -> false, p ->
+                runtime().goalDrafts.put(role, ManhuntGoals.withKind(draft.get(), ManhuntGoals.kind(draft.get()).equals("items") ? "lines" : "items")));
+        button(page, origin, 2.5, -1.7, 1.5, () -> Component.literal("+"), () -> false, p ->
+                runtime().goalDrafts.put(role, ManhuntGoals.kind(draft.get()) + ":" + Math.min(ManhuntGoals.kind(draft.get()).equals("items") ? 25 : 12, ManhuntGoals.count(draft.get()) + 1)));
+        button(page, origin, -2, -2.75, 2.5, () -> text("back"), () -> false, p -> runtime().openOptions(p, role));
+        button(page, origin, 2, -2.75, 2.5, () -> text("apply"), () -> true, p -> {
+            runtime().configure(Map.of(role + "Goal", draft.get())); runtime().openOptions(p, role);
+        });
     }
     private static Component dimension(String id) {
         return switch (id) {

@@ -22,8 +22,30 @@ public final class ManhuntLoadout {
             java.util.stream.Stream.of(unbreakable("iron_sword")),
             java.util.stream.Stream.concat(LEGACY_PREY_ITEMS.stream(), java.util.stream.Stream.of(unbreakable("iron_chestplate")))).toList();
     static List<String> upgradePreyDefaults(List<String> items, int version) {
-        return items == null || (version < 1 && items.isEmpty()) || (version < 2 && items.equals(LEGACY_PREY_ITEMS))
+        return items == null || (version < 1 && items.isEmpty()) || (version < 3 && sameKit(items, LEGACY_PREY_ITEMS))
                 ? DEFAULT_PREY_ITEMS : items;
+    }
+    private static boolean sameKit(List<String> first, List<String> second) {
+        try { return first.stream().map(ManhuntLoadout::canonicalEntry).sorted().toList().equals(second.stream().map(ManhuntLoadout::canonicalEntry).sorted().toList()); }
+        catch (RuntimeException ignored) { return false; }
+    }
+    private static String canonicalEntry(String entry) {
+        JsonObject item;
+        if (entry.trim().startsWith("{")) item = JsonParser.parseString(entry).getAsJsonObject().deepCopy();
+        else {
+            String[] parts = entry.trim().split("\\s+");
+            if (parts.length > 2) throw new IllegalArgumentException();
+            item = new JsonObject(); item.addProperty("id", parts[0]); item.addProperty("count", parts.length == 1 ? 1 : Integer.parseInt(parts[1]));
+        }
+        if (!item.has("count")) item.addProperty("count", 1);
+        // JSON object equality ignores field order; a sorted tree gives the same stable representation.
+        return canonicalJson(item).toString();
+    }
+    private static JsonElement canonicalJson(JsonElement value) {
+        if (!value.isJsonObject()) return value;
+        JsonObject result = new JsonObject();
+        new TreeMap<>(value.getAsJsonObject().asMap()).forEach((key, child) -> result.add(key, canonicalJson(child)));
+        return result;
     }
     public static final int MAX_ITEMS = 32, MAX_ENTRY_LENGTH = 4096, MAX_TOTAL_LENGTH = 24000;
     private ManhuntLoadout() {}

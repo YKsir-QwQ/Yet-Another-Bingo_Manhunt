@@ -58,4 +58,14 @@ final class DefaultLoadoutTest {
         var restarted = new Gson().fromJson(new Gson().toJson(old), ManhuntRuntime.Saved.class);
         restarted.upgradeDefaultLoadout(); assertTrue(restarted.hunterItems.isEmpty());
     }
+    @Test void legacyIronDefaultsSavedByTheNativeItemEditorMigrateToStoneTools() {
+        var registries = VanillaRegistries.createWorldLookup();
+        var ops = registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+        var old = new ManhuntRuntime.Saved(); old.loadoutDefaultsVersion = 2;
+        old.preyItems = ManhuntLoadout.LEGACY_PREY_ITEMS.stream().map(entry ->
+                ItemStack.CODEC.encodeStart(ops, ManhuntLoadout.parse(registries, entry)).getOrThrow().toString()).toList();
+        old.upgradeDefaultLoadout(); assertEquals(ManhuntLoadout.DEFAULT_PREY_ITEMS, old.preyItems);
+        old.preyItems = List.of("minecraft:golden_carrot 54"); old.loadoutDefaultsVersion = 2;
+        old.upgradeDefaultLoadout(); assertEquals(List.of("minecraft:golden_carrot 54"), old.preyItems);
+    }
 }

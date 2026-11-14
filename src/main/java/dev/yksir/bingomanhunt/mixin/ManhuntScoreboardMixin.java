@@ -15,10 +15,11 @@ public abstract class ManhuntScoreboardMixin {
     @Redirect(method = "_init_$lambda$2", at = @At(value = "INVOKE", target =
             "Lme/jfenn/bingo/common/text/TextProvider;string(Lme/jfenn/bingo/generated/StringKey;[Ljava/lang/Object;)Lme/jfenn/bingo/platform/text/IText;"))
     private static IText manhunt$modeName(TextProvider text, StringKey key, Object[] args) {
-        if (ManhuntSpawns.active() && key == StringKey.ScoreboardMode && args.length > 0) {
+        var runtime = ManhuntRuntime.current();
+        if (runtime != null && (runtime.enabled() || runtime.data.hardcore) && key == StringKey.ScoreboardMode && args.length > 0) {
             IText mode = (IText) args[0];
             args[0] = NativeLobbyUi.text(ManhuntUiText.scoreboardMode(mode.getValue(),
-                    text.string(StringKey.OptionsModeStandard, new Object[0]).getValue(), ManhuntRuntime.current().data.dizzy));
+                    text.string(StringKey.OptionsModeStandard, new Object[0]).getValue(), runtime.data.dizzy, runtime.data.hardcore, runtime.enabled()));
         }
         return text.string(key, args);
     }

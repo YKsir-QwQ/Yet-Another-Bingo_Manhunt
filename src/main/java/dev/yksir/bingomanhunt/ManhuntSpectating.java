@@ -9,14 +9,14 @@ public final class ManhuntSpectating {
     private ManhuntSpectating() {}
     public static boolean locked(ServerPlayer player) {
         var runtime = ManhuntRuntime.current();
-        return runtime != null && runtime.enabled() && runtime.match != null && BingoBridge.phase().equals("PLAYING")
-                && player.isAlive() && player.isSpectator() && runtime.match.eliminated().contains(player.getUUID());
+        return runtime != null && BingoBridge.phase().equals("PLAYING")
+                && player.isAlive() && player.isSpectator() && runtime.eliminated(player.getUUID());
     }
     private static boolean allowed(ServerPlayer source, Entity target) {
         var runtime = ManhuntRuntime.current();
         return target instanceof ServerPlayer player && player != source && player.isAlive() && !player.isSpectator()
                 && runtime.server.getPlayerList().getPlayer(player.getUUID()) == player
-                && runtime.match.spectatable(source.getUUID(), player.getUUID());
+                && runtime.spectatable(source.getUUID(), player.getUUID());
     }
     public static Entity camera(ServerPlayer player, Entity requested) {
         if (!locked(player)) return requested;
@@ -27,6 +27,8 @@ public final class ManhuntSpectating {
     }
     public static void update(ServerPlayer player) {
         Entity target = camera(player, player.getCamera());
+        if (target instanceof ServerPlayer other && other.level() != player.level())
+            player.teleportTo(other.level(), other.getX(), other.getY(), other.getZ(), Set.of(), other.getYRot(), other.getXRot(), false);
         if (target != player.getCamera()) player.setCamera(target);
         if (target == player) {
             player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);

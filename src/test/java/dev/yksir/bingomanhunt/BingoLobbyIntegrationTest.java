@@ -83,14 +83,15 @@ final class BingoLobbyIntegrationTest {
         Field path = ManhuntRuntime.class.getDeclaredField("path"); path.setAccessible(true); path.set(runtime, directory.resolve("bingo-manhunt.json"));
         setCurrent(runtime); BingoBridge.configureCards(); return runtime;
     }
-    @Test void targetAndTimerAndWinConditionSurviveDifficultyRegeneration() throws Exception {
+    @Test void independentGoalsAndTimerAndWinConditionSurviveDifficultyRegeneration() throws Exception {
         hunterMode();
         Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 17);
         call(call(BingoBridge.cards().getFirst(), "getOptions"), "setGoal", goal); BingoBridge.syncGoal(BingoBridge.cards().getFirst());
         call(options, "setTimeLimit", Duration.ofMinutes(30));
         Object condition = make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 3); call(options, "setWinCondition", condition);
         BingoBridge.configureCards();
-        for (Object card : BingoBridge.cards()) assertEquals(17, call(call(call(card, "getOptions"), "getGoal"), "getItems"));
+        assertEquals("items:17", ManhuntGoals.fromNative(call(call(BingoBridge.cards().getFirst(), "getOptions"), "getGoal")));
+        assertEquals("lines:1", ManhuntGoals.fromNative(call(call(BingoBridge.cards().get(1), "getOptions"), "getGoal")));
         assertEquals(Duration.ofMinutes(30), call(options, "getTimeLimit")); assertSame(condition, call(options, "getWinCondition"));
         assertEquals("FirstWin", call(options, "getEndGameWhen").getClass().getSimpleName());
     }
@@ -203,6 +204,82 @@ final class BingoLobbyIntegrationTest {
         assertEquals(List.of(1, 2, 3, 4, 15), call(call(BingoBridge.cards().getFirst(), "getOptions"), "getItemDistribution"));
     }
     private Object newOptionsForTest() { return construct("me.jfenn.bingo.common.options.BingoCardOptions", new Class<?>[]{}); }
+    private ManhuntRuntime normalSharedCard() throws Exception {
+        var runtime = hunterMode(); runtime.data.enabled = false; runtime.match = null;
+        var sealsField = ManhuntRuntime.class.getDeclaredField("teamSeals"); sealsField.setAccessible(true); sealsField.set(runtime, new BingoTeamSeals(runtime));
+        Object original = BingoBridge.cards().getFirst(); Map<String, Object> objectives = new LinkedHashMap<>();
+        Object data = decode("me.jfenn.bingo.common.card.data.ObjectiveData$Item", "{\"item\":\"minecraft:stone\"}");
+        for (int i = 0; i < 25; i++) objectives.put("test_" + i, make("me.jfenn.bingo.common.card.objective.BingoObjective$ItemEntry", "test_" + i, data, 1));
+        Object card = make("me.jfenn.bingo.common.card.BingoCard", call(original, "getId"), null, 1L, call(original, "getEntries"), objectives, call(original, "getOptions"), 0);
+        call(call(card, "getOptions"), "setGoal", make("me.jfenn.bingo.api.options.BingoGoal$Lines", 1));
+        BingoBridge.cards().set(0, card);
+        for (Object team : BingoBridge.teams()) call(team, "setState", make("me.jfenn.bingo.common.team.TeamState$Playing", call(card, "getId")));
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING")); runtime.teamSeals.tick();
+        return runtime;
+    }
+    private Object key(String team) { return map(state, "getTeams").keySet().stream().filter(key -> team.equals(teamKeyId(key))).findFirst().orElseThrow(); }
+    @Test void normalTeamTpSealsOnlyItsOwnTeamAndRestoresExistingCompletionsOnExpiry() throws Exception {
+        var runtime = normalSharedCard(); Object card = BingoBridge.cards().getFirst(); var objectives = map(card, "getObjectives");
+        Object red = key(BingoBridge.HUNTERS), blue = key(BingoBridge.PREY);
+        for (int i = 0; i < 5; i++) {
+            map(objectives.get("test_" + i), "getTeamsAchieved").put(red, java.time.Instant.EPOCH);
+            map(objectives.get("test_" + i), "getTeamsAchieved").put(blue, java.time.Instant.EPOCH);
+        }
+        runtime.teamSeals.seal(BingoBridge.HUNTERS, card, 0, 600); runtime.teamSeals.seal(BingoBridge.HUNTERS, card, 5, 600);
+        Object score = BingoBridge.score(card, BingoBridge.team(BingoBridge.HUNTERS));
+        assertEquals(4, call(score, "getItems")); assertEquals(0, call(score, "getLines"));
+        assertEquals(1, call(call(card, "getTeamScore", BingoBridge.team(BingoBridge.PREY)), "getLines"));
+        BingoBridge.beforeObjectives(card);
+        map(objectives.get("test_0"), "getTeamsAchieved").remove(red);
+        map(objectives.get("test_5"), "getTeamsAchieved").put(red, java.time.Instant.EPOCH);
+        map(objectives.get("test_5"), "getTeamsAchieved").put(blue, java.time.Instant.EPOCH);
+        BingoBridge.afterObjectives(card);
+        assertTrue(map(objectives.get("test_0"), "getTeamsAchieved").containsKey(red));
+        assertFalse(map(objectives.get("test_5"), "getTeamsAchieved").containsKey(red));
+        assertTrue(map(objectives.get("test_5"), "getTeamsAchieved").containsKey(blue));
+        assertEquals(600, runtime.teamSeals.view().get(BingoBridge.HUNTERS)[0]);
+        runtime.data.utilityTicks += 12000; runtime.teamSeals.tick();
+        assertNull(BingoBridge.score(card, BingoBridge.team(BingoBridge.HUNTERS)));
+        assertEquals(1, call(call(card, "getTeamScore", BingoBridge.team(BingoBridge.HUNTERS)), "getLines"));
+    }
+    @Test void ordinaryTeamSelectionAndTpRejectSelfAndOpponents() throws Exception {
+        var runtime = normalSharedCard(); UUID one = BingoBridge.players(BingoBridge.HUNTERS).iterator().next();
+        UUID other = player("Teammate"); call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PREGAME"));
+        BingoBridge.join(other, BingoBridge.HUNTERS);
+        assertEquals(BingoBridge.HUNTERS, runtime.teammateTeam(one, other));
+        assertNull(runtime.teammateTeam(one, one));
+        assertNull(runtime.teammateTeam(one, BingoBridge.players(BingoBridge.PREY).iterator().next()));
+        runtime.data.eliminatedPlayers.add(other); assertNull(runtime.teammateTeam(one, other));
+    }
+    @Test void fullyEliminatedHardcoreTeamRetainsObjectivesAndCanWinAtTheDeadline() throws Exception {
+        var runtime = normalSharedCard(); runtime.data.hardcore = true;
+        runtime.data.eliminatedPlayers.addAll(BingoBridge.players(BingoBridge.HUNTERS));
+        Object card = BingoBridge.cards().getFirst(), red = key(BingoBridge.HUNTERS), objective = map(card, "getObjectives").get("test_0");
+        map(objective, "getTeamsAchieved").put(red, java.time.Instant.EPOCH);
+        BingoBridge.beforeObjectives(card); map(objective, "getTeamsAchieved").clear(); BingoBridge.afterObjectives(card);
+        assertTrue(map(objective, "getTeamsAchieved").containsKey(red));
+        call(BingoBridge.team(BingoBridge.HUNTERS), "setCurrentScore", make("me.jfenn.bingo.common.team.TeamScore", 7, 0, 0));
+        call(BingoBridge.team(BingoBridge.PREY), "setCurrentScore", make("me.jfenn.bingo.common.team.TeamScore", 6, 0, 0));
+        BingoBridge.resolveHardcoreTimeout(singleton("me.jfenn.bingo.common.game.GameEndReason$Timer"));
+        assertTrue((boolean) call(BingoBridge.team(BingoBridge.HUNTERS), "isFinished")); assertTrue(BingoBridge.hardcoreTimerWinner());
+    }
+    @Test void hardcoreHuntersStillWinByTimeoutAfterTheirEntireTeamDies() throws Exception {
+        var runtime = hunterMode(); runtime.data.hardcore = true; runtime.data.eliminatedPlayers.addAll(runtime.match.hunters());
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        Object timer = singleton("me.jfenn.bingo.common.game.GameEndReason$Timer");
+        BingoBridge.resolveHardcoreTimeout(timer); assertTrue(BingoBridge.timeout(timer));
+        assertEquals(ManhuntMatch.Winner.HUNTERS, runtime.match.winner());
+    }
+    @Test void eachFactionGoalChangesIndependentlyAndIsRemembered() throws Exception {
+        var runtime = hunterMode();
+        assertEquals("items:25", ManhuntGoals.fromNative(call(call(BingoBridge.activeCard(BingoBridge.HUNTERS), "getOptions"), "getGoal")));
+        assertEquals("lines:1", ManhuntGoals.fromNative(call(call(BingoBridge.activeCard(BingoBridge.PREY), "getOptions"), "getGoal")));
+        Object prey = BingoBridge.activeCard(BingoBridge.PREY); call(call(prey, "getOptions"), "setGoal", ManhuntGoals.nativeGoal("lines:3")); BingoBridge.syncGoal(prey);
+        assertEquals("items:25", runtime.data.hunterGoal); assertEquals("lines:3", runtime.data.preyGoal);
+        runtime.data.hunterGoal = "items:18"; BingoBridge.configureCards(); runtime.rememberRules();
+        var saved = new ManhuntRuntime.Saved(); ManhuntRules.load().apply(saved);
+        assertEquals("items:18", saved.hunterGoal); assertEquals("lines:3", saved.preyGoal);
+    }
     @Test void stoppedCallbackDoesNotRecreateABingoSaveDeletedByUpstream() throws Exception {
         var runtime = hunterMode(); runtime.save();
         java.nio.file.Files.delete(directory.resolve("bingo-manhunt.json"));
@@ -219,7 +296,8 @@ final class BingoLobbyIntegrationTest {
         assertTrue(BingoBridge.rerollFromLobby());
         for (int i = 0; i < 2; i++) {
             Object card = BingoBridge.cards().get(i); assertNotEquals(old.get(i), call(card, "getId"));
-            assertTrue((boolean) call(card, "isInitialized")); assertEquals(13, call(call(call(card, "getOptions"), "getGoal"), "getItems"));
+            assertTrue((boolean) call(card, "isInitialized"));
+            assertEquals(i == 0 ? "items:13" : "lines:1", ManhuntGoals.fromNative(call(call(card, "getOptions"), "getGoal")));
         }
         assertEquals(dev.yksir.bingomanhunt.core.BingoDifficulty.preset("hard"), call(call(BingoBridge.cards().get(0), "getOptions"), "getItemDistribution"));
         assertEquals(dev.yksir.bingomanhunt.core.BingoDifficulty.preset("easy"), call(call(BingoBridge.cards().get(1), "getOptions"), "getItemDistribution"));

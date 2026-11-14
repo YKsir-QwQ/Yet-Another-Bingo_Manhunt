@@ -4,6 +4,7 @@
   "compatibilityLevel": "JAVA_25",
   "plugin": "dev.yksir.bingomanhunt.mixin.OptionalClientMixinPlugin",
   "client": [
+    "BingoHudActionsMixin",
     "CardOverlayMixin",
     "SealTooltipMixin",
     "SealRefreshMixin",

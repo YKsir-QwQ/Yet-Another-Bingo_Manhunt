@@ -17,8 +17,9 @@ public final class ManhuntCards {
     public static boolean isPrey(Object card) { return BingoBridge.PREY.equals(teamKeyId(call(card, "getTeamKey"))); }
     private static long[] seals(Object card) {
         var view = ManhuntClient.view;
-        if (view == null || !view.enabled() || !"PLAYING".equals(view.phase())) return null;
+        if (view == null || !"PLAYING".equals(view.phase())) return null;
         String team = teamKeyId(call(card, "getTeamKey"));
+        if (!view.enabled()) return view.teamSeals() == null ? null : view.teamSeals().get(team);
         long[] result = BingoBridge.PREY.equals(team) ? view.seals() : BingoBridge.HUNTERS.equals(team) && "hunter".equals(view.role()) ? view.hunterSeals() : null;
         return result != null && result.length == 25 ? result : null;
     }

@@ -150,7 +150,8 @@ public final class ManhuntRenderProbe implements ModInitializer {
             field(service, "playerManager", proxy("me.jfenn.bingo.platform.IPlayerManager", (p, m, a) -> m.getName().equals("getPlayers") ? List.of() : null));
             Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Lines", 2);
             call(service, "setGoal", first, goal);
-            if (!call(call(first, "getOptions"), "getGoal").equals(call(call(second, "getOptions"), "getGoal"))) throw new IllegalStateException("Prey goal did not update");
+            if (call(call(first, "getOptions"), "getGoal").equals(call(call(second, "getOptions"), "getGoal"))) throw new IllegalStateException("Faction goals were unexpectedly synchronized");
+            if (!"lines:2".equals(saved.getClass().getField("hunterGoal").get(saved)) || !"lines:1".equals(saved.getClass().getField("preyGoal").get(saved))) throw new IllegalStateException("Independent goals were not remembered");
             call(service, "setTimeLimit", 30);
             if (!java.time.Duration.ofMinutes(30).equals(call(options, "getTimeLimit"))) throw new IllegalStateException("Time limit blocked");
             Object condition = make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 3);
@@ -196,9 +197,51 @@ public final class ManhuntRenderProbe implements ModInitializer {
     }
     static void setView(long seconds) throws Exception {
         String json = "{\"enabled\":true,\"phase\":\"PLAYING\",\"seals\":[" + seconds + ",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}";
+        setViewJson(json);
+    }
+    static void setViewJson(String json) throws Exception {
         Object gson = defaults("com.google.gson.Gson");
         Object view = type("com.google.gson.Gson").getMethod("fromJson", String.class, Class.class).invoke(gson, json, type("dev.yksir.bingomanhunt.ManhuntRuntime$View"));
         type("dev.yksir.bingomanhunt.client.ManhuntClient").getField("view").set(null, view);
+    }
+    void nativeActions() throws Exception {
+        Object hud = uninitialized("me.jfenn.bingo.client.common.hud.screen.BingoHudScreen");
+        List<Object> children = new ArrayList<>();
+        Object helper = proxy("me.jfenn.bingo.client.platform.screen.IMutableScreenHelper", (p, m, a) -> {
+            if (m.getName().equals("addButton")) children.add(a[0]);
+            if (m.getName().equals("clearChildren")) children.clear();
+            if (m.getName().equals("getWidth")) return 480;
+            if (m.getName().equals("getHeight")) return 300;
+            return primitive(m.getReturnType());
+        });
+        field(hud, "helper", helper); field(hud, "buttonFactory", defaults("me.jfenn.bingo.client.impl.screen.button.ButtonFactory"));
+        field(hud, "sidebarX", 300); field(hud, "sidebarWidth", 180); field(hud, "lastButtonY", 268);
+        Field messages = hud.getClass().getDeclaredField("messagesWidget"); messages.setAccessible(true);
+        Object history = uninitialized("me.jfenn.bingo.client.common.hud.screen.MessageHistoryWidget"); messages.set(hud, history);
+        Method install = Arrays.stream(hud.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$installActions")).findFirst().orElseThrow(); install.setAccessible(true);
+        Object callback = make("org.spongepowered.asm.mixin.injection.callback.CallbackInfo", "init", false);
+        for (boolean hunter : List.of(false, true)) {
+            setViewJson("{\"enabled\":" + hunter + ",\"phase\":\"PLAYING\",\"role\":\"" + (hunter ? "hunter" : "player") + "\",\"teamTeleport\":true,\"teammates\":[{\"id\":\"test\",\"name\":\"Alex\",\"online\":true}],\"chestAvailable\":true}");
+            for (int update = 0; update < 6; update++) {
+                call(helper, "clearChildren"); install.invoke(hud, callback);
+                if (children.size() != 3) throw new IllegalStateException("HUD update removed or duplicated native action buttons");
+                int visible = 0;
+                for (Object button : children) {
+                    Object widget = call(button, "getButton");
+                    if (!widget.getClass().getField("visible").getBoolean(widget)) continue;
+                    visible++;
+                    Object pos = call(button, "getPosition"), size = call(button, "getSize");
+                    int x = pos.getClass().getField("x").getInt(pos), y = pos.getClass().getField("y").getInt(pos);
+                    if (x != 312 || y < 200 || y >= 268 || size.getClass().getField("x").getInt(size) != 156) throw new IllegalStateException("Actions are outside native sidebar layout");
+                }
+                if (visible != 2 || !Integer.valueOf(210).equals(call(history, "getHeight"))) throw new IllegalStateException("Action visibility or history reservation is wrong");
+            }
+        }
+        setViewJson("{\"phase\":\"PLAYING\",\"role\":\"eliminated\",\"cameraLocked\":true}");
+        call(helper, "clearChildren"); install.invoke(hud, callback);
+        long visible = children.stream().filter(button -> { try { Object widget = call(button, "getButton"); return widget.getClass().getField("visible").getBoolean(widget); } catch (Exception error) { throw new RuntimeException(error); } }).count();
+        if (visible != 1) throw new IllegalStateException("Eliminated player cannot select a camera in the Y screen");
+        System.out.println("MANHUNT_NATIVE_ACTIONS_OK both modes, repeated rebuilds, sidebar layout, spectator selector");
     }
     public record RenderStateHolder(Object state) {}
     void render() throws Exception {
@@ -365,7 +408,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
                 }
                 if (checkedDefaults.size() != 2) throw new IllegalStateException("Missing team feature options");
                 System.out.println("MANHUNT_YACL_CONFIG_OK");
-                render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
+                nativeActions(); render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
             } else System.out.println("MANHUNT_SERVER_PROBE_COMPLETE");
         } catch (Throwable error) { throw new RuntimeException("Manhunt render probe failed", error); }
     }

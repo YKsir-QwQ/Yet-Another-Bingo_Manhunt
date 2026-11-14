@@ -17,7 +17,6 @@ public final class ManhuntClient implements ClientModInitializer {
     private static final Gson GSON = new Gson();
     private static final Map<String, String> pendingSettings = new LinkedHashMap<>();
     @Override public void onInitializeClient() {
-        TeamTeleportButton.register();
         ClientPlayNetworking.registerGlobalReceiver(ManhuntPayload.TYPE, (packet, context) -> context.client().execute(() -> {
             view = GSON.fromJson(packet.json(), ManhuntRuntime.View.class);
             ManhuntRuntime.clientCompassSlot(view.compassSlot());
@@ -32,8 +31,9 @@ public final class ManhuntClient implements ClientModInitializer {
                 }
             }
         }));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { view = null; ManhuntRuntime.clientCompassSlot(9); pendingSettings.clear(); ManhuntCards.reset(); });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { view = null; ManhuntRuntime.clientCompassSlot(9); pendingSettings.clear(); ManhuntCards.reset(); SpectatorCameraSync.reset(); });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            SpectatorCameraSync.tick(client);
             if (pendingSettings.isEmpty() || client.getConnection() == null) return;
             JsonObject changes = new JsonObject(); pendingSettings.forEach(changes::addProperty); pendingSettings.clear();
             JsonObject request = new JsonObject(); request.addProperty("action", "configure"); request.add("changes", changes);

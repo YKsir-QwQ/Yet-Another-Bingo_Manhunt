@@ -14,7 +14,7 @@ public abstract class SpectatorInputMixin extends ClientInput {
     @Inject(method = "tick", at = @At("RETURN"))
     private void manhunt$attachedOnly(CallbackInfo ci) {
         var view = ManhuntClient.view;
-        if (view != null && view.enabled() && "PLAYING".equals(view.phase()) && "eliminated".equals(view.role())) {
+        if (view != null && view.cameraLocked() && "PLAYING".equals(view.phase())) {
             keyPresses = Input.EMPTY; moveVector = Vec2.ZERO;
         }
     }

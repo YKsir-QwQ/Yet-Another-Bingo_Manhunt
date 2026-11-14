@@ -18,7 +18,8 @@ public final class TeammateSelectionScreen extends Screen {
             page = Math.min(page, Math.max(0, (count - 1) / capacity));
             for (var target : view.teammates().subList(Math.min(page * capacity, count), Math.min((page + 1) * capacity, count))) {
                 var button = Button.builder(Component.literal(target.name()), b -> {
-                    ManhuntClient.send("team_tp", "target", target.id()); onClose();
+                    minecraft.gui.setScreen(null);
+                    ManhuntClient.send("team_tp", "target", target.id());
                 }).bounds(x, y, 220, 20).build();
                 button.setTooltip(Tooltip.create(Component.translatable("bingo_manhunt.team_tp.cost")));
                 addRenderableWidget(button); y += 24;
