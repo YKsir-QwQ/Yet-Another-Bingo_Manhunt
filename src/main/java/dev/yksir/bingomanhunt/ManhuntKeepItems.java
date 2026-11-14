@@ -13,9 +13,17 @@ public final class ManhuntKeepItems {
     private static final String TAG = "bingo_manhunt_starting_item";
     private ManhuntKeepItems() {}
     public static void mark(ItemStack stack) {
+        ignore(stack);
         var custom = stack.get(DataComponents.CUSTOM_DATA);
         CompoundTag tag = custom == null ? new CompoundTag() : custom.copyTag();
         tag.putBoolean(TAG, true); tag.putBoolean("bingo_ignore", true);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+    public static void ignore(ItemStack stack) {
+        var custom = stack.get(DataComponents.CUSTOM_DATA);
+        CompoundTag tag = custom == null ? new CompoundTag() : custom.copyTag();
+        if (tag.getBooleanOr("bingo_ignore", false)) return;
+        tag.putBoolean("bingo_ignore", true);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
     public static void enforceScoringExclusion(Container inventory) {

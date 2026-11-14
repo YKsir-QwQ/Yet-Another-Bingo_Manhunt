@@ -31,6 +31,7 @@ public final class NativeLobbyUi {
     public static void button(Object component, Vector3d position, double width, double height,
                               Supplier<Component> label, BooleanSupplier active, boolean publicButton, Consumer<Object> click,
                               Supplier<java.util.List<Component>> tooltip, float textScale) {
+        if (textScale == 0) textScale = LobbyLayout.TEXT_SCALE;
         Object labelProperty = BingoAccess.call(component, "computedProperty", function0(() -> text(label.get())));
         Object activeProperty = BingoAccess.call(component, "computedProperty", function0(active::getAsBoolean));
         Object tooltipProperty = BingoAccess.call(component, "computedProperty", function0(() -> tooltip.get().stream().map(NativeLobbyUi::text).toList()));
@@ -44,7 +45,7 @@ public final class NativeLobbyUi {
             return BingoAccess.singleton("kotlin.Unit");
         });
         Object permission = publicButton ? function1(player -> true) : null;
-        int defaults = (textScale == 0 ? 1 << 4 : 0) | (1 << 8) | (1 << 9) | (publicButton ? 0 : 1 << 12);
+        int defaults = (1 << 8) | (1 << 9) | (publicButton ? 0 : 1 << 12);
         invoke(MENU + "ButtonKt", "registerTileButton$default", new Class<?>[]{type(MENU + "MenuComponent"), Vector3d.class,
                         String.class, type("me.jfenn.bingo.platform.text.IText"), type(MENU + "Property"), float.class,
                         java.util.List.class, type(MENU + "Property"), type(MENU + "Property"), String.class,
@@ -64,8 +65,14 @@ public final class NativeLobbyUi {
     public static void textOnlyButton(Object component, Vector3d position, double width, double height,
                                      Supplier<Component> label, BooleanSupplier active, Consumer<Object> click,
                                      Supplier<java.util.List<Component>> tooltip) {
+        textOnlyButton(component, position, width, height, label, active, click, tooltip, 0.4f);
+    }
+    @SuppressWarnings("unchecked")
+    public static void textOnlyButton(Object component, Vector3d position, double width, double height,
+                                     Supplier<Component> label, BooleanSupplier active, Consumer<Object> click,
+                                     Supplier<java.util.List<Component>> tooltip, float textScale) {
         int start = entityCount(component);
-        button(component, position, width, height, label, active, false, click, tooltip, 0.4f);
+        button(component, position, width, height, label, active, false, click, tooltip, textScale);
         var entities = (java.util.List<Object>) BingoAccess.field(component, "entities");
         // Pinned Bingo registerTileButton creates interaction, background, two toggle glyphs, then caption.
         if (entities.size() - start != 5) throw new IllegalStateException("Unsupported Bingo text button structure");

@@ -161,6 +161,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
             String selectedRules = (String) remembered.get(saved);
             if (selectedRules == null || !java.nio.file.Files.exists(probeRules.resolve("rules.json"))) throw new IllegalStateException("Rules were not saved immediately");
             call(state, "setState", type("me.jfenn.bingo.api.state.GameState").getField("PLAYING").get(null));
+            spectatorModes(state, runtime, saved);
             call(service, "setTimeLimit", 1);
             if (!selectedRules.equals(remembered.get(saved))) throw new IllegalStateException("In-game changes replaced next-round rules");
             call(state, "reset");
@@ -194,6 +195,78 @@ public final class ManhuntRenderProbe implements ModInitializer {
             current.set(null, previousRuntime); checker.set(null, previousChecker); rulesFile.set(null, previousRulesFile);
             java.nio.file.Files.deleteIfExists(probeRules.resolve("rules.json")); java.nio.file.Files.delete(probeRules);
         }
+    }
+    void spectatorModes(Object state, Object runtime, Object saved) throws Exception {
+        UUID chosen = UUID.randomUUID(), late = UUID.randomUUID(), active = UUID.randomUUID(), dead = UUID.randomUUID();
+        Set<UUID> selected = (Set<UUID>) call(state, "getPlayersSpectatingIds"); selected.add(chosen);
+        field(saved, "participants", new HashSet<>(Set.of(active, dead)));
+        field(saved, "participantsGame", call(state, "getGameId")); field(saved, "participantsLocked", true);
+        field(saved, "eliminatedPlayers", new HashSet<>(Set.of(dead)));
+        Object controller = uninitialized("me.jfenn.bingo.common.spawn.PlayerController");
+        Method hook = Arrays.stream(controller.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$keepSpectator")).findFirst().orElseThrow(); hook.setAccessible(true);
+        Object callback = make("org.spongepowered.asm.mixin.injection.callback.CallbackInfo", "updateGameMode", false);
+        for (UUID id : List.of(chosen, late, active, dead)) {
+            List<Object> modes = new ArrayList<>();
+            Object player = proxy("me.jfenn.bingo.platform.IPlayerHandle", (p, m, a) -> {
+                if (m.getName().equals("getUuid")) return id;
+                if (m.getName().equals("setGameMode")) modes.add(a[0]);
+                return primitive(m.getReturnType());
+            });
+            hook.invoke(controller, player, false, callback);
+            if (modes.isEmpty() != id.equals(active)) throw new IllegalStateException("Spectator identity race: " + id);
+            if (!modes.isEmpty() && !modes.getFirst().toString().equals("SPECTATOR")) throw new IllegalStateException("Non-native spectator mode");
+        }
+        if (saved.getClass().getField("attachSpectating").getBoolean(saved)) throw new IllegalStateException("Camera attachment must default off");
+        selected.remove(chosen); field(saved, "participants", new HashSet<>()); field(saved, "eliminatedPlayers", new HashSet<>());
+        field(saved, "participantsLocked", false);
+        System.out.println("MANHUNT_SPECTATOR_MODE_OK selected, late, eliminated and reconnect identities; attachment defaults off");
+    }
+    void compactMenu() throws Exception {
+        Object menu = uninitialized("me.jfenn.bingo.common.menu.MenuInstance"); field(menu, "matrix", defaults("org.joml.Matrix4d"));
+        Map<String, Object> props = new HashMap<>(); props.put("Pos", make("org.joml.Vector3d", 2.0, 0.9, 0.05)); props.put("Yaw", 0f);
+        Object transformation = defaults("org.joml.Matrix4f");
+        transformation.getClass().getMethod("scale", float.class, float.class, float.class).invoke(transformation, 2f, 0.43f, 0.05f); props.put("Transformation", transformation);
+        Object display = proxy("me.jfenn.bingo.platform.IBlockDisplayEntity", (p, m, a) -> {
+            if (m.getName().startsWith("get")) return props.get(m.getName().substring(3));
+            if (m.getName().startsWith("set")) props.put(m.getName().substring(3), a[0]);
+            return primitive(m.getReturnType());
+        });
+        call(menu, "transformPos", display);
+        Object pos = props.get("Pos");
+        double x = pos.getClass().getField("x").getDouble(pos), y = pos.getClass().getField("y").getDouble(pos);
+        float scaleX = (float) call(props.get("Transformation"), "m00");
+        if (Math.abs(x - 1.76) > .00001 || Math.abs(y - 1.076) > .00001 || Math.abs(scaleX - 1.68) > .00001) throw new IllegalStateException("Menu entity compaction failed");
+        System.out.println("MANHUNT_LOBBY_LAYOUT_OK transformed native MenuInstance display position and scale");
+    }
+    void starterGoals() throws Exception {
+        Class<?> runtimeType = type("dev.yksir.bingomanhunt.ManhuntRuntime");
+        Field current = runtimeType.getDeclaredField("current"); current.setAccessible(true); Object previous = current.get(null);
+        try {
+            current.set(null, uninitialized(runtimeType.getName()));
+            Object service = uninitialized("me.jfenn.bingo.common.card.CardService"), config = defaults("me.jfenn.bingo.common.config.BingoConfig");
+            Method hook = Arrays.stream(service.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$keepStartingItemGoals")).findFirst().orElseThrow(); hook.setAccessible(true);
+            if (!Boolean.FALSE.equals(hook.invoke(service, config)) || !Boolean.TRUE.equals(call(config, "getExcludeSpawnKitItemsFromCards"))) throw new IllegalStateException("Starting kits removed goals or changed native config");
+            Object item = type("net.minecraft.world.item.Items").getField("IRON_PICKAXE").get(null);
+            // This probe runs before 26.3's data-pack components are loaded. Bind only this temporary test prototype.
+            Object prototype = type("net.minecraft.core.component.DataComponentMap").getMethod("builder").invoke(null);
+            call(prototype, "set", type("net.minecraft.core.component.DataComponents").getField("MAX_STACK_SIZE").get(null), 1);
+            call(call(item, "builtInRegistryHolder"), "bindComponents", call(prototype, "build"));
+            Object stack = make("net.minecraft.world.item.ItemStack", item), normalStack = make("net.minecraft.world.item.ItemStack", item);
+            type("dev.yksir.bingomanhunt.ManhuntKeepItems").getMethod("mark", type("net.minecraft.world.item.ItemStack")).invoke(null, stack);
+            Object starter = make("me.jfenn.bingo.impl.item.ItemStackImpl", stack), normal = make("me.jfenn.bingo.impl.item.ItemStackImpl", normalStack);
+            Object inventory = proxy("me.jfenn.bingo.platform.inventory.IInventory", (p, m, a) -> {
+                if (m.getName().equals("iterator")) return List.of(starter, normal).iterator();
+                if (m.getName().equals("size") || m.getName().equals("getSize")) return 2;
+                return primitive(m.getReturnType());
+            });
+            Object player = proxy("me.jfenn.bingo.platform.IPlayerHandle", (p, m, a) -> m.getName().equals("getAllInventories") ? List.of(inventory) : primitive(m.getReturnType()));
+            Method exclusions = Arrays.stream(type("me.jfenn.bingo.common.card.objective.ItemObjectiveManager").getDeclaredMethods())
+                    .filter(m -> m.getName().contains("manhunt$independentStacks")).findFirst().orElseThrow(); exclusions.setAccessible(true);
+            Iterator<?> iterator = (Iterator<?>) call(exclusions.invoke(null, player), "iterator");
+            List<Object> kept = new ArrayList<>(); iterator.forEachRemaining(kept::add);
+            if (!kept.equals(List.of(normal))) throw new IllegalStateException("Starter items changed the goal pool like ordinary earned items");
+            System.out.println("MANHUNT_STARTER_GOALS_OK keep native goal pool, ignore only marked stacks in held-item exclusions");
+        } finally { current.set(null, previous); }
     }
     static void setView(long seconds) throws Exception {
         String json = "{\"enabled\":true,\"phase\":\"PLAYING\",\"seals\":[" + seconds + ",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]}";
@@ -237,10 +310,14 @@ public final class ManhuntRenderProbe implements ModInitializer {
                 if (visible != 2 || !Integer.valueOf(210).equals(call(history, "getHeight"))) throw new IllegalStateException("Action visibility or history reservation is wrong");
             }
         }
-        setViewJson("{\"phase\":\"PLAYING\",\"role\":\"eliminated\",\"cameraLocked\":true}");
-        call(helper, "clearChildren"); install.invoke(hud, callback);
-        long visible = children.stream().filter(button -> { try { Object widget = call(button, "getButton"); return widget.getClass().getField("visible").getBoolean(widget); } catch (Exception error) { throw new RuntimeException(error); } }).count();
-        if (visible != 1) throw new IllegalStateException("Eliminated player cannot select a camera in the Y screen");
+        for (String role : List.of("spectator", "eliminated")) for (boolean attach : List.of(false, true)) {
+            // A preselected spectator may still be looking at a native summary screen while PLAYING.
+            Field summary = hud.getClass().getDeclaredField("gameOver"); summary.setAccessible(true); summary.set(hud, uninitialized(summary.getType().getName()));
+            setViewJson("{\"phase\":\"PLAYING\",\"role\":\"" + role + "\",\"spectator\":true,\"attachSpectating\":" + attach + "}");
+            call(helper, "clearChildren"); install.invoke(hud, callback);
+            long visible = children.stream().filter(button -> { try { Object widget = call(button, "getButton"); return widget.getClass().getField("visible").getBoolean(widget); } catch (Exception error) { throw new RuntimeException(error); } }).count();
+            if (visible != 1) throw new IllegalStateException("Spectator selector missing for " + role + ", attach=" + attach);
+        }
         System.out.println("MANHUNT_NATIVE_ACTIONS_OK both modes, repeated rebuilds, sidebar layout, spectator selector");
     }
     public record RenderStateHolder(Object state) {}
@@ -382,10 +459,10 @@ public final class ManhuntRenderProbe implements ModInitializer {
                     "me.jfenn.bingo.common.menu.ButtonKt", "me.jfenn.bingo.common.menu.FeaturesKt", "me.jfenn.bingo.common.menu.GameModesKt",
                     "me.jfenn.bingo.common.map.CardViewService", "me.jfenn.bingo.common.scoring.GameMessageService",
                     "me.jfenn.bingo.common.scoring.ScoreUpdateService", "me.jfenn.bingo.common.scoreboard.ScoreboardController",
-                    "me.jfenn.bingo.common.spawn.SpawnService", "me.jfenn.bingo.common.spawn.SpawnPreloadingController", "me.jfenn.coordshud.common.hud.HudController")) {
+                    "me.jfenn.bingo.common.spawn.SpawnService", "me.jfenn.bingo.common.spawn.SpawnPreloadingController", "me.jfenn.bingo.common.spawn.SpawnKitService", "me.jfenn.bingo.common.spawn.PlayerController", "me.jfenn.bingo.common.menu.MenuInstance", "me.jfenn.bingo.common.card.objective.ItemObjectiveManager", "me.jfenn.coordshud.common.hud.HudController")) {
                 Class.forName(name, false, loader); System.out.println("MANHUNT_TARGET_OK " + name);
             }
-            voicePlugin(); privacy(); settings();
+            voicePlugin(); privacy(); settings(); compactMenu(); starterGoals();
             if (FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT")) {
                 for (String target : List.of("net.minecraft.client.player.KeyboardInput", "net.minecraft.client.gui.spectator.categories.TeleportToPlayerMenuCategory")) Class.forName(target, false, loader);
                 iconFont();
@@ -401,12 +478,12 @@ public final class ManhuntRenderProbe implements ModInitializer {
                     Object contents = call(call(option, "name"), "getContents");
                     if (!contents.getClass().getName().endsWith("TranslatableContents")) continue;
                     String key = (String) call(contents, "getKey");
-                    if (Set.of("bingo_manhunt.team_tp", "bingo_manhunt.team_chest").contains(key)) {
+                    if (Set.of("bingo_manhunt.team_tp", "bingo_manhunt.team_chest", "bingo_manhunt.attach_spectating").contains(key)) {
                         if (!Boolean.FALSE.equals(call(call(option, "binding"), "defaultValue"))) throw new IllegalStateException("Team feature reset must default off: " + key);
                         checkedDefaults.add(key);
                     }
                 }
-                if (checkedDefaults.size() != 2) throw new IllegalStateException("Missing team feature options");
+                if (checkedDefaults.size() != 3) throw new IllegalStateException("Missing team feature or camera option");
                 System.out.println("MANHUNT_YACL_CONFIG_OK");
                 nativeActions(); render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
             } else System.out.println("MANHUNT_SERVER_PROBE_COMPLETE");

@@ -11,10 +11,11 @@ public final class SpectatorCameraSync {
     private SpectatorCameraSync() {}
     public static void tick(Minecraft client) {
         var view = ManhuntClient.view;
-        boolean locked = view != null && view.cameraLocked() && "PLAYING".equals(view.phase())
+        boolean locked = view != null && view.attachSpectating() && view.cameraLocked() && "PLAYING".equals(view.phase())
                 && client.player != null && client.player.isSpectator() && client.level != null;
         if (!locked) {
-            if (attached != null && client.getCameraEntity() == attached && client.player != null) client.setCameraEntity(client.player);
+            if (client.player != null && client.getCameraEntity() != client.player && (attached != null && client.getCameraEntity() == attached
+                    || view != null && !view.attachSpectating() && view.spectator() && "PLAYING".equals(view.phase()))) client.setCameraEntity(client.player);
             if (previousCamera != null) client.options.setCameraType(previousCamera);
             previousCamera = null;
             attached = null; return;

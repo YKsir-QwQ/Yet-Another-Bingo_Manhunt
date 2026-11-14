@@ -10,9 +10,42 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.*;
 import org.junit.jupiter.api.*;
+import me.jfenn.bingo.platform.item.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class StartingItemsTest {
+    private static IItemStack wrap(ItemStack stack) {
+        return (IItemStack) BingoAccess.construct("me.jfenn.bingo.impl.item.ItemStackImpl", new Class<?>[]{ItemStack.class}, stack);
+    }
+    @Test void theRealBingoCounterIgnoresStartingToolsButAcceptsNewOrdinaryToolsWithoutReplacingTheGoal() throws Exception {
+        IItemStack starter = wrap(new ItemStack(Items.IRON_PICKAXE)), crafted = wrap(new ItemStack(Items.IRON_PICKAXE));
+        BingoStarterItems.mark(List.of(starter));
+        Object data = BingoAccess.call(BingoAccess.staticCall("me.jfenn.bingo.common.utils.JsonKt", "getJson"), "decodeFromString",
+                BingoAccess.call(BingoAccess.staticField("me.jfenn.bingo.common.card.data.ObjectiveData$Item", "Companion"), "serializer"), "{\"item\":\"minecraft:iron_pickaxe\"}");
+        Object objective = BingoAccess.construct("me.jfenn.bingo.common.card.objective.BingoObjective$ItemEntry",
+                new Class<?>[]{String.class, data.getClass(), int.class}, "minecraft:iron_pickaxe", data, 1);
+        BingoAccess.call(objective, "setItemStack", crafted);
+        var unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); unsafeField.setAccessible(true);
+        Object manager = ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(Class.forName("me.jfenn.bingo.common.card.objective.ItemObjectiveManager"));
+        var components = manager.getClass().getDeclaredField("componentOps"); components.setAccessible(true);
+        components.set(manager, java.lang.reflect.Proxy.newProxyInstance(IItemStackComponentOps.class.getClassLoader(), new Class<?>[]{IItemStackComponentOps.class},
+                (p, method, args) -> method.getName().equals("isDataOverlapping")));
+        assertEquals(0, BingoAccess.call(manager, "countSatisfied", List.of(starter), objective));
+        assertEquals(1, BingoAccess.call(manager, "countSatisfied", List.of(starter, crafted), objective));
+        assertEquals("minecraft:iron_pickaxe", BingoAccess.call(objective, "getId"));
+        assertFalse(ItemStack.isSameItemSameComponents(starter.getStack(), crafted.getStack()), "Initial and ordinary supplies cannot merge into one stack");
+    }
+    @Test void boardExclusionsKeepOrdinaryStacksAndDiscardOnlyIgnoredStacksAndTheTracker() {
+        assertEquals(List.of("minecraft:iron_pickaxe", "minecraft:compass"), BingoStarterItems.availableObjectives(List.of("minecraft:iron_pickaxe", "bingo_manhunt:tracking_compass", "minecraft:compass")));
+        var starter = wrap(new ItemStack(Items.IRON_PICKAXE)); BingoStarterItems.mark(List.of(starter));
+        var ordinary = wrap(new ItemStack(Items.IRON_PICKAXE));
+        var tracker = (IItemStack) java.lang.reflect.Proxy.newProxyInstance(IItemStack.class.getClassLoader(), new Class<?>[]{IItemStack.class},
+                (p, method, args) -> method.getName().equals("hasCustomTag") ? false : net.minecraft.resources.Identifier.fromNamespaceAndPath("bingo_manhunt", "tracking_compass"));
+        var filtered = kotlin.sequences.SequencesKt.toList(BingoStarterItems.ordinaryItems(kotlin.sequences.SequencesKt.asSequence(List.of(starter, ordinary, tracker).iterator())));
+        assertEquals(List.of(ordinary), filtered);
+        var compass = new ItemStack(Items.COMPASS); ManhuntKeepItems.ignore(compass);
+        assertTrue(wrap(compass).hasCustomTag("bingo_ignore")); assertFalse(ManhuntKeepItems.marked(compass));
+    }
     @Test void starterItemsRemainExcludedAfterCopyAndRestoreWhileNewlyMadeItemsAreAllowed() {
         var starter = new ItemStack(Items.DIAMOND_SWORD); ManhuntKeepItems.mark(starter);
         Object wrapped = BingoAccess.construct("me.jfenn.bingo.impl.item.ItemStackImpl", new Class<?>[]{ItemStack.class}, starter.copy());
@@ -27,7 +60,7 @@ final class StartingItemsTest {
     @BeforeAll static void bootstrap() {
         SharedConstants.tryDetectVersion(); Bootstrap.bootStrap();
         // 26.3 binds item prototypes from loaded data packs. These tests use only the relevant components.
-        for (Item item : List.of(Items.GOLDEN_CARROT, Items.DIAMOND, Items.DIAMOND_SWORD, Items.IRON_CHESTPLATE)) {
+        for (Item item : List.of(Items.GOLDEN_CARROT, Items.DIAMOND, Items.DIAMOND_SWORD, Items.IRON_CHESTPLATE, Items.IRON_PICKAXE, Items.COMPASS)) {
             var prototype = DataComponentMap.builder().set(DataComponents.MAX_STACK_SIZE,
                     item == Items.DIAMOND_SWORD || item == Items.IRON_CHESTPLATE ? 1 : 64);
             if (item == Items.DIAMOND_SWORD || item == Items.IRON_CHESTPLATE)

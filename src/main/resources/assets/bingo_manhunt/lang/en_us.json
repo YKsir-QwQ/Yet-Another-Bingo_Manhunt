@@ -146,7 +146,13 @@
   "bingo_manhunt.hunter": "Hunters",
   "bingo_manhunt.hardcore": "Hardcore",
   "bingo_manhunt.extra_modes": "Modes",
-  "bingo_manhunt.hardcore.hint": "Off by default. All participants have one life. Eliminated players view living teammates; after the whole team is eliminated, other teams become available. Team progress remains eligible for timeout results. Manhunt victory rules are unchanged. Overrides free respawn and hunter respawning.",
+  "bingo_manhunt.hardcore.hint": "Off by default. All participants have one life. Eliminated players enter spectator mode; player camera attachment is controlled by the separate option below; after the whole team is eliminated, other teams become available. Team progress remains eligible for timeout results. Manhunt victory rules are unchanged. Overrides free respawn and hunter respawning.",
   "bingo_manhunt.hardcore.timeout_win": "Time is up! %s wins with their retained card score!",
-  "bingo_manhunt.eliminated": "%s has been eliminated"
+  "bingo_manhunt.eliminated": "%s has been eliminated",
+  "bingo_manhunt.attach_spectating": "Player Camera",
+  "bingo_manhunt.attach_spectating.hint": "Off by default. All spectators use a free spectator camera. Selecting a player moves nearby without attaching. Enable to view the selected player’s first-person camera; eliminated players remain attached to an eligible living player.",
+  "bingo_manhunt.hunter_card_count_summary": "Hunter cards do not directly win the match",
+  "bingo_manhunt.prey_card_count_summary": "Complete the required cards to win",
+  "bingo_manhunt.starting_item.hint": "Starting item · Excluded from Bingo scoring",
+  "bingo_manhunt.attach_spectating.warning": "This mode is not yet complete. Spectating may cause motion sickness. Enable with caution."
 }

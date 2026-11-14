@@ -96,8 +96,8 @@ public final class ManhuntLoadout {
                     : BingoBridge.players(BingoBridge.PREY).contains(id) ? runtime.data.preyItems : List.of();
             for (String entry : kit) {
                 ItemStack stack = parse(runtime.server, entry);
-                ManhuntKeepItems.mark(stack);
                 Object wrapped = call(singleton("me.jfenn.bingo.impl.item.ItemStackFactory"), "forStack", stack);
+                BingoStarterItems.mark(List.of((me.jfenn.bingo.platform.item.IItemStack) wrapped));
                 call(player, "giveOrEquipStack", wrapped);
             }
         }

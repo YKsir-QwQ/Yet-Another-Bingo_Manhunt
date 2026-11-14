@@ -79,10 +79,14 @@ public final class BingoBridge {
         Object handle = call(field(checker, "playerManager"), "getPlayer", player);
         if (handle != null) call(teamService(), "joinSpectators", handle);
     }
+    public static boolean selectedSpectator(UUID player) {
+        return available() && ((Set<?>) call(state(), "getPlayersSpectatingIds")).contains(player);
+    }
     public static void rememberParticipants() {
         var runtime = ManhuntRuntime.current(); if (runtime == null || !available()) return;
         Set<UUID> participants = new HashSet<>();
         for (Object team : teams()) participants.addAll(players(teamId(team)));
+        participants.removeIf(BingoBridge::selectedSpectator);
         runtime.data.participantsGame = gameId(); runtime.data.participants = participants;
         runtime.data.participantsLocked = phase().equals("PLAYING"); runtime.save();
     }

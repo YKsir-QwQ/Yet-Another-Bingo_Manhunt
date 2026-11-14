@@ -42,11 +42,11 @@ public final class BingoScreenActions {
     }
     public void layout() {
         var view = ManhuntClient.view;
-        boolean playing = view != null && "PLAYING".equals(view.phase()) && !(boolean) BingoAccess.field(hud, "isClosing")
-                && BingoAccess.field(hud, "gameOver") == null;
+        boolean inGame = view != null && "PLAYING".equals(view.phase()) && !(boolean) BingoAccess.field(hud, "isClosing");
+        boolean playing = inGame && BingoAccess.field(hud, "gameOver") == null;
         visible(teleport, playing && view.teamTeleport() && view.teammates() != null && !view.teammates().isEmpty());
         visible(chest, playing && view.chestAvailable());
-        visible(spectate, playing && ("eliminated".equals(view.role()) || "spectator".equals(view.role())));
+        visible(spectate, inGame && view.spectator());
         int x = (int) BingoAccess.field(hud, "sidebarX") + 12;
         int width = Math.max(24, (int) BingoAccess.field(hud, "sidebarWidth") - 24);
         int y = (int) BingoAccess.field(hud, "lastButtonY");

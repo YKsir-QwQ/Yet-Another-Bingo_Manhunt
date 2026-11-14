@@ -9,7 +9,7 @@ public final class ManhuntSpectating {
     private ManhuntSpectating() {}
     public static boolean locked(ServerPlayer player) {
         var runtime = ManhuntRuntime.current();
-        return runtime != null && BingoBridge.phase().equals("PLAYING")
+        return runtime != null && runtime.data.attachSpectating && BingoBridge.phase().equals("PLAYING")
                 && player.isAlive() && player.isSpectator() && runtime.eliminated(player.getUUID());
     }
     private static boolean allowed(ServerPlayer source, Entity target) {
@@ -19,6 +19,8 @@ public final class ManhuntSpectating {
                 && runtime.spectatable(source.getUUID(), player.getUUID());
     }
     public static Entity camera(ServerPlayer player, Entity requested) {
+        var runtime = ManhuntRuntime.current();
+        if (runtime != null && !runtime.data.attachSpectating && BingoBridge.phase().equals("PLAYING") && player.isSpectator()) return player;
         if (!locked(player)) return requested;
         if (allowed(player, requested)) return requested;
         if (allowed(player, player.getCamera())) return player.getCamera();
@@ -26,6 +28,11 @@ public final class ManhuntSpectating {
                 .min(Comparator.comparing(ServerPlayer::getUUID)).map(target -> (Entity) target).orElse(player);
     }
     public static void update(ServerPlayer player) {
+        if (!ManhuntRuntime.current().data.attachSpectating) {
+            if (player.getCamera() != player) player.setCamera(player);
+            return;
+        }
+        if (!locked(player)) return;
         Entity target = camera(player, player.getCamera());
         if (target instanceof ServerPlayer other && other.level() != player.level())
             player.teleportTo(other.level(), other.getX(), other.getY(), other.getZ(), Set.of(), other.getYRot(), other.getXRot(), false);
@@ -35,5 +42,19 @@ public final class ManhuntSpectating {
             if (ManhuntRuntime.current().server.getTickCount() % 20 == 0)
                 player.sendOverlayMessage(Component.translatable("bingo_manhunt.spectate.waiting"));
         }
+    }
+    public static boolean choose(ServerPlayer player, Entity requested) {
+        if (!player.isSpectator() || !allowed(player, requested)) return false;
+        var target = (ServerPlayer) requested;
+        if (ManhuntRuntime.current().data.attachSpectating) player.setCamera(target);
+        else {
+            player.setCamera(player);
+            // Start outside the player's model. The spectator remains free to fly and rotate afterwards.
+            double radians = Math.toRadians(target.getYRot());
+            return player.teleportTo(target.level(), target.getX() + Math.sin(radians) * 2.5,
+                    target.getY() + 1, target.getZ() - Math.cos(radians) * 2.5,
+                    Set.of(), target.getYRot(), 20, true);
+        }
+        return true;
     }
 }

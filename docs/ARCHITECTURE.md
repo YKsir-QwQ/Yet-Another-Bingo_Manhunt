@@ -78,3 +78,10 @@ Bingo 2.15.1 的 `GameState` 是带小写 identifier 的类，不是大写枚举
 - 极限模式淘汰 UUID 属于当局进度，与规则文件分开。全队淘汰后冻结目标状态以保留库存模式等任务的已有成绩；普通 Bingo 超时允许原排名中的明确领先队伍获胜，猎人模式沿用原死亡/超时规则。
 - `SpectatorPolicy` 统一普通/猎人模式的观战权限。原版相机包周期补发，`SpectatorCameraSync` 等待目标实体加载后再切换第一人称相机，处理远程追踪包的先后顺序；跨维度时同步观战者所在维度。
 - 双方目标以 `items:N` / `lines:N` 独立保存；猎人默认 items:25，猎物默认 lines:1。修改、重生成、下一张卡与独立规则文件均保留所属阵营目标。
+
+## 0.1.10 布局、观战方式与初始物品隔离
+
+- `LobbyLayoutMixin` 在原 `MenuInstance.transformPos` 前统一变换本地实体坐标；`LobbyLayout` 同步将显示矩阵和交互实体宽高缩为 84%，原世界矩阵不变，因此不影响原 90/180 度朝向修正。两队目标控件留在原目标区域，避免压住 Timer 标题；长说明移入提示。
+- `View.spectator` 独立于角色名称和瞬间原版模式；`PlayerSpectatorModeMixin` 在原异步模式/复活流程后维护名单身份。锁定名单前读取最终队伍，锁定后按 UUID 区分重连参赛者与外部观战者。
+- `attachSpectating` 是默认关闭的独立规则，保存于 defaults/rules/当局文件并网络同步。关闭时不运行相机锁定、输入拦截或强制同步，目标选择改为传送到目标身边。选择范围继续按 SpectatorPolicy 过滤，比赛胜负和语音分组不变。
+- `BingoStarterItems` 只标记具体初始堆栈（含嵌套内容），保留物品 ID、组件及普通同类任务。原生成器的 spawn-kit ID 排除在附属环境中停用，背包排除列表跳过已忽略堆栈；原 ItemObjectiveManager 的计数/扣除仍通过 bingo_ignore 区分普通物品。追踪指南针单独标记并从物品任务目录移除。

@@ -17,6 +17,10 @@ public final class ManhuntClient implements ClientModInitializer {
     private static final Gson GSON = new Gson();
     private static final Map<String, String> pendingSettings = new LinkedHashMap<>();
     @Override public void onInitializeClient() {
+        net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
+            if (ManhuntKeepItems.marked(stack) || ManhuntMod.TRACKER != null && ManhuntRuntime.isCompass(stack))
+                lines.add(Component.translatable("bingo_manhunt.starting_item.hint").withColor(0xaaaaaa));
+        });
         ClientPlayNetworking.registerGlobalReceiver(ManhuntPayload.TYPE, (packet, context) -> context.client().execute(() -> {
             view = GSON.fromJson(packet.json(), ManhuntRuntime.View.class);
             ManhuntRuntime.clientCompassSlot(view.compassSlot());

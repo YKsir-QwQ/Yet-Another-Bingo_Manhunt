@@ -19,10 +19,10 @@ public abstract class SpectatorMovementMixin {
     @Inject(method = "handleTeleportToEntityPacket", at = @At("HEAD"), cancellable = true)
     private void manhunt$attachInstead(ServerboundTeleportToEntityPacket packet, CallbackInfo ci) {
         if (ManhuntRuntime.current() == null || !ManhuntRuntime.current().server.isSameThread()) return;
-        if (!ManhuntSpectating.locked(player)) return;
+        if (!BingoBridge.phase().equals("PLAYING") || !player.isSpectator()) return;
         for (var level : ManhuntRuntime.current().server.getAllLevels()) {
             var target = packet.getEntity(level);
-            if (target != null) { player.setCamera(ManhuntSpectating.camera(player, target)); break; }
+            if (target != null) { ManhuntSpectating.choose(player, target); break; }
         }
         ci.cancel();
     }

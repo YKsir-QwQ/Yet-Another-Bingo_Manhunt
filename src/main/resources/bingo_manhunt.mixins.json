@@ -5,6 +5,8 @@
   "mixins": [
     "ScoredItemCheckMixin",
     "ObjectiveManagerMixin",
+    "ItemObjectiveExclusionsMixin",
+    "SpawnKitItemsMixin",
     "CardMixin",
     "CardServiceMixin",
     "GameServiceMixin",
@@ -19,6 +21,8 @@
     "LobbyDifficultyMixin",
     "CoordsHudMixin",
     "LobbyNativePagesMixin",
+    "LobbyLayoutMixin",
+    "PlayerSpectatorModeMixin",
     "CardViewPrivacyMixin",
     "GameMessagePrivacyMixin",
     "ScoreNotificationPrivacyMixin",

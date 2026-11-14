@@ -20,4 +20,10 @@ final class SpectatorPolicyTest {
         assertFalse(SpectatorPolicy.allowed(two, enemy, teams, Set.of(one)));
         assertFalse(SpectatorPolicy.allowed(one, one, teams, Set.of(one)));
     }
+    @Test void nativeSpectatorStateAllowsFinishedObserversWithoutRelaxingEliminatedTeamRules() {
+        assertTrue(SpectatorPolicy.allowed(one, enemy, teams, Set.of(), true));
+        assertFalse(SpectatorPolicy.allowed(one, enemy, teams, Set.of(one), true));
+        assertTrue(SpectatorPolicy.allowed(one, enemy, teams, Set.of(one, two), true));
+        assertFalse(SpectatorPolicy.allowed(one, one, teams, Set.of(), true));
+    }
 }

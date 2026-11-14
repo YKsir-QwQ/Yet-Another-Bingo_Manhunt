@@ -146,7 +146,13 @@
   "bingo_manhunt.hunter": "猎人",
   "bingo_manhunt.hardcore": "极限模式",
   "bingo_manhunt.extra_modes": "模式",
-  "bingo_manhunt.hardcore.hint": "默认关闭。所有参赛玩家仅有一条生命，死亡后淘汰并附身存活队友；全队淘汰后可选择其他队伍观战。淘汰队伍保留棋盘成绩，仍参与超时结算。猎人游戏的死亡与超时胜负规则保持不变，极限模式优先于自由复活与猎人重生。",
+  "bingo_manhunt.hardcore.hint": "默认关闭。所有参赛玩家仅有一条生命，死亡后淘汰进入观察者模式，附身方式由下方“附身观战”开关单独决定；全队淘汰后可选择其他队伍观战。淘汰队伍保留棋盘成绩，仍参与超时结算。猎人游戏的死亡与超时胜负规则保持不变，极限模式优先于自由复活与猎人重生。",
   "bingo_manhunt.hardcore.timeout_win": "时间耗尽，%s 以保留的棋盘成绩获胜！",
-  "bingo_manhunt.eliminated": "%s 已被淘汰"
+  "bingo_manhunt.eliminated": "%s 已被淘汰",
+  "bingo_manhunt.attach_spectating": "附身观战",
+  "bingo_manhunt.attach_spectating.hint": "默认关闭。关闭时，赛前观战、中途加入及死亡淘汰者均使用原版观察者自由视角，选择玩家会移动至目标身边，不会附身。开启后可使用玩家第一人称附身；淘汰者会持续附身允许观战的存活玩家。",
+  "bingo_manhunt.hunter_card_count_summary": "猎人完成棋盘不会直接获胜",
+  "bingo_manhunt.prey_card_count_summary": "完成设定数量棋盘后获胜",
+  "bingo_manhunt.starting_item.hint": "初始物品 · 不参与 Bingo 计分",
+  "bingo_manhunt.attach_spectating.warning": "该模式当前并不完善，观战时可能会产生眩晕感，谨慎开启"
 }

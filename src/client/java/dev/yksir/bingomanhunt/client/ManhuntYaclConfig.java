@@ -51,6 +51,7 @@ public final class ManhuntYaclConfig {
         current.option(toggle("seal_lines", () -> view() != null && view().sealLines(), value -> ManhuntClient.configure("sealLines", value.toString()), ManhuntYaclConfig::canEdit));
         current.option(toggle("team_tp", false, () -> view() != null && view().teamTeleport(), value -> ManhuntClient.configure("teamTeleport", value.toString()), ManhuntYaclConfig::canConfigure));
         current.option(toggle("hardcore", false, () -> view() != null && view().hardcore(), value -> ManhuntClient.configure("hardcore", value.toString()), ManhuntYaclConfig::canConfigure));
+        current.option(toggle("attach_spectating", false, () -> view() != null && view().attachSpectating(), value -> ManhuntClient.configure("attachSpectating", value.toString()), ManhuntYaclConfig::canConfigure));
         current.option(toggle("team_chest", false, () -> view() != null && view().teamChest(), value -> ManhuntClient.configure("teamChest", value.toString()), ManhuntYaclConfig::canConfigure));
         current.option(track(Option.<Integer>createBuilder().name(text("team_chest_size")).description(OptionDescription.of(text("team_chest_size.hint")))
                 .binding(9, () -> view() == null ? 9 : view().teamChestSize(), value -> ManhuntClient.configure("teamChestSize", value.toString()))
@@ -92,7 +93,9 @@ public final class ManhuntYaclConfig {
         return toggle(name, true, get, set, allowed);
     }
     private static Option<Boolean> toggle(String name, boolean defaultValue, java.util.function.Supplier<Boolean> get, java.util.function.Consumer<Boolean> set, BooleanSupplier allowed) {
-        return track(Option.<Boolean>createBuilder().name(text(name)).description(OptionDescription.of(text(name + ".hint")))
+        return track(Option.<Boolean>createBuilder().name(text(name)).description(name.equals("attach_spectating")
+                        ? OptionDescription.of(text(name + ".hint"), text(name + ".warning").copy().withColor(0xff5555))
+                        : OptionDescription.of(text(name + ".hint")))
                 .binding(defaultValue, get, set).controller(BooleanControllerBuilder::create).available(allowed.getAsBoolean()).build(), allowed);
     }
     public static ConfigCategory roleCategory(String role) {

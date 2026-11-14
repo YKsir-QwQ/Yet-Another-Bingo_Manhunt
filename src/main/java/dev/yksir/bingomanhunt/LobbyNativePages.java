@@ -97,10 +97,11 @@ public final class LobbyNativePages {
         java.util.function.IntSupplier count = () -> runtime().cardDrafts.getOrDefault(role, role.equals("hunter") ? runtime().data.hunterCards : runtime().data.preyCards);
         button(page, origin, -2.3, -1.3, 1.5, () -> Component.literal("−"), () -> false,
                 p -> runtime().cardDrafts.put(role, Math.max(1, count.getAsInt() - 1)));
-        button(page, origin, 0, -1.3, 2.5, () -> Component.literal(Integer.toString(count.getAsInt())), () -> true, p -> {});
+        NativeLobbyUi.button(page, new Vector3d(origin).add(0, -1.3, 0), 2.5, 0.42,
+                () -> Component.literal(Integer.toString(count.getAsInt())), () -> true, false, p -> {}, () -> List.of(text(role + "_card_count_hint")));
         button(page, origin, 2.3, -1.3, 1.5, () -> Component.literal("+"), () -> false,
                 p -> runtime().cardDrafts.put(role, (int) Math.min(Integer.MAX_VALUE, (long) count.getAsInt() + 1)));
-        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -2.0, 0), 9.5, text(role + "_card_count_hint"));
+        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -2.0, 0), 9.5, text(role + "_card_count_summary"));
         button(page, origin, -2, -2.75, 2.5, () -> text("back"), () -> false, p -> runtime().openOptions(p, role));
         button(page, origin, 2, -2.75, 2.5, () -> text("apply"), () -> true, p -> {
             runtime().configure(Map.of(role + "Cards", Integer.toString(count.getAsInt()))); runtime().openOptions(p, role);

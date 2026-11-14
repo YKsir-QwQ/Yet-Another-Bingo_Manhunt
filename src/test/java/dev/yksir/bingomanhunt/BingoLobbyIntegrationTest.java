@@ -120,6 +120,20 @@ final class BingoLobbyIntegrationTest {
         var reloaded = new Gson().fromJson(new Gson().toJson(runtime.data), ManhuntRuntime.Saved.class);
         assertEquals(runtime.data.participants, reloaded.participants); assertEquals(runtime.data.participantsGame, reloaded.participantsGame);
     }
+    @Test void selectedAndLateSpectatorsAreIdentifiedWithoutWaitingForTheVanillaGameMode() throws Exception {
+        var runtime = hunterMode(); UUID observer = player("ChosenObserver"); BingoBridge.joinSpectator(observer);
+        assertTrue(BingoBridge.selectedSpectator(observer));
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "STARTING")); BingoBridge.rememberParticipants();
+        UUID lastSecond = player("JoinedDuringCountdown"); call(service, "joinTeam", handles.get(lastSecond), BingoBridge.team(BingoBridge.HUNTERS));
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        assertFalse(runtime.spectator(lastSecond), "The PLAYING callback must see teams chosen during the countdown");
+        BingoBridge.rememberParticipants();
+        UUID participant = runtime.match.hunters().iterator().next();
+        assertTrue(runtime.spectator(observer)); assertFalse(runtime.spectator(participant));
+        UUID late = player("LateObserver"); assertTrue(runtime.spectator(late));
+        runtime.data.eliminatedPlayers.add(participant); assertTrue(runtime.spectator(participant));
+        runtime.data.eliminatedPlayers.remove(participant); assertFalse(runtime.spectator(participant), "A reconnect keeps its participating identity");
+    }
     @Test void huntersAdvanceToTheirSecondIndependentCardAndKeepPreySealsButNeverWin() throws Exception {
         var runtime = hunterMode();
         call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
@@ -175,6 +189,7 @@ final class BingoLobbyIntegrationTest {
         runtime.data.dizzy = true; runtime.data.shuffleMinutes = 3; runtime.data.spawnRange = "500";
         runtime.data.preyFreeRespawn = true; runtime.data.hunterRespawnNearPrey = true;
         runtime.data.teamTeleport = true; runtime.data.teamChest = true; runtime.data.teamChestSize = 18;
+        runtime.data.attachSpectating = true;
         runtime.data.hunterCards = 4; runtime.data.preyCards = 3; BingoBridge.useFactionCards();
         runtime.data.chestContents.put("prey", List.of("match-only-inventory"));
         runtime.data.participants.add(UUID.randomUUID());
@@ -195,6 +210,7 @@ final class BingoLobbyIntegrationTest {
         assertTrue(nextWorld.dizzy); assertEquals(3, nextWorld.shuffleMinutes); assertEquals("500", nextWorld.spawnRange);
         assertTrue(nextWorld.preyFreeRespawn); assertTrue(nextWorld.hunterRespawnNearPrey);
         assertTrue(nextWorld.teamTeleport); assertTrue(nextWorld.teamChest); assertEquals(18, nextWorld.teamChestSize);
+        assertTrue(nextWorld.attachSpectating);
         assertEquals(4, nextWorld.hunterCards); assertEquals(3, nextWorld.preyCards);
         assertTrue(nextWorld.chestContents.isEmpty()); assertTrue(nextWorld.participants.isEmpty());
         assertFalse(java.nio.file.Files.readString(ManhuntRules.file).contains("match-only-inventory"));

@@ -16,6 +16,7 @@ public final class ManhuntDefaults {
         public boolean hunterRespawnNearPrey;
         public boolean teamTeleport;
         public boolean hardcore;
+        public boolean attachSpectating;
         public boolean teamChest;
         public int teamChestSize = 9;
         public int hunterCards = 2, preyCards = 1;

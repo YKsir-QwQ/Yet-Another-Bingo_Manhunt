@@ -15,12 +15,12 @@ public abstract class LobbyGoalMixin {
     @Inject(method = "registerCardGoal", at = @At("RETURN"))
     private static void manhunt$separateGoals(@Coerce Object component, Vector3d origin, @Coerce Object state, @Coerce Object options, @Coerce Object text, CallbackInfo ci) {
         NativeLobbyUi.branch(component, manhunt$goalStart, ManhuntSpawns::active, page -> {
-            NativeLobbyUi.title(page, new Vector3d(origin).add(0, -0.5, 0), 2.0, Component.translatable("bingo_manhunt.goal"));
+            NativeLobbyUi.title(page, new Vector3d(origin).add(0, -0.4, 0), 2.0, Component.translatable("bingo_manhunt.goal"));
             for (int i = 0; i < 2; i++) {
                 String role = i == 0 ? "hunter" : "prey";
-                NativeLobbyUi.button(page, new Vector3d(origin).add(0, -1.15 - i * 0.65, 0), 2.0, 0.55,
+                NativeLobbyUi.textOnlyButton(page, LobbyLayout.goalPosition(origin, i), 2.0, LobbyLayout.GOAL_HEIGHT,
                         () -> Component.translatable("bingo_manhunt." + role).append(": ").append(ManhuntUiText.goalLabel(role.equals("hunter") ? ManhuntRuntime.current().data.hunterGoal : ManhuntRuntime.current().data.preyGoal)),
-                        () -> false, false, player -> ManhuntRuntime.current().beginGoal(NativeLobbyUi.player(player), role), java.util.List::of, 0.4f);
+                        () -> false, player -> ManhuntRuntime.current().beginGoal(NativeLobbyUi.player(player), role), java.util.List::of, 0.4f);
             }
         });
     }
