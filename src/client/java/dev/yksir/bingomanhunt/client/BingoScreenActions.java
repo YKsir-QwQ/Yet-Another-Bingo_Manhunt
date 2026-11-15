@@ -16,6 +16,7 @@ public final class BingoScreenActions {
     private final Object hud;
     private final IMutableScreenHelper helper;
     private final IButton teleport, chest, spectate, backpack;
+    private int teleportCooldown = -1;
     public BingoScreenActions(Object hud) {
         this.hud = hud;
         helper = (IMutableScreenHelper) BingoAccess.field(hud, "helper");
@@ -46,6 +47,13 @@ public final class BingoScreenActions {
         boolean inGame = view != null && "PLAYING".equals(view.phase()) && !(boolean) BingoAccess.field(hud, "isClosing");
         boolean playing = inGame && BingoAccess.field(hud, "gameOver") == null;
         visible(teleport, playing && view.teamTeleport() && view.teammates() != null && !view.teammates().isEmpty());
+        int cooldown = view == null ? 0 : view.teamTeleportCooldownSeconds();
+        if (cooldown > 0) teleport.setActive(false);
+        if (teleportCooldown != cooldown) {
+            teleportCooldown = cooldown;
+            ((ButtonImpl) teleport).getButton().setTooltip(Tooltip.create(Component.translatable("bingo_manhunt.team_tp.cost").append("\n")
+                    .append(Component.translatable(cooldown > 0 ? "bingo_manhunt.team_tp.cooldown" : "bingo_manhunt.team_tp.cooldown_hint", cooldown))));
+        }
         visible(chest, playing && view.chestAvailable());
         visible(spectate, inGame && view.spectator());
         visible(backpack, inGame && view.spectator() && SpectatorInventoryView.backpack());

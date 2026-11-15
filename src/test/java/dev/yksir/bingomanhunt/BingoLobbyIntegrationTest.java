@@ -271,6 +271,70 @@ final class BingoLobbyIntegrationTest {
         assertNull(runtime.teammateTeam(one, BingoBridge.players(BingoBridge.PREY).iterator().next()));
         runtime.data.eliminatedPlayers.add(other); assertNull(runtime.teammateTeam(one, other));
     }
+    @Test void teamTpCooldownIsSharedAndExpiresAtExactlyFiveMinutes() throws Exception {
+        var runtime = normalSharedCard();
+        UUID one = BingoBridge.players(BingoBridge.HUNTERS).iterator().next(), two = player("SecondHunter");
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PREGAME")); BingoBridge.join(two, BingoBridge.HUNTERS);
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        var teleports = new java.util.concurrent.atomic.AtomicInteger(); var seals = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.BooleanSupplier teleport = () -> { teleports.incrementAndGet(); return true; };
+        runtime.performTeamTeleport(BingoBridge.HUNTERS, teleport, seals::incrementAndGet);
+        assertEquals(300, runtime.teamTeleportCooldownFor(one)); assertEquals(300, runtime.teamTeleportCooldownFor(two));
+        assertEquals(0, runtime.teamTeleportCooldownFor(BingoBridge.players(BingoBridge.PREY).iterator().next()));
+        assertThrows(IllegalStateException.class, () -> runtime.performTeamTeleport(runtime.teammateTeam(two, one), teleport, seals::incrementAndGet));
+        assertEquals(1, teleports.get()); assertEquals(1, seals.get(), "A rejected request must not charge another seal");
+        runtime.data.utilityTicks += 5999;
+        assertEquals(1, runtime.teamTeleportCooldownFor(two));
+        assertThrows(IllegalStateException.class, () -> runtime.performTeamTeleport(BingoBridge.HUNTERS, teleport, seals::incrementAndGet));
+        runtime.data.utilityTicks++;
+        assertEquals(0, runtime.teamTeleportCooldownFor(one));
+        runtime.performTeamTeleport(BingoBridge.HUNTERS, teleport, seals::incrementAndGet);
+        assertEquals(2, teleports.get()); assertEquals(2, seals.get()); assertEquals(300, runtime.teamTeleportCooldownFor(two));
+    }
+    @Test void failedTeamTpDoesNotStartCooldownOrSealTheBoard() throws Exception {
+        var runtime = normalSharedCard(); var seals = new java.util.concurrent.atomic.AtomicInteger();
+        assertThrows(IllegalStateException.class, () -> runtime.performTeamTeleport(BingoBridge.HUNTERS, () -> false, seals::incrementAndGet));
+        assertThrows(IllegalArgumentException.class, () -> runtime.performTeamTeleport(BingoBridge.HUNTERS, () -> { throw new IllegalArgumentException("Target unavailable"); }, seals::incrementAndGet));
+        assertTrue(runtime.data.teamTeleportReadyAt.isEmpty()); assertEquals(0, seals.get());
+        runtime.performTeamTeleport(BingoBridge.HUNTERS, () -> true, seals::incrementAndGet);
+        assertEquals(300, runtime.teamTeleportCooldownSeconds(BingoBridge.HUNTERS)); assertEquals(1, seals.get());
+    }
+    @Test void normalTeamTpKeepsItsTenMinuteSealAndDoesNotBlockOtherTeams() throws Exception {
+        var runtime = normalSharedCard(); Object card = BingoBridge.activeCard(BingoBridge.HUNTERS);
+        runtime.performTeamTeleport(BingoBridge.HUNTERS, () -> true, () -> runtime.teamSeals.seal(BingoBridge.HUNTERS, card, 0, 600));
+        assertEquals(600, runtime.teamSeals.view().get(BingoBridge.HUNTERS)[0]);
+        runtime.performTeamTeleport(BingoBridge.PREY, () -> true, () -> runtime.teamSeals.seal(BingoBridge.PREY, card, 1, 600));
+        assertEquals(600, runtime.teamSeals.view().get(BingoBridge.PREY)[1]);
+        assertEquals(300, runtime.teamTeleportCooldownSeconds(BingoBridge.HUNTERS)); assertEquals(300, runtime.teamTeleportCooldownSeconds(BingoBridge.PREY));
+        runtime.data.utilityTicks += 6000; runtime.teamSeals.tick();
+        assertTrue(runtime.data.teamTeleportReadyAt.isEmpty());
+        assertEquals(300, runtime.teamSeals.view().get(BingoBridge.HUNTERS)[0], "Cooldown expiry must not remove the longer TP seal");
+    }
+    @Test void teamTpCooldownPersistsWithinTheRoundPausesInTheLobbyAndClearsForTheNextGame() throws Exception {
+        var runtime = normalSharedCard();
+        runtime.performTeamTeleport(BingoBridge.HUNTERS, () -> true, () -> {}); runtime.data.utilityTicks += 1200; runtime.save();
+        runtime.data = new Gson().fromJson(java.nio.file.Files.readString(directory.resolve("bingo-manhunt.json")), ManhuntRuntime.Saved.class);
+        runtime.teamSeals.checkRound(); assertEquals(240, runtime.teamTeleportCooldownSeconds(BingoBridge.HUNTERS));
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PREGAME"));
+        for (int i = 0; i < 100; i++) runtime.teamSeals.tick();
+        assertEquals(240, runtime.teamTeleportCooldownSeconds(BingoBridge.HUNTERS));
+        runtime.rememberRules();
+        var nextWorld = new ManhuntRuntime.Saved(); ManhuntRules.load().apply(nextWorld);
+        assertTrue(nextWorld.teamTeleportReadyAt.isEmpty(), "Temporary cooldowns do not belong in remembered rules");
+        runtime.data.utilityGame = UUID.randomUUID(); runtime.teamSeals.checkRound();
+        assertEquals(0, runtime.teamTeleportCooldownSeconds(BingoBridge.HUNTERS)); assertTrue(runtime.data.teamTeleportReadyAt.isEmpty());
+    }
+    @Test void hunterAndPreyHaveIndependentCooldownsAndKeepTheFactionSealPenalty() throws Exception {
+        var runtime = hunterMode();
+        Field seals = ManhuntRuntime.class.getDeclaredField("teamSeals"); seals.setAccessible(true); seals.set(runtime, new BingoTeamSeals(runtime));
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        runtime.performTeamTeleport(BingoBridge.HUNTERS, () -> true, () -> runtime.match.sealTeamSlot(ManhuntMatch.Role.HUNTER, 0, 600));
+        assertEquals(0, runtime.teamTeleportCooldownSeconds(BingoBridge.PREY));
+        runtime.performTeamTeleport(BingoBridge.PREY, () -> true, () -> runtime.match.sealTeamSlot(ManhuntMatch.Role.PREY, 1, 600));
+        assertEquals(12000, runtime.match.remainingTicks(ManhuntMatch.Role.HUNTER, 0));
+        assertEquals(12000, runtime.match.remainingTicks(ManhuntMatch.Role.PREY, 1));
+        assertEquals(300, runtime.teamTeleportCooldownSeconds(BingoBridge.HUNTERS)); assertEquals(300, runtime.teamTeleportCooldownSeconds(BingoBridge.PREY));
+    }
     @Test void aTpSealOnOneFreeSpaceDoesNotSealOtherFreeSpacesWithTheSameObjectiveId() throws Exception {
         var runtime = normalSharedCard(); Object original = BingoBridge.cards().getFirst();
         Object free = make("me.jfenn.bingo.common.card.objective.BingoObjective$FreeSpace");

@@ -520,10 +520,14 @@ public final class ManhuntRenderProbe implements ModInitializer {
         Method install = Arrays.stream(hud.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$installActions")).findFirst().orElseThrow(); install.setAccessible(true);
         Object callback = make("org.spongepowered.asm.mixin.injection.callback.CallbackInfo", "init", false);
         for (boolean hunter : List.of(false, true)) {
-            setViewJson("{\"enabled\":" + hunter + ",\"phase\":\"PLAYING\",\"role\":\"" + (hunter ? "hunter" : "player") + "\",\"teamTeleport\":true,\"teammates\":[{\"id\":\"test\",\"name\":\"Alex\",\"online\":true}],\"chestAvailable\":true}");
-            for (int update = 0; update < 6; update++) {
+            for (int cooldown : new int[]{0, 300, 299, 1, 0, 300}) {
+                setViewJson("{\"enabled\":" + hunter + ",\"phase\":\"PLAYING\",\"role\":\"" + (hunter ? "hunter" : "player") + "\",\"teamTeleport\":true,\"teamTeleportCooldownSeconds\":" + cooldown + ",\"teammates\":[{\"id\":\"test\",\"name\":\"Alex\",\"online\":true}],\"chestAvailable\":true}");
                 call(helper, "clearChildren"); install.invoke(hud, callback);
                 if (children.size() != 4) throw new IllegalStateException("HUD update removed or duplicated native action buttons");
+                Object tpButton = call(children.getFirst(), "getButton"), chestButton = call(children.get(1), "getButton");
+                if (tpButton.getClass().getField("active").getBoolean(tpButton) != (cooldown == 0)
+                        || !chestButton.getClass().getField("active").getBoolean(chestButton))
+                    throw new IllegalStateException("Shared TP cooldown did not disable only the TP button: " + cooldown);
                 int visible = 0;
                 for (Object button : children) {
                     Object widget = call(button, "getButton");
@@ -544,7 +548,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
             long visible = children.stream().filter(button -> { try { Object widget = call(button, "getButton"); return widget.getClass().getField("visible").getBoolean(widget); } catch (Exception error) { throw new RuntimeException(error); } }).count();
             if (visible != 1) throw new IllegalStateException("Spectator selector missing for " + role + ", attach=" + attach);
         }
-        System.out.println("MANHUNT_NATIVE_ACTIONS_OK both modes, repeated rebuilds, sidebar layout, spectator selector");
+        System.out.println("MANHUNT_NATIVE_ACTIONS_OK both modes, repeated rebuilds, shared TP cooldown disable/restore, sidebar layout, spectator selector");
     }
     public record RenderStateHolder(Object state) {}
     void render() throws Exception {

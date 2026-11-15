@@ -9,13 +9,18 @@ public final class BingoTeamSeals {
     private record Frozen(String team, Set<UUID> players, Map<String, Map<Object, Object>> values) {}
     private final Map<Object, List<Frozen>> frozen = new IdentityHashMap<>();
     public BingoTeamSeals(ManhuntRuntime runtime) { this.runtime = runtime; }
-    public void tick() {
+    public void checkRound() {
         if (!BingoBridge.gameId().equals(runtime.data.utilityGame)) {
             runtime.data.utilityGame = BingoBridge.gameId(); runtime.data.utilityTicks = 0; runtime.data.teamSeals.clear(); frozen.clear();
+            runtime.data.teamTeleportReadyAt.clear();
             runtime.data.eliminatedPlayers.clear();
         }
+    }
+    public void tick() {
+        checkRound();
         if (BingoBridge.phase().equals("PLAYING")) runtime.data.utilityTicks++;
         runtime.data.teamSeals.values().forEach(seals -> seals.values().removeIf(until -> until <= runtime.data.utilityTicks));
+        runtime.data.teamTeleportReadyAt.values().removeIf(until -> until <= runtime.data.utilityTicks);
     }
     private static String key(Object card, Object objective) { return call(card, "getId") + "/" + call(objective, "getId"); }
     public long remaining(String team, Object card, Object objective) {

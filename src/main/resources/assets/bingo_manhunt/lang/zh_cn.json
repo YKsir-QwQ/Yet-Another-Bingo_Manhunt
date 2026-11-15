@@ -95,7 +95,7 @@
   "bingo_manhunt.respawn.no_safe_position": "未找到猎物周围的安全重生点，保留当前重生位置。",
   "bingo_manhunt.respawn.searching": "正在寻找猎物周围的安全重生点…",
   "bingo_manhunt.team_tp": "团队TP",
-  "bingo_manhunt.team_tp.hint": "默认关闭。普通 Bingo 与猎人模式均可使用。按 Y 选择 TP 队友，传送至在线且存活的同队成员；每次成功传送后，本队当前棋盘随机一个槽位封印 10 分钟。",
+  "bingo_manhunt.team_tp.hint": "默认关闭。普通 Bingo 与猎人模式均可使用。按 Y 选择 TP 队友，传送至在线且存活的同队成员；成功后本队当前棋盘随机一格封印 10 分钟，全队共享 5 分钟 TP 冷却。失败不消耗冷却。",
   "bingo_manhunt.team_tp.select": "TP 队友",
   "bingo_manhunt.team_tp.cost": "每次成功 TP：全队随机一格封印 10 分钟",
   "bingo_manhunt.vanilla_locator_bar_short": "定位栏",
@@ -179,5 +179,7 @@
   "bingo_manhunt.hardcore.all_out.draw": "全员淘汰！完成度并列，本局平局。",
   "bingo_manhunt.offline_death_minutes": "离线判定死亡时间（分钟）",
   "bingo_manhunt.offline_death_minutes.hint": "本局参赛者连续离线达到此时长时按死亡处理，默认 5 分钟，可设为 1–1440 分钟。按游戏进行时长计时，暂停、服务器关闭及大厅不计时；期限内重连重置计时。淘汰后重连继续观战；允许复活者重连时执行死亡并按原规则复活。",
-  "bingo_manhunt.offline_death": "%s 离线超时，已判定死亡。"
+  "bingo_manhunt.offline_death": "%s 离线超时，已判定死亡。",
+  "bingo_manhunt.team_tp.cooldown": "团队TP冷却中，剩余 %s 秒",
+  "bingo_manhunt.team_tp.cooldown_hint": "成功传送后，全队共享 5 分钟冷却"
 }

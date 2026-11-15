@@ -18,7 +18,7 @@ bash scripts/cloud-build.sh build
 bash scripts/cloud-build.sh runClient
 ```
 
-脚本将工具放在 `/workspace/toolchains`，校验官方 SHA-256，沿用环境代理和系统 Java CA 信任库；不会将凭据写入仓库。Gradle Wrapper 固定发行包校验值。构建产物为 `build/libs/yet-another-bingo-manhunt-1.0.1+mc26.3.jar`，不捆绑 Bingo、Fabric API、YACL、Mod Menu 或语音 Mod。
+脚本将工具放在 `/workspace/toolchains`，校验官方 SHA-256，沿用环境代理和系统 Java CA 信任库；不会将凭据写入仓库。Gradle Wrapper 固定发行包校验值。构建产物为 `build/libs/yet-another-bingo-manhunt-1.0.2+mc26.3.jar`，不捆绑 Bingo、Fabric API、YACL、Mod Menu 或语音 Mod。
 
 ## 验证
 
@@ -32,4 +32,4 @@ python3 scripts/probe-render.py --server
 
 ## 发布
 
-GitHub Actions 对 `main` 和 `v*` 标签构建并检查 JAR，保存产物和 SHA-256。只有与 `mod_version` 一致的正式标签（例如 `v1.0.1`）创建正式 GitHub Release；日常提交保留 Actions 构建产物，不自动覆盖正式版。正式包与相应标签的源码对应，客户端和服务端使用同一个 JAR。
+GitHub Actions 对 `main` 和 `v*` 标签构建并检查 JAR，保存产物和 SHA-256。只有与 `mod_version` 一致的正式标签（例如 `v1.0.2`）创建正式 GitHub Release；日常提交保留 Actions 构建产物，不自动覆盖正式版。正式包与相应标签的源码对应，客户端和服务端使用同一个 JAR。

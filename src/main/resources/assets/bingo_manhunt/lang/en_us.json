@@ -95,7 +95,7 @@
   "bingo_manhunt.respawn.no_safe_position": "No safe respawn position found near prey; keeping your current position.",
   "bingo_manhunt.respawn.searching": "Finding a safe respawn position near prey…",
   "bingo_manhunt.team_tp": "Team TP",
-  "bingo_manhunt.team_tp.hint": "Off by default. Available in normal Bingo and Manhunt. Press Y to teleport to a living online teammate; one random tile on your team’s current card is sealed for 10 minutes after a successful teleport.",
+  "bingo_manhunt.team_tp.hint": "Off by default. Available in normal Bingo and Manhunt. Press Y to teleport to a living online teammate. A successful teleport seals one random team tile for 10 minutes and starts a shared 5-minute team TP cooldown. Failed teleports do not start a cooldown.",
   "bingo_manhunt.team_tp.select": "TP to teammate",
   "bingo_manhunt.team_tp.cost": "Each successful TP seals one random team tile for 10 minutes",
   "bingo_manhunt.vanilla_locator_bar_short": "HUD",
@@ -179,5 +179,7 @@
   "bingo_manhunt.hardcore.all_out.draw": "All participants eliminated! Progress is tied; the game is a draw.",
   "bingo_manhunt.offline_death_minutes": "Offline death timeout (minutes)",
   "bingo_manhunt.offline_death_minutes.hint": "A participant offline for this long is treated as dead (default 5; 1–1440 minutes). Counts active match time only, excluding pauses, shutdowns and the lobby. Reconnecting in time resets the clock. Eliminated players return as spectators; respawn-enabled players die on reconnect and respawn normally.",
-  "bingo_manhunt.offline_death": "%s exceeded the offline deadline and is considered dead."
+  "bingo_manhunt.offline_death": "%s exceeded the offline deadline and is considered dead.",
+  "bingo_manhunt.team_tp.cooldown": "Team TP cooldown: %s seconds remaining",
+  "bingo_manhunt.team_tp.cooldown_hint": "A successful TP starts a shared 5-minute team cooldown"
 }
