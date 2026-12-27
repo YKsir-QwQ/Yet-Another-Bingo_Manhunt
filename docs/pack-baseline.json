@@ -1,103 +1,121 @@
 {
   "pack": "Yet Another Bingo: Ultimate",
-  "packVersion": "2.15.1",
+  "packVersion": "3.0.1",
   "dependencies": {
-    "fabric-loader": "0.19.5",
-    "minecraft": "26.3"
+    "fabric-loader": "0.20.1",
+    "minecraft": "26.4.1"
   },
-  "upstreamSourceCommit": "a9e232c6a2b0d70137f31490544cf9531dfcb58b",
+  "upstreamSourceCommit": "9f7d2fda1a4d0a94945c305550a3d2b673ac9a3d",
+  "packwizManifestSha256": "bfa78968ca005025e27d3e36a561f14c09e4882fee797d7c2868bddf2d2a74f0",
+  "packUrl": "https://cdn.modrinth.com/data/oMMOxJjh/versions/ExJX9ZVm/Yet%20Another%20Bingo%3A%20Ultimate-3.0.1.mrpack",
+  "packSha512": "a63ad5f0d95e07c96492dbdcb7652dfd944c23f1278371b37d02afc0cd8aa1080749880a31471c831e2027c5151aca3f63c01a6290f34e3b2ddb4acdfb0e4d4b",
   "requiredMods": [
     {
-      "path": "mods/bingo-2.15.1+mc26.3.jar",
+      "path": "mods/bingo-3.0.1+mc26.4.jar",
       "hashes": {
-        "sha1": "342704afb5b0dd69ec8683fa6501c57a64317b21",
-        "sha512": "b345517cb935cb758b87602e7d9be2a5d73ca4284b9ef5d65fb60bd3ecd86d8787ee0c607f98ca750af22591dfa1d93d7439827381712805cea1cf34a89783d1"
+        "sha1": "39ca62b8f085b4ff9b9879eb21cff94707576fb7",
+        "sha512": "3b3af8f7c21d5e1b669adc4d96e8a85681260f1cf02dfc3d14f075e36d4f98ff3d94fa0f9ff3f398e9f394884f60eeae8592508c55de6ed26a885dde7036ab90"
       },
       "env": {
         "client": "required",
         "server": "required"
       },
       "downloads": [
-        "https://cdn.modrinth.com/data/mHeNceaH/versions/2tozmqV3/bingo-2.15.1%2Bmc26.3.jar"
+        "https://cdn.modrinth.com/data/mHeNceaH/versions/9aCJxZ4U/bingo-3.0.1%2Bmc26.4.jar"
       ],
-      "fileSize": 31041521
+      "fileSize": 32989620
     },
     {
-      "path": "mods/fabric-api-0.165.0+26.3.jar",
+      "path": "mods/fabric-api-0.170.1+26.4.1.jar",
       "hashes": {
-        "sha1": "8f8a23d6c9fbf7b075b31b4fb0a1007b0488d1d2",
-        "sha512": "0a4b8a14e847b71567b557b43d906c2167fa263eeeef37454a821ba286996e3da1616dc2d9647736d28a250d5ecf400541cae808359b29a62324a8a6f2ad5e30"
+        "sha1": "d78a69488620b6a8b3cd890c750adc2ebd03b312",
+        "sha512": "376b56e67cd1fba6d07580b5fe905e7a8ae9b624aa19ea5014cee05e077c72153f50a03b6c23dc8f3f28069c86418260149201a787eb21a7aed4c07852d0f5f4"
       },
       "env": {
         "client": "required",
         "server": "required"
       },
       "downloads": [
-        "https://cdn.modrinth.com/data/P7dR8mSH/versions/EQKgpeKu/fabric-api-0.165.0%2B26.3.jar"
+        "https://cdn.modrinth.com/data/P7dR8mSH/versions/PBs6hru1/fabric-api-0.170.1%2B26.4.1.jar"
       ],
-      "fileSize": 1778588
+      "fileSize": 1846734
     }
   ],
   "optionalIntegrations": [
     {
-      "path": "mods/coordshud-1.2.8-mc26.1.jar",
+      "path": "mods/coordshud-1.2.9+mc26.4.jar",
       "hashes": {
-        "sha1": "33b60a2e1724542b706c182c65e6b76dc242939b",
-        "sha512": "8a106fccdc62ba52eb777f7962586b6dfbae16fc42ed4c53a99385b51632aaf8de6541500766aea75370a1991beb7b884dc2ea89c12d26f7c4d37578160b0d03"
+        "sha1": "af290515464bcca6d6cbfb44c08593d7aeec0e68",
+        "sha512": "35dde9a1ecae5f3049fef333815bc77546c92d134c633661073baa5645407bfa3abce7525ea84df951c158b39ff40474b9a9c73b585b938cd48d8dabcecc7c2c"
       },
       "env": {
         "client": "required",
         "server": "required"
       },
       "downloads": [
-        "https://cdn.modrinth.com/data/D0D7J5Jj/versions/Cq1cSSdf/coordshud-1.2.8-mc26.1.jar"
+        "https://cdn.modrinth.com/data/D0D7J5Jj/versions/yIFidz6B/coordshud-1.2.9%2Bmc26.4.jar"
       ],
-      "fileSize": 12192981
+      "fileSize": 12583983
     },
     {
-      "path": "mods/modmenu-21.0.0.jar",
+      "path": "mods/modmenu-22.0.0-rc.3.jar",
       "hashes": {
-        "sha1": "66ec40f1cd0c037ddca2b5fc6b4b976d479c18e8",
-        "sha512": "588c0c557963f4778572ee81bfafc190b332c26d5926c5fe7e3e1614dcf8e14f58e3bc80a97694521dd05907e9753a7c8575048ea769e4dbf40a3db74a4e2606"
+        "sha1": "631068e0ecc6f3f5a012dbb0f05ffcbf47bc7dd6",
+        "sha512": "98e752119c77a9bc2ff455edfff0c011ca7de94f3fc3121fb9cd397addb920d5d5196b64cd2d37f9ee87df4fa59a515b80ae58b7aa1a97e63554ce49b36e9db3"
       },
       "env": {
         "client": "required",
         "server": "unsupported"
       },
       "downloads": [
-        "https://cdn.modrinth.com/data/mOgUt4GM/versions/kyy7dbrZ/modmenu-21.0.0.jar"
+        "https://cdn.modrinth.com/data/mOgUt4GM/versions/YGfRZrvk/modmenu-22.0.0-rc.3.jar"
       ],
-      "fileSize": 856779
+      "fileSize": 897775
     },
     {
-      "path": "mods/placeholder-api-3.2.0+26.3.jar",
+      "path": "mods/placeholder-api-3.3.0+26.4.jar",
       "hashes": {
-        "sha1": "4c455faa6333dbaef72cedbb91fe4a2a03176741",
-        "sha512": "eb2bb31e51068aad2581b7864ea7b11b1209ba1c2b27551cd5837d9b312b818b73bb47c06374b46b99b73401c62c6b6c115f702c55aed6afd467ad8ad6448de4"
+        "sha1": "3abf549cfd0886e80ba4956faa4e04fa1ff09b28",
+        "sha512": "092b762b504baa51fa16a570571614574a496f689a6b7843b8081a41f558218d33b2ac9b0b46a8d281caa7040643b1d1899c796e6cb058055c50db00cfb83400"
       },
       "env": {
         "client": "required",
         "server": "required"
       },
       "downloads": [
-        "https://cdn.modrinth.com/data/eXts2L7r/versions/lXytLqWj/placeholder-api-3.2.0%2B26.3.jar"
+        "https://cdn.modrinth.com/data/eXts2L7r/versions/JQNA7QrS/placeholder-api-3.3.0%2B26.4.jar"
       ],
-      "fileSize": 254959
+      "fileSize": 256414
     },
     {
-      "path": "mods/yet_another_config_lib_v3-3.9.7+26.3-fabric.jar",
+      "path": "mods/voicechat-fabric-2.6.28+26.4.1.jar",
       "hashes": {
-        "sha1": "e54d86dd4a78f95cd6ec0309d96fae01e661c00d",
-        "sha512": "f3957028dd31cae78f08aee3e768f61bd12c4c8423257d357bc3c1a2172047c769d37901f99775c7ffff1e5ee794025dc72738b2869cab06f1c2811841d68b24"
+        "sha1": "5cd12670eb83a6996b352f65e3cb26a3a63cd48c",
+        "sha512": "9abed9c7875b636b2d5876b2dd858037364cf55c85f1ef937e23596f582c0aa19f8f8cbe76923b594d52ce447547d79886846451ac4fc3e21ac450389d3ca1ac"
       },
       "env": {
         "client": "required",
         "server": "required"
       },
       "downloads": [
-        "https://cdn.modrinth.com/data/1eAoo2KR/versions/s9SjoFu1/yet_another_config_lib_v3-3.9.7%2B26.3-fabric.jar"
+        "https://cdn.modrinth.com/data/9eGKb6K1/versions/yAnufIxa/voicechat-fabric-2.6.28%2B26.4.1.jar"
       ],
-      "fileSize": 1125377
+      "fileSize": 5691089
+    },
+    {
+      "path": "mods/yet_another_config_lib_v3-3.9.12+26.4-fabric.jar",
+      "hashes": {
+        "sha1": "3b4039c9b0616a9d37b8fd3bcc3627566d82a995",
+        "sha512": "f2e93bae197fcdc392d6a1f85e72b1d99f95292931cd453c1194e177330f74423f38e19b8440c9dfcf344402517612c7ba462542ddbfe29cb3026a7e1b423675"
+      },
+      "env": {
+        "client": "required",
+        "server": "required"
+      },
+      "downloads": [
+        "https://cdn.modrinth.com/data/1eAoo2KR/versions/f3Fh91cl/yet_another_config_lib_v3-3.9.12%2B26.4-fabric.jar"
+      ],
+      "fileSize": 1127546
     }
   ]
 }
