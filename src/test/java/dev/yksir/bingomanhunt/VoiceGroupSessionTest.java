@@ -46,15 +46,16 @@ final class VoiceGroupSessionTest {
             default -> body.invoke(p, m, a);
         });
     }
-    @Test void activeAndEliminatedTeammatesShareTheirGroupAndOutsideSpectatorsUseAnother() {
-        UUID alive = player(), dead = player(), hunter = player(), spectator = player();
+    @Test void teammatesShareTheirGroupAndNonparticipantsAreLeftAlone() {
+        UUID alive = player(), dead = player(), hunter = player(), outsider = player();
         var session = new VoiceGroupSession(api);
-        session.sync(Map.of("prey", "猎物", "hunter", "猎人", "spectators", "观战群组"),
-                Map.of(alive, "prey", dead, "prey", hunter, "hunter", spectator, "spectators"));
+        session.sync(Map.of("prey", "猎物", "hunter", "猎人"),
+                Map.of(alive, "prey", dead, "prey", hunter, "hunter"));
         assertSame(connections.get(alive).group, connections.get(dead).group);
         assertEquals("猎物", connections.get(dead).group.getName()); assertEquals("猎人", connections.get(hunter).group.getName());
-        assertEquals("观战群组", connections.get(spectator).group.getName()); assertEquals(3, groups.size());
-        assertNotEquals(connections.get(hunter).group.getId(), connections.get(spectator).group.getId());
+        assertNull(connections.get(outsider).group); assertEquals(2, groups.size());
+        assertEquals(0, connections.get(outsider).changes);
+        assertNotEquals(connections.get(hunter).group.getId(), connections.get(alive).group.getId());
     }
     @Test void reconnectRejoinsTheExistingTeamGroupWithoutDuplicatingIt() {
         UUID id = player(); var session = new VoiceGroupSession(api);

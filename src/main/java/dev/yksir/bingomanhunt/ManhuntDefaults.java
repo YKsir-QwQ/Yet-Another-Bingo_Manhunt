@@ -16,8 +16,6 @@ public final class ManhuntDefaults {
         public boolean hunterRespawnNearPrey;
         public boolean teamTeleport;
         public boolean hardcore;
-        public boolean attachSpectating;
-        public String spectatorMode;
         public int offlineDeathMinutes = 5;
         public boolean teamChest;
         public int teamChestSize = 9;

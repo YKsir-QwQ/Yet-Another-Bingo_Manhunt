@@ -31,8 +31,6 @@ final class ManhuntRules {
             data.hunterRespawnNearPrey = settings.hunterRespawnNearPrey;
             data.teamTeleport = settings.teamTeleport;
             data.hardcore = settings.hardcore;
-            data.attachSpectating = settings.attachSpectating;
-            data.spectatorMode = settings.spectatorMode;
             data.offlineDeathMinutes = settings.offlineDeathMinutes;
             data.teamChest = settings.teamChest; data.teamChestSize = settings.teamChestSize;
             data.hunterCards = settings.hunterCards; data.preyCards = settings.preyCards;

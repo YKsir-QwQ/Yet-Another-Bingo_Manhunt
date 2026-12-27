@@ -32,9 +32,6 @@ public final class VoicechatIntegration implements VoicechatPlugin {
             names.put(id, display);
             for (UUID player : BingoBridge.players(id)) if (runtime.isParticipant(player)) members.put(player, id);
         }
-        names.put("bingo_manhunt_spectators", "观战群组");
-        for (var player : runtime.server.getPlayerList().getPlayers())
-            if (!runtime.isParticipant(player.getUUID()) && player.isSpectator()) members.put(player.getUUID(), "bingo_manhunt_spectators");
         session.sync(names, members);
     }
     public static void end() { if (session != null) session.end(); session = null; round = null; }

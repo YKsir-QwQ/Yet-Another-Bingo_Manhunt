@@ -21,7 +21,7 @@ public final class ManhuntMatchTest {
         });
         test("first prey death does not end multiplayer", () -> { var m = match(); m.die(P); check(m.winner() == Winner.NONE && m.livingPrey().equals(Set.of(P2)), "remaining prey still playing"); });
         test("all prey deaths award hunters", () -> { var m = match(); m.die(P2); m.die(P); check(m.winner() == Winner.HUNTERS, "last death wins"); });
-        test("hunter and spectator deaths do not eliminate prey", () -> { var m = match(); check(!m.die(H) && !m.die(UNKNOWN) && m.livingPrey().size() == 2, "wrong role"); });
+        test("hunter and nonparticipant deaths do not eliminate prey", () -> { var m = match(); check(!m.die(H) && !m.die(UNKNOWN) && m.livingPrey().size() == 2, "wrong role"); });
         test("duplicate death idempotent", () -> { var m = match(); check(m.die(P) && !m.die(P) && m.winner() == Winner.NONE, "death repeated"); });
         test("single prey has one life", () -> { var m = new ManhuntMatch(Set.of(H), Set.of(P)); m.die(P); check(m.winner() == Winner.HUNTERS, "single prey"); });
         test("disconnect has no elimination side effect", () -> { var m = match(); advance(m, 10000); check(m.livingPrey().size() == 2 && m.winner() == Winner.NONE, "offline remains alive"); });

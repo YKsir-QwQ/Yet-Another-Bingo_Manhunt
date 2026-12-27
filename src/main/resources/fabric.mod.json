@@ -2,9 +2,16 @@
   "schemaVersion": 1,
   "id": "bingo_manhunt",
   "version": "${version}",
-  "name": "Yet Another Bingo_Manhunt",
+  "name": "Yet Another Bingo: Manhunt",
+  "authors": ["YKsir-QwQ"],
+  "contributors": ["OpenAI Codex (AI assistant)"],
+  "contact": {
+    "homepage": "https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt",
+    "issues": "https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/issues",
+    "sources": "https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt"
+  },
   "icon": "assets/bingo_manhunt/icon.png",
-  "description": "Hunters versus explorers: tracking compasses, separate Bingo cards and timed tile seals.",
+  "description": "A Manhunt add-on for Yet Another Bingo. Track the prey and seal their tiles before they complete a line.",
   "environment": "*",
   "entrypoints": {
     "main": ["dev.yksir.bingomanhunt.ManhuntMod"],

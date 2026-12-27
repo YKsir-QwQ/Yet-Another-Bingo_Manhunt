@@ -34,7 +34,7 @@ final class ManhuntDisplayTest {
         var saved = new ManhuntRuntime.Saved();
         assertFalse(saved.preyFreeRespawn); assertFalse(saved.hunterRespawnNearPrey); assertFalse(saved.teamTeleport); assertFalse(saved.teamChest);
         assertEquals(9, saved.teamChestSize); assertEquals(2, saved.hunterCards); assertEquals(1, saved.preyCards); assertEquals(300, saved.sealSeconds);
-        assertFalse(saved.hardcore); assertFalse(saved.attachSpectating); assertFalse(new ManhuntDefaults.Settings().attachSpectating);
+        assertFalse(saved.hardcore);
         assertEquals("items:25", saved.hunterGoal); assertEquals("lines:1", saved.preyGoal);
     }
     @Test void hardcoreColorsOnlyTheModeValueRedInBothModes() {

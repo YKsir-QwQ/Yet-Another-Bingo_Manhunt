@@ -32,7 +32,7 @@ public final class ManhuntTeamChests {
     }
     public boolean available(ServerPlayer player) {
         return runtime.data.teamChest && BingoBridge.phase().equals("PLAYING") && player.isAlive() && !player.isSpectator()
-                && BingoBridge.playerTeam(player.getUUID()) != null;
+                && !runtime.outOfPlay(player.getUUID()) && BingoBridge.playerTeam(player.getUUID()) != null;
     }
     boolean valid(ServerPlayer player, UUID game, String team) {
         Object actual = BingoBridge.playerTeam(player.getUUID());

@@ -31,11 +31,6 @@ public final class ManhuntMod implements ModInitializer {
         var key = ResourceKey.create(Registries.ITEM, id);
         TRACKER = Registry.register(BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key).stacksTo(1)));
         PayloadTypeRegistry.clientboundPlay().register(ManhuntPayload.TYPE, ManhuntPayload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ManhuntCameraPayload.TYPE, ManhuntCameraPayload.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(ManhuntSpectatorInventoryPayload.TYPE, ManhuntSpectatorInventoryPayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(ManhuntSpectatorOptionsPayload.TYPE, ManhuntSpectatorOptionsPayload.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(ManhuntSpectatorOptionsPayload.TYPE, (packet, context) ->
-                context.server().execute(() -> ManhuntSpectatorInventory.preference(context.player(), packet.mode())));
         PayloadTypeRegistry.serverboundPlay().register(ManhuntPayload.TYPE, ManhuntPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ManhuntPayload.TYPE, (packet, context) ->
                 context.server().execute(() -> {
@@ -49,10 +44,6 @@ public final class ManhuntMod implements ModInitializer {
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> { var runtime = ManhuntRuntime.current(); if (runtime != null) runtime.settleDeaths(); });
         ServerTickEvents.END_SERVER_TICK.register(server -> ManhuntRespawn.tick());
-        ServerTickEvents.END_SERVER_TICK.register(ManhuntSpectating::sendRotations);
-        ServerTickEvents.END_SERVER_TICK.register(ManhuntSpectatorInventory::tick);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ManhuntSpectatorInventory.forget(handler.player.getUUID()));
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ManhuntSpectatorInventory.reset());
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             ManhuntVoiceChat.end();
             var runtime = ManhuntRuntime.current(); if (runtime != null) { runtime.rememberRules(); runtime.save(); }
@@ -85,7 +76,7 @@ public final class ManhuntMod implements ModInitializer {
                     runtime.openOptions(c.getSource().getPlayer());
                 }
                 catch (IllegalStateException e) { throw error(e.getMessage()); }
-                c.getSource().sendSuccess(() -> Component.literal("已打开原大厅中的猎人游戏选项卡"), true); return 1;
+                c.getSource().sendSuccess(() -> Component.literal("已打开猎人游戏面板"), true); return 1;
             }));
             for (String mode : List.of("enable", "disable"))
                 root.then(literal(mode).requires(ManhuntMod::operator).executes(c -> {

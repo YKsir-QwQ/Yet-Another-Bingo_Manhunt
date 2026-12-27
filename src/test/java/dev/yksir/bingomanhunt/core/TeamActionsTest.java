@@ -49,11 +49,15 @@ final class TeamActionsTest {
         match.permute(order, order); assertTrue(match.sealed(Role.HUNTER, 1)); assertFalse(match.sealed(Role.HUNTER, 0));
         assertTrue(match.sealed(0)); assertFalse(match.sealed(1));
     }
-    @Test void eliminatedPreyCanWatchOnlyLivingTeammatesWhileOutsideSpectatorsCanWatchAll() {
+    @Test void reloadingDoesNotReopenTeamActionsForEliminatedPlayersOrOutsiders() {
         var match = match(); match.die(p1); UUID outside = UUID.randomUUID();
-        assertTrue(match.spectatable(p1, p2)); assertFalse(match.spectatable(p1, h1)); assertFalse(match.spectatable(p1, p1));
-        assertTrue(match.spectatable(outside, p2)); assertTrue(match.spectatable(outside, h1)); assertFalse(match.spectatable(outside, p1));
         var restored = match(); restored.restore(match.snapshot());
-        assertTrue(restored.spectatable(p1, p2)); assertFalse(restored.spectatable(p1, h2));
+        for (UUID inactive : List.of(p1, outside)) {
+            assertNull(restored.teammateRole(inactive, p2));
+            assertNull(restored.teammateRole(p2, inactive));
+            assertFalse(restored.select(h1, inactive));
+            assertFalse(restored.select(inactive, p2));
+        }
+        assertTrue(restored.select(h1, p2));
     }
 }

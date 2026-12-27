@@ -70,19 +70,6 @@ public final class BingoBridge {
     public static String teamName(Object team) {
         return call(team, "getName", field(checker, "text"), false, false, false, null).toString();
     }
-    public static void selectSpectator(UUID player) {
-        requireLobby();
-        if (!mayJoin(player)) throw new IllegalStateException("没有选择观战的权限");
-        joinSpectator(player);
-        refreshRosters(); optionsChanged(); ManhuntRuntime.current().broadcast();
-    }
-    public static void joinSpectator(UUID player) {
-        Object handle = call(field(checker, "playerManager"), "getPlayer", player);
-        if (handle != null) call(teamService(), "joinSpectators", handle);
-    }
-    public static boolean selectedSpectator(UUID player) {
-        return available() && ((Set<?>) call(state(), "getPlayersSpectatingIds")).contains(player);
-    }
     public static void rememberParticipants() {
         var runtime = ManhuntRuntime.current(); if (runtime == null || !available()) return;
         if (!gameId().equals(runtime.data.participantsGame)) {
@@ -91,7 +78,7 @@ public final class BingoBridge {
         }
         Set<UUID> participants = new HashSet<>();
         for (Object team : teams()) participants.addAll(players(teamId(team)));
-        participants.removeIf(BingoBridge::selectedSpectator);
+        participants.removeAll((Set<?>) call(state(), "getPlayersSpectatingIds"));
         runtime.data.participantsGame = gameId(); runtime.data.participants = participants;
         runtime.data.participantsLocked = phase().equals("PLAYING"); runtime.save();
     }
@@ -134,7 +121,7 @@ public final class BingoBridge {
         if (hunters == 0 || prey == 0) return "猎人和猎物阵营都至少需要一名玩家（猎人：" + hunters + "，猎物：" + prey + "）";
         for (Object t : teams())
             if (!List.of(HUNTERS, PREY).contains(teamId(t)) && !((Collection<?>) call(t, "getPlayers")).isEmpty())
-                return "仅可加入红队（猎人）或蓝队（猎物），其他玩家请选择旁观";
+                return "猎人游戏仅支持红队（猎人）和蓝队（猎物），请重新选择阵营";
         return null;
     }
     public static String snapshotOptions() {

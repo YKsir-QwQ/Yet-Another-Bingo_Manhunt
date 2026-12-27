@@ -10,16 +10,7 @@
     "HunterHudPositionMixin",
     "CardOverlayMixin",
     "SealTooltipMixin",
-    "SealRefreshMixin",
-    "SpectatorInputMixin",
-    "SpectatorRotationMixin",
-    "SpectatorCameraPacketMixin",
-    "SpectatorHandStateMixin",
-    "SpectatorHandExtractionMixin",
-    "SpectatorHandRenderMixin",
-    "SpectatorHudMixin",
-    "SpectatorBackpackKeyMixin",
-    "SpectatorMenuMixin"
+    "SealRefreshMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -15,7 +15,7 @@ import org.joml.Vector2i;
 public final class BingoScreenActions {
     private final Object hud;
     private final IMutableScreenHelper helper;
-    private final IButton teleport, chest, spectate, backpack;
+    private final IButton teleport, chest;
     private int teleportCooldown = -1;
     public BingoScreenActions(Object hud) {
         this.hud = hud;
@@ -28,8 +28,6 @@ public final class BingoScreenActions {
             Minecraft.getInstance().gui.setScreen(null);
             ManhuntClient.send("open_team_chest", "unused", "");
         });
-        spectate = button(factory, "spectate.select", () -> Minecraft.getInstance().gui.setScreen(new TargetSelectionScreen(helper.getScreen(), true)));
-        backpack = button(factory, "spectator_backpack", () -> Minecraft.getInstance().gui.setScreen(new SpectatorBackpackScreen(helper.getScreen())));
     }
     private static IButton button(IButtonFactory factory, String key, Runnable click) {
         var textures = (IButtonFactory.ButtonTextures) BingoAccess.staticCall("me.jfenn.bingo.client.common.ConstantsKt", "getBUTTON_GAME_GENERIC");
@@ -39,13 +37,13 @@ public final class BingoScreenActions {
         return button;
     }
     public void install() {
-        helper.addButton(teleport); helper.addButton(chest); helper.addButton(spectate); helper.addButton(backpack);
+        helper.addButton(teleport); helper.addButton(chest);
         layout();
     }
     public void layout() {
         var view = ManhuntClient.view;
-        boolean inGame = view != null && "PLAYING".equals(view.phase()) && !(boolean) BingoAccess.field(hud, "isClosing");
-        boolean playing = inGame && BingoAccess.field(hud, "gameOver") == null;
+        boolean playing = view != null && "PLAYING".equals(view.phase()) && !(boolean) BingoAccess.field(hud, "isClosing")
+                && BingoAccess.field(hud, "gameOver") == null;
         visible(teleport, playing && view.teamTeleport() && view.teammates() != null && !view.teammates().isEmpty());
         int cooldown = view == null ? 0 : view.teamTeleportCooldownSeconds();
         if (cooldown > 0) teleport.setActive(false);
@@ -55,12 +53,10 @@ public final class BingoScreenActions {
                     .append(Component.translatable(cooldown > 0 ? "bingo_manhunt.team_tp.cooldown" : "bingo_manhunt.team_tp.cooldown_hint", cooldown))));
         }
         visible(chest, playing && view.chestAvailable());
-        visible(spectate, inGame && view.spectator());
-        visible(backpack, inGame && view.spectator() && SpectatorInventoryView.backpack());
         int x = (int) BingoAccess.field(hud, "sidebarX") + 12;
         int width = Math.max(24, (int) BingoAccess.field(hud, "sidebarWidth") - 24);
         int y = (int) BingoAccess.field(hud, "lastButtonY");
-        for (IButton button : List.of(spectate, backpack, chest, teleport)) {
+        for (IButton button : List.of(chest, teleport)) {
             if (!((ButtonImpl) button).getButton().visible) continue;
             y -= 24; button.setPosition(new Vector2i(x, y)); button.setSize(new Vector2i(width, 20));
         }

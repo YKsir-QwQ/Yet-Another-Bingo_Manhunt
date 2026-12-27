@@ -96,10 +96,6 @@ public final class ManhuntMatch {
         var living = livingPrey();
         return living.contains(source) && living.contains(target) ? Role.PREY : null;
     }
-    public boolean spectatable(UUID viewer, UUID target) {
-        if (viewer.equals(target) || (!hunters.contains(target) && !livingPrey().contains(target))) return false;
-        return !dead.contains(viewer) || (prey.contains(viewer) ? livingPrey().contains(target) : hunters.contains(target));
-    }
     public boolean completed(Role role, int slot) {
         check(slot); return (role == Role.HUNTER ? hunterCompleted : preyCompleted)[slot];
     }

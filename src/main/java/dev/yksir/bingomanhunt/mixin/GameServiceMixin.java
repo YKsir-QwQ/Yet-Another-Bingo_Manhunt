@@ -9,8 +9,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "me.jfenn.bingo.common.game.GameService", remap = false)
 public abstract class GameServiceMixin {
-    @ModifyVariable(method = "start", at = @At("HEAD"), argsOnly = true, ordinal = 1)
-    private boolean manhunt$allowUnchosenSpectators(boolean original) { return ManhuntSpawns.active() || original; }
     @Inject(method = "end", at = @At("HEAD"), cancellable = true)
     private void manhunt$timeout(@Coerce Object reason, CallbackInfo ci) {
         BingoBridge.resolveHardcoreTimeout(reason);

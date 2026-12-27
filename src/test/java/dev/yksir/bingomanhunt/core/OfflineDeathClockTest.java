@@ -11,9 +11,9 @@ final class OfflineDeathClockTest {
         assertEquals(Set.of(player), OfflineDeathClock.tick(ticks, Set.of(player), Set.of(), Set.of(), 5));
         assertTrue(OfflineDeathClock.tick(ticks, Set.of(player), Set.of(), Set.of(), 5).isEmpty());
     }
-    @Test void reconnectResetsGraceAndSpectatorsAndEliminatedPlayersAreExcluded() {
-        UUID player = UUID.randomUUID(), watcher = UUID.randomUUID(), dead = UUID.randomUUID();
-        Map<UUID, Long> ticks = new HashMap<>(Map.of(player, 5000L, watcher, 5999L, dead, 5999L));
+    @Test void reconnectResetsGraceAndExcludesNonparticipantsAndEliminatedPlayers() {
+        UUID player = UUID.randomUUID(), outsider = UUID.randomUUID(), dead = UUID.randomUUID();
+        Map<UUID, Long> ticks = new HashMap<>(Map.of(player, 5000L, outsider, 5999L, dead, 5999L));
         assertTrue(OfflineDeathClock.tick(ticks, Set.of(player, dead), Set.of(player), Set.of(dead), 5).isEmpty());
         assertTrue(ticks.isEmpty());
         assertTrue(OfflineDeathClock.tick(ticks, Set.of(player), Set.of(), Set.of(), 5).isEmpty());

@@ -2,7 +2,7 @@ package dev.yksir.bingomanhunt;
 
 import java.util.UUID;
 
-/** Applied before Bingo creates packets, including history and spectator card views. */
+/** Applied before Bingo creates history and card packets. */
 public final class BingoPrivacy {
     private BingoPrivacy() {}
     public static boolean prey(UUID player) {

@@ -17,12 +17,6 @@ public final class ManhuntClient implements ClientModInitializer {
     private static final Gson GSON = new Gson();
     private static final Map<String, String> pendingSettings = new LinkedHashMap<>();
     @Override public void onInitializeClient() {
-        SpectatorPreferences.load();
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> SpectatorPreferences.send());
-        ClientPlayNetworking.registerGlobalReceiver(ManhuntSpectatorInventoryPayload.TYPE, (packet, context) -> {
-            long received = System.nanoTime();
-            context.client().execute(() -> SpectatorInventoryView.receive(packet, received));
-        });
         net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
             if (ManhuntKeepItems.marked(stack) || ManhuntMod.TRACKER != null && ManhuntRuntime.isCompass(stack))
                 lines.add(Component.translatable("bingo_manhunt.starting_item.hint").withColor(0xaaaaaa));
@@ -41,13 +35,8 @@ public final class ManhuntClient implements ClientModInitializer {
                 }
             }
         }));
-        ClientPlayNetworking.registerGlobalReceiver(ManhuntCameraPayload.TYPE, (packet, context) -> {
-            long received = System.nanoTime();
-            context.client().execute(() -> SpectatorCameraSync.receive(packet, received));
-        });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { view = null; ManhuntRuntime.clientCompassSlot(9); pendingSettings.clear(); ManhuntCards.reset(); SpectatorCameraSync.reset(); });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { view = null; ManhuntRuntime.clientCompassSlot(9); pendingSettings.clear(); ManhuntCards.reset(); });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            SpectatorCameraSync.tick(client);
             if (pendingSettings.isEmpty() || client.getConnection() == null) return;
             JsonObject changes = new JsonObject(); pendingSettings.forEach(changes::addProperty); pendingSettings.clear();
             JsonObject request = new JsonObject(); request.addProperty("action", "configure"); request.add("changes", changes);
