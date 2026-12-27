@@ -20,12 +20,12 @@
     "modmenu": ["dev.yksir.bingomanhunt.client.ModMenuIntegration"]
   },
   "mixins": ["bingo_manhunt.mixins.json", {"config": "bingo_manhunt.client.mixins.json", "environment": "client"}],
-  "suggests": {"modmenu": ">=21.0.0", "yet_another_config_lib_v3": ">=3.9.7", "coords-hud": "1.2.8+mc26.1", "voicechat": ">=2.6"},
+  "suggests": {"modmenu": ">=21.0.0", "yet_another_config_lib_v3": ">=3.9.7", "coords-hud": ">=1.2.8", "voicechat": ">=2.6"},
   "depends": {
-    "fabricloader": ">=0.19.5",
-    "minecraft": "26.3",
+    "fabricloader": ">=${loader}",
+    "minecraft": "${minecraft}",
     "java": ">=25",
-    "fabric-api": ">=0.165.0+26.3",
-    "yet-another-minecraft-bingo": "2.15.1+mc26.3"
+    "fabric-api": ">=${fabricApi}",
+    "yet-another-minecraft-bingo": "${bingo}"
   }
 }

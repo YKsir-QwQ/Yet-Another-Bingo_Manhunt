@@ -40,7 +40,9 @@ final class StartingItemsTest {
         var starter = wrap(new ItemStack(Items.IRON_PICKAXE)); BingoStarterItems.mark(List.of(starter));
         var ordinary = wrap(new ItemStack(Items.IRON_PICKAXE));
         var tracker = (IItemStack) java.lang.reflect.Proxy.newProxyInstance(IItemStack.class.getClassLoader(), new Class<?>[]{IItemStack.class},
-                (p, method, args) -> method.getName().equals("hasCustomTag") ? false : net.minecraft.resources.Identifier.fromNamespaceAndPath("bingo_manhunt", "tracking_compass"));
+                (p, method, args) -> method.getName().equals("hasCustomTag") ? false
+                        : method.getReturnType() == String.class ? "bingo_manhunt:tracking_compass"
+                        : net.minecraft.resources.Identifier.fromNamespaceAndPath("bingo_manhunt", "tracking_compass"));
         var filtered = kotlin.sequences.SequencesKt.toList(BingoStarterItems.ordinaryItems(kotlin.sequences.SequencesKt.asSequence(List.of(starter, ordinary, tracker).iterator())));
         assertEquals(List.of(ordinary), filtered);
         var compass = new ItemStack(Items.COMPASS); ManhuntKeepItems.ignore(compass);

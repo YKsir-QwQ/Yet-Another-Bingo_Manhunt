@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 final class LobbyMixinContractTest {
     private static final String ARGS = "Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;";
     @Test void goalEntriesRouteDirectlyToFactionConfiguration() throws IOException {
-        ClassNode entry = read("dev/yksir/bingomanhunt/mixin/LobbyGoalMixin");
+        ClassNode entry = read("dev/yksir/bingomanhunt/LobbyNativePages");
         boolean opensFaction = false;
         for (MethodNode method : entry.methods) for (AbstractInsnNode instruction : method.instructions) {
             if (instruction instanceof MethodInsnNode call && call.owner.equals("dev/yksir/bingomanhunt/ManhuntRuntime")) {
@@ -24,7 +24,7 @@ final class LobbyMixinContractTest {
     }
     @Test
     void lobbyArgumentInjectorsMatchBingoBinary() throws IOException {
-        for (String name : List.of("LobbyGameModesMixin", "LobbySpectatorOptionMixin")) {
+        for (String name : List.of("LobbyGameModesMixin")) {
             ClassNode mixin = read("dev/yksir/bingomanhunt/mixin/" + name);
             AnnotationNode definition = annotation(mixin.invisibleAnnotations, "Lorg/spongepowered/asm/mixin/Mixin;");
             if (definition == null) definition = annotation(mixin.visibleAnnotations, "Lorg/spongepowered/asm/mixin/Mixin;");

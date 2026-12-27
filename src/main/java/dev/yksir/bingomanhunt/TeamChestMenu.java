@@ -17,7 +17,7 @@ public final class TeamChestMenu extends AbstractContainerMenu {
         this.usable = usable; this.valid = valid;
         for (int i = 0; i < 27; i++) {
             final boolean unlocked = i < usable;
-            addSlot(new Slot(inventory, i, 8 + i % 9 * 18, 18 + i / 9 * 18) {
+            addSlot(new TeamChestSlot(inventory, i, 8 + i % 9 * 18, 18 + i / 9 * 18) {
                 @Override public boolean mayPlace(ItemStack stack) { return unlocked; }
                 @Override public boolean mayPickup(Player player) { return unlocked; }
             });

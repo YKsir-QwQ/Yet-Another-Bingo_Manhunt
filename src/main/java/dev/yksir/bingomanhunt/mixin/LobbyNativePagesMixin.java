@@ -8,6 +8,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class LobbyNativePagesMixin {
     @Inject(method = "createRootPage$lambda$0", at = @At("RETURN"))
     private static void manhunt$pages(Vector3d origin, @Coerce Object options, @Coerce Object game, @Coerce Object state, @Coerce Object component, CallbackInfoReturnable<Object> cir) {
-        LobbyNativePages.register(component, origin);
+        LobbyNativePages.register(component, origin, options, game, state);
     }
 }

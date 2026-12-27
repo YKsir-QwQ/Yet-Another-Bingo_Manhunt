@@ -3,6 +3,14 @@ package dev.yksir.bingomanhunt;
 import com.google.gson.Gson;
 import java.util.*;
 import java.util.function.*;
+import me.jfenn.bingo.common.card.CardService;
+import me.jfenn.bingo.common.config.BingoConfig;
+import me.jfenn.bingo.common.menu.*;
+import me.jfenn.bingo.common.options.OptionsService;
+import me.jfenn.bingo.common.state.BingoState;
+import me.jfenn.bingo.generated.StringKey;
+import me.jfenn.bingo.platform.IEntityManager;
+import me.jfenn.bingo.platform.IPlayerManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -13,30 +21,87 @@ import static dev.yksir.bingomanhunt.BingoAccess.*;
 public final class LobbyNativePages {
     private static final Gson GSON = new Gson();
     private LobbyNativePages() {}
-    public static void register(Object component, Vector3d origin) {
+    public static void register(Object component, Vector3d origin, Object options, Object game, Object state) {
         try {
-            NativeLobbyUi.branchWhole(component, () -> ManhuntSpawns.active() && !runtime().lobbyTab.equals("root"), replacement -> {
+            NativeLobbyUi.branchWhole(component, ManhuntSpawns::active, replacement -> {
                 Map<String, Object> pages = new LinkedHashMap<>();
+                var home = (MenuComponent) NativeLobbyUi.child(replacement);
+                root(home, origin, (OptionsService) options, game);
+                pages.put("root", home);
+                pages.put("options", new MatchOptions(home, origin, (OptionsService) options, (BingoState) state));
                 for (String role : List.of("hunter", "prey")) {
                     Object settings = NativeLobbyUi.child(replacement), tiers = NativeLobbyUi.child(replacement), cards = NativeLobbyUi.child(replacement);
                     settings(settings, origin, role); tiers(tiers, origin, role); cards(cards, origin, role);
                     pages.put(role, settings); pages.put(role + "_tiers", tiers); pages.put(role + "_cards", cards);
                 }
-                NativeLobbyUi.switchChildren(replacement, () -> pages.getOrDefault(runtime().lobbyTab, pages.get("hunter")), pages.values());
+                NativeLobbyUi.switchChildren(replacement, () -> pages.getOrDefault(runtime().lobbyTab, home), pages.values());
             });
         } catch (RuntimeException e) { ManhuntMod.LOG.error("Could not create native Manhunt settings pages; preserving Bingo controls", e); }
     }
     private static ManhuntRuntime runtime() { return ManhuntRuntime.current(); }
-    private static void button(Object page, Vector3d origin, double x, double y, double width, Supplier<Component> label, BooleanSupplier selected, Consumer<ServerPlayer> action) {
-        NativeLobbyUi.button(page, new Vector3d(origin).add(x, y, 0), width, 0.42, label, selected, false,
-                handle -> action.accept(NativeLobbyUi.player(handle)));
-    }
     private static Component text(String key) { return Component.translatable("bingo_manhunt." + key); }
     private static void action(Object page, Vector3d origin, double x, double y, double width, String key, Consumer<ServerPlayer> click) {
         NativeLobbyUi.action(page, new Vector3d(origin).add(x, y, 0), width, 0.4, null, () -> text(key), false,
                 handle -> click.accept(NativeLobbyUi.player(handle)), List::of, NativeLobbyUi.NATIVE_TEXT_SCALE);
     }
     private static String configuredGoal(String role) { return role.equals("hunter") ? runtime().data.hunterGoal : runtime().data.preyGoal; }
+
+    // Both faction cards share a baseline with the clock and start button.
+    // Only the two join buttons bypass the usual Bingo configuration permission.
+    private static final double COLUMN = 2.5;
+    static void root(MenuComponent page, Vector3d origin, OptionsService options, Object game) {
+        faction(page, new Vector3d(origin).add(-2.65, 0, 0), "hunter");
+        faction(page, new Vector3d(origin).add(2.65, 0, 0), "prey");
+        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -.5, 0), COLUMN, text("mode"));
+        TimerKt.registerTimer(page, new Vector3d(origin).add(0, -1.3, 0), COLUMN, options);
+        NativeLobbyUi.action(page, new Vector3d(origin).add(0, -1.95, 0), COLUMN, .55, null,
+                () -> Component.translatable(StringKey.OptionsStart.getKey()), NativeLobbyUi.Access.START, player -> {
+                    call(options, "broadcastHotbarMessage", player, page.getText().string(StringKey.CommandStartSuccess));
+                    call(game, "start", false, call(player, "isSneaking"));
+                }, () -> List.of(text("mode.description")), .88f);
+        action(page, origin, 0, -2.45, COLUMN, "lobby.options", player -> runtime().openOptions(player, "options"));
+        action(page, origin, 0, -2.95, COLUMN, "lobby.back_to_bingo", player -> runtime().setEnabled(false));
+    }
+    private static void faction(MenuComponent page, Vector3d origin, String role) {
+        boolean hunter = role.equals("hunter");
+        String team = hunter ? BingoBridge.HUNTERS : BingoBridge.PREY;
+        NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -.5, 0), COLUMN, .3,
+                hunter ? "minecraft:red_concrete" : "minecraft:blue_concrete");
+        NativeLobbyUi.label(page, new Vector3d(origin).add(0, -.45, 0),
+                () -> Component.translatable("bingo_manhunt." + role + "_count",
+                        BingoBridge.available() ? BingoBridge.players(team).size() : 0), .7f);
+        NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -1.30, 0), COLUMN, .7);
+        NativeLobbyUi.label(page, new Vector3d(origin).add(0, -.90, 0), () -> {
+            var data = runtime().data;
+            return Component.translatable("bingo_manhunt.lobby.goal", hunter ? data.hunterCards : data.preyCards,
+                    ManhuntUiText.goalLabel(configuredGoal(role)));
+        }, .55f);
+        NativeLobbyUi.label(page, new Vector3d(origin).add(0, -1.19, 0), () -> {
+            var data = runtime().data;
+            var difficulty = (hunter ? data.hunterCounts : data.preyCounts) != null ? text("custom")
+                    : Component.translatable("bingo.card_difficulty." + (hunter ? data.hunterDifficulty : data.preyDifficulty));
+            return Component.translatable("bingo_manhunt.difficulty", difficulty).withColor(0xcccccc);
+        }, .55f);
+        NativeLobbyUi.action(page, new Vector3d(origin).add(0, -1.95, 0), COLUMN, .55, null,
+                () -> text("join_" + role).copy().withColor(hunter ? 0xff7777 : 0x80caff), true,
+                player -> runtime().join(NativeLobbyUi.player(player), role), () -> List.of(text(role + "_goal.hint")), .8f);
+        action(page, origin, 0, -2.45, COLUMN, role + "_config", player -> runtime().openOptions(player, role));
+    }
+
+    /** Only this child substitutes the two Bingo controls that conflict with Manhunt. */
+    public static final class MatchOptions extends MenuComponent {
+        MatchOptions(MenuComponent parent, Vector3d origin, OptionsService options, BingoState state) {
+            super(parent.getKoinScope());
+            NativeLobbyUi.back(this, origin, player -> runtime().openOptions(NativeLobbyUi.player(player)));
+            GameModesKt.registerGameModes(this, new Vector3d(origin).add(-2.35, 0, 0), state, options);
+            LobbyFeatures.register(this, new Vector3d(origin).add(.25, 0, 0), options);
+            WinConditionKt.registerWinCondition(this, new Vector3d(origin).add(2.85, -.1, 0), COLUMN, options);
+            CardRerollKt.registerCardReroll(this, new Vector3d(origin).add(2.85, -2.6, 0), COLUMN, .4,
+                    state, service(BingoConfig.class), options, service(CardService.class),
+                    service(IPlayerManager.class), service(IEntityManager.class));
+        }
+        private <T> T service(Class<T> type) { return type.cast(NativeLobbyUi.service(this, type.getName())); }
+    }
     private static void settings(Object page, Vector3d origin, String role) {
         boolean hunter = role.equals("hunter");
         NativeLobbyUi.back(page, origin, p -> runtime().openOptions(NativeLobbyUi.player(p)));

@@ -600,6 +600,8 @@ public final class ManhuntRenderProbe implements ModInitializer {
                 System.out.println("MANHUNT_YACL_CONFIG_OK");
                 nativeActions(); cardSelection(); render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
             } else System.out.println("MANHUNT_SERVER_PROBE_COMPLETE");
+            // End the temporary test process before Minecraft opens a window or starts a world.
+            if ("1".equals(System.getenv("MANHUNT_PROBE_ONLY"))) System.exit(0);
         } catch (Throwable error) { throw new RuntimeException("Manhunt render probe failed", error); }
     }
 }

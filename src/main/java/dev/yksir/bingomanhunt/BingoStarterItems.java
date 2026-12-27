@@ -19,7 +19,7 @@ public final class BingoStarterItems {
     }
     public static Sequence<IItemStack> ordinaryItems(Sequence<IItemStack> stacks) {
         return SequencesKt.filter(stacks, stack -> !stack.hasCustomTag("bingo_ignore")
-                && !trackerObjective(stack.getIdentifier().toString()));
+                && !trackerObjective(BingoAccess.call(stack, "getIdentifier").toString()));
     }
     public static void mark(java.util.List<? extends IItemStack> stacks) {
         for (IItemStack stack : stacks) if (!stack.isEmpty()) {

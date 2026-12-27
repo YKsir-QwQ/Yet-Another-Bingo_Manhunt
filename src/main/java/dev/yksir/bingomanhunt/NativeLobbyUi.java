@@ -2,12 +2,12 @@ package dev.yksir.bingomanhunt;
 
 import java.lang.reflect.*;
 import java.util.function.*;
+import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import org.joml.Vector3d;
 import org.joml.Matrix4f;
-import me.jfenn.bingo.common.menu.MenuComponent;
 import me.jfenn.bingo.common.menu.*;
 import me.jfenn.bingo.platform.EntityType;
 import me.jfenn.bingo.platform.IDisplayEntity;
@@ -18,6 +18,7 @@ import me.jfenn.bingo.platform.text.IText;
 public final class NativeLobbyUi {
     public static final float NATIVE_TEXT_SCALE = 0.7f;
     private static final String MENU = "me.jfenn.bingo.common.menu.";
+    enum Access { CONFIGURE, START, JOIN, PREVIEW, ELYTRA, NIGHT_VISION, PVP }
     private NativeLobbyUi() {}
     public static Object text(Component component) {
         return BingoAccess.construct("me.jfenn.bingo.impl.TextImpl", new Class<?>[]{MutableComponent.class}, component.copy());
@@ -34,38 +35,35 @@ public final class NativeLobbyUi {
     public static void button(Object component, Vector3d position, double width, double height,
                               Supplier<Component> label, BooleanSupplier active, boolean publicButton, Consumer<Object> click,
                               Supplier<java.util.List<Component>> tooltip, float textScale) {
-        tile(component, position, width, height, label, active, publicButton, click, tooltip, textScale, null, null);
+        tile(component, position, width, height, label, active, publicButton ? Access.JOIN : Access.CONFIGURE, click, tooltip, textScale, null, null);
     }
     private static void tile(Object component, Vector3d position, double width, double height,
-                             Supplier<Component> label, BooleanSupplier active, boolean publicButton, Consumer<Object> click,
+                             Supplier<Component> label, BooleanSupplier active, Access access, Consumer<Object> click,
                              Supplier<java.util.List<Component>> tooltip, float textScale, String icon, IDisplayEntity.Brightness brightness) {
         if (textScale == 0) textScale = LobbyLayout.TEXT_SCALE;
-        Object labelProperty = BingoAccess.call(component, "computedProperty", function0(() -> text(label.get())));
-        Object activeProperty = active == null ? new ConstantProperty<>(false) : BingoAccess.call(component, "computedProperty", function0(active::getAsBoolean));
-        Object tooltipProperty = BingoAccess.call(component, "computedProperty", function0(() -> tooltip.get().stream().map(NativeLobbyUi::text).toList()));
-        Object callback = function1(player -> {
+        var page = (MenuComponent) component;
+        Property<IText> labelProperty = page.computedProperty(() -> (IText) text(label.get()));
+        Property<Boolean> activeProperty = active == null ? new ConstantProperty<>(false) : page.computedProperty(active::getAsBoolean);
+        Property<List<IText>> tooltipProperty = page.computedProperty(() -> tooltip.get().stream().map(c -> (IText) text(c)).toList());
+        LobbyControls.tile(page, position, icon, (IText) text(label.get()), labelProperty, textScale,
+                tooltipProperty, activeProperty, brightness, width, height, access, player -> {
             try { click.accept(player); }
             catch (RuntimeException e) {
                 ServerPlayer target = player(player);
                 if (target != null) target.sendSystemMessage(Component.literal("无法修改猎人游戏选项：" + e.getMessage()));
                 ManhuntMod.LOG.error("Manhunt lobby option failed", e);
             }
-            return BingoAccess.singleton("kotlin.Unit");
+            return kotlin.Unit.INSTANCE;
         });
-        Object permission = publicButton ? function1(player -> true) : null;
-        int defaults = (1 << 8) | (brightness == null ? 1 << 9 : 0) | (publicButton ? 0 : 1 << 12);
-        invoke(MENU + "ButtonKt", "registerTileButton$default", new Class<?>[]{type(MENU + "MenuComponent"), Vector3d.class,
-                        String.class, type("me.jfenn.bingo.platform.text.IText"), type(MENU + "Property"), float.class,
-                        java.util.List.class, type(MENU + "Property"), type(MENU + "Property"), String.class,
-                        type("me.jfenn.bingo.platform.IDisplayEntity$Brightness"), double.class, double.class,
-                        type("kotlin.jvm.functions.Function1"), type("kotlin.jvm.functions.Function1"), int.class, Object.class},
-                component, position, icon, text(label.get()), labelProperty, textScale, null, tooltipProperty, activeProperty, null, brightness,
-                width, height, permission, callback, defaults, null);
     }
     /** Match Bingo's reset/defaults and other secondary action buttons. */
     public static void action(Object page, Vector3d position, double width, double height, String icon,
                               Supplier<Component> label, boolean publicButton, Consumer<Object> click, Supplier<java.util.List<Component>> tooltip, float scale) {
-        tile(page, position, width, height, label, null, publicButton, click, tooltip, scale, icon, new IDisplayEntity.Brightness(0, 8));
+        action(page, position, width, height, icon, label, publicButton ? Access.JOIN : Access.CONFIGURE, click, tooltip, scale);
+    }
+    static void action(Object page, Vector3d position, double width, double height, String icon,
+                       Supplier<Component> label, Access access, Consumer<Object> click, Supplier<List<Component>> tooltip, float scale) {
+        tile(page, position, width, height, label, null, access, click, tooltip, scale, icon, new IDisplayEntity.Brightness(0, 8));
     }
     public static void back(Object page, Vector3d origin, Consumer<Object> click) {
         action(page, new Vector3d(origin).add(-4.1, -2.6, 0), 0.8, 2.4, null,
@@ -73,16 +71,16 @@ public final class NativeLobbyUi {
     }
     public static void number(Object page, Vector3d position, double width, IntSupplier value, int minimum, IntSupplier maximum,
                               IntFunction<Component> format, IntConsumer change) {
-        NumberInputKt.registerNumberInput((MenuComponent) page, position, width, 0.3,
+        LobbyControls.number((MenuComponent) page, position, width,
                 new DelegatedProperty<>(value::getAsInt, n -> { change.accept(n); return kotlin.Unit.INSTANCE; }),
-                new ConstantProperty<>(minimum), new DelegatedProperty<>(maximum::getAsInt, n -> kotlin.Unit.INSTANCE), 1,
-                n -> (IText) text(format.apply(n)), null, () -> true, "-", "+", (player, n) -> kotlin.Unit.INSTANCE);
+                new ConstantProperty<>(minimum), new DelegatedProperty<>(maximum::getAsInt, n -> kotlin.Unit.INSTANCE),
+                n -> (IText) text(format.apply(n)));
     }
     public static void radio(Object page, Vector3d origin, double width, double height, Component title,
                              java.util.List<Component> options, IntSupplier selected, IntConsumer change) {
-        RadioMenuKt.registerRadioMenu((MenuComponent) page, origin, width, height, (IText) text(title),
-                options.stream().map(c -> (IText) text(c)).toList(), java.util.List.of(), Math.max(1, Math.min(3, options.size())),
-                new DelegatedProperty<>(selected::getAsInt, i -> { change.accept(i); return kotlin.Unit.INSTANCE; }), (player, i) -> kotlin.Unit.INSTANCE);
+        LobbyControls.radio((MenuComponent) page, origin, width, height, (IText) text(title),
+                options.stream().map(c -> (IText) text(c)).toList(),
+                new DelegatedProperty<>(selected::getAsInt, i -> { change.accept(i); return kotlin.Unit.INSTANCE; }));
     }
     public static void label(Object page, Vector3d position, Supplier<Component> label, float scale) {
         ((MenuComponent) page).registerEntity(EntityType.Companion.getTEXT_DISPLAY(), display -> {
@@ -93,8 +91,11 @@ public final class NativeLobbyUi {
         });
     }
     public static void panel(Object page, Vector3d position, double width, double height) {
+        panel(page, position, width, height, "minecraft:gray_concrete");
+    }
+    public static void panel(Object page, Vector3d position, double width, double height, String block) {
         ((MenuComponent) page).registerEntity(EntityType.Companion.getBLOCK_DISPLAY(), display -> {
-            display.setPos(new Vector3d(position).add(-width / 2, 0, -0.051)); display.setBlockIdentifier("minecraft:gray_concrete");
+            display.setPos(new Vector3d(position).add(-width / 2, 0, -0.051)); display.setBlockIdentifier(block);
             display.setBrightness(new IDisplayEntity.Brightness(0, 8)); display.setTransformation(new Matrix4f().scale((float) width, (float) height, 0.05f));
             return kotlin.Unit.INSTANCE;
         });
@@ -116,68 +117,30 @@ public final class NativeLobbyUi {
     public static void textOnlyButton(Object component, Vector3d position, double width, double height,
                                      Supplier<Component> label, BooleanSupplier active, Consumer<Object> click,
                                      Supplier<java.util.List<Component>> tooltip, float textScale) {
+        textOnlyButton(component, position, width, height, label, active, click, tooltip, textScale, Access.CONFIGURE);
+    }
+    @SuppressWarnings("unchecked")
+    static void textOnlyButton(Object component, Vector3d position, double width, double height,
+                               Supplier<Component> label, BooleanSupplier active, Consumer<Object> click,
+                               Supplier<List<Component>> tooltip, float textScale, Access access) {
         int start = entityCount(component);
-        button(component, position, width, height, label, active, false, click, tooltip, textScale);
+        tile(component, position, width, height, label, active, access, click, tooltip, textScale, null, null);
         var entities = (java.util.List<Object>) BingoAccess.field(component, "entities");
         // Pinned Bingo registerTileButton creates interaction, background, two toggle glyphs, then caption.
         if (entities.size() - start != 5) throw new IllegalStateException("Unsupported Bingo text button structure");
         entities.subList(start + 2, start + 4).clear();
     }
-    public static void iconButton(Object component, Vector3d position, String icon, Component label, Component hint,
-                                  BooleanSupplier active, Consumer<Object> click) {
-        Object activeProperty = BingoAccess.call(component, "computedProperty", function0(active::getAsBoolean));
-        Object labelProperty = BingoAccess.call(component, "computedProperty", function0(() -> text(label)));
-        Object callback = function1(player -> {
-            try { click.accept(player); }
-            catch (RuntimeException e) {
-                ServerPlayer target = player(player);
-                if (target != null) target.sendSystemMessage(Component.literal("无法修改猎人游戏选项：" + e.getMessage()));
-                ManhuntMod.LOG.error("Manhunt lobby option failed", e);
-            }
-            return BingoAccess.singleton("kotlin.Unit");
-        });
-        invoke(MENU + "ButtonKt", "registerIconButton$default", new Class<?>[]{type(MENU + "MenuComponent"), Vector3d.class,
-                String.class, type("me.jfenn.bingo.platform.text.IText"), type(MENU + "Property"), java.util.List.class,
-                type(MENU + "Property"), double.class, double.class, type("kotlin.jvm.functions.Function1"),
-                type("kotlin.jvm.functions.Function1"), int.class, Object.class},
-                component, position, icon.equals("𖦹") ? "" : icon, text(label), labelProperty,
-                java.util.List.of(text(label.copy().withColor(0x55ff55)), text(hint)), activeProperty,
-                1.2, 0.7, null, callback, 1 << 8, null);
-        if (icon.equals("𖦹")) ((MenuComponent) component).registerEntity(EntityType.Companion.getTEXT_DISPLAY(), display -> {
-            display.setPos(new Vector3d(position).add(0, 0.2, 0));
-            display.setPitch(0); display.setYaw(0);
-            display.setValue((IText) text(ManhuntUiText.dizzyGlyph().withColor(active.getAsBoolean() ? 0 : 0xaaaaaa)));
-            display.setBillboard(ITextDisplayEntity.Billboard.FIXED);
-            display.setAlignment(ITextDisplayEntity.TextAlignment.CENTER);
-            display.setBackground(0); display.setTransformation(new Matrix4f().scale(1.6f));
-            return kotlin.Unit.INSTANCE;
-        });
-    }
-    @SuppressWarnings("unchecked")
-    public static int entityCount(Object component) { return ((java.util.List<?>) BingoAccess.field(component, "entities")).size(); }
+    private static int entityCount(Object component) { return ((java.util.List<?>) BingoAccess.field(component, "entities")).size(); }
     /** Preserve the original controls in a child, and switch children without reconstructing the lobby. */
     @SuppressWarnings("unchecked")
-    public static void branch(Object parent, int from, BooleanSupplier useReplacement, Consumer<Object> build) {
-        branch(parent, from, useReplacement, build, false);
-    }
     public static void branchWhole(Object parent, BooleanSupplier useReplacement, Consumer<Object> build) {
-        branch(parent, 0, useReplacement, build, true);
-    }
-    @SuppressWarnings("unchecked")
-    private static void branch(Object parent, int from, BooleanSupplier useReplacement, Consumer<Object> build, boolean moveListeners) {
-        Object original, replacement;
-        try {
-            Object scope = BingoAccess.call(parent, "getKoinScope");
-            var constructor = type(MENU + "MenuComponent").getConstructors()[0];
-            original = constructor.newInstance(scope); replacement = constructor.newInstance(scope);
-        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        Object original = child(parent), replacement = child(parent);
         // Build first: a failed add-on control must leave the original entity list intact.
         build.accept(replacement);
         var entities = (java.util.List<Object>) BingoAccess.field(parent, "entities");
-        var transferred = new java.util.ArrayList<>(entities.subList(from, entities.size()));
-        ((java.util.List<Object>) BingoAccess.field(original, "entities")).addAll(transferred);
-        entities.subList(from, entities.size()).clear();
-        if (moveListeners) for (String getter : java.util.List.of("getOnTick", "getOnUpdate", "getOnDespawn")) {
+        ((List<Object>) BingoAccess.field(original, "entities")).addAll(entities);
+        entities.clear();
+        for (String getter : java.util.List.of("getOnTick", "getOnUpdate", "getOnDespawn")) {
             var oldCallbacks = (java.util.List<Object>) BingoAccess.field(BingoAccess.call(parent, getter), "listeners");
             var callbacks = (java.util.List<Object>) BingoAccess.field(BingoAccess.call(original, getter), "listeners");
             callbacks.addAll(oldCallbacks); oldCallbacks.clear();
@@ -185,8 +148,7 @@ public final class NativeLobbyUi {
         switchChildren(parent, () -> useReplacement.getAsBoolean() ? replacement : original, java.util.List.of(original, replacement));
     }
     public static Object child(Object parent) {
-        try { return type(MENU + "MenuComponent").getConstructors()[0].newInstance(BingoAccess.call(parent, "getKoinScope")); }
-        catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+        return new MenuComponent(((MenuComponent) parent).getKoinScope());
     }
     public static void switchChildren(Object parent, Supplier<Object> choose, java.util.Collection<Object> children) {
         Object[] selected = {null};

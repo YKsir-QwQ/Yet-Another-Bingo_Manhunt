@@ -4,7 +4,7 @@ import java.lang.reflect.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Isolates Bingo 2.15.1's Kotlin-internal, name-mangled JVM methods. Fail loudly on API drift. */
+/** Isolates Bingo's Kotlin-internal, name-mangled JVM methods. Fail loudly on API drift. */
 public final class BingoAccess {
     private BingoAccess() {}
     private record MethodKey(Class<?> type, String name) {}
@@ -22,7 +22,7 @@ public final class BingoAccess {
             var methods = new ArrayList<Method>();
             for (Method m : target.getClass().getMethods())
                 if (m.getName().equals(name) || m.getName().startsWith(name + "$") || m.getName().startsWith(name + "-")) methods.add(m);
-            for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass())
+            for (Class<?> c = target.getClass(); c != null && c != Object.class; c = c.getSuperclass())
                 for (Method m : c.getDeclaredMethods())
                     if (m.getName().equals(name) || m.getName().startsWith(name + "$") || m.getName().startsWith(name + "-")) {
                         m.setAccessible(true); if (!methods.contains(m)) methods.add(m);

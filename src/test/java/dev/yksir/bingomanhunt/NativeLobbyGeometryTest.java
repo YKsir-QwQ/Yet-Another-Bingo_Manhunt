@@ -3,6 +3,8 @@ package dev.yksir.bingomanhunt;
 import java.lang.reflect.*;
 import java.util.*;
 import kotlin.jvm.internal.Reflection;
+import me.jfenn.bingo.common.menu.MenuComponent;
+import me.jfenn.bingo.common.options.OptionsService;
 import me.jfenn.bingo.platform.*;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
@@ -60,7 +62,20 @@ final class NativeLobbyGeometryTest {
         var logger = LoggerFactory.getLogger("lobby-geometry-test");
         Object text = Class.forName("me.jfenn.bingo.common.text.TextProvider").getConstructors()[0].newInstance(logger, factory);
         bind("me.jfenn.bingo.common.text.TextProvider", text); bind("org.slf4j.Logger", logger);
-        for (String api : List.of("me.jfenn.bingo.platform.event.IEventBus", "me.jfenn.bingo.platform.IPlayerManager", "me.jfenn.bingo.platform.IExecutors", "me.jfenn.bingo.integrations.permissions.IPermissionsApi")) bind(api, emptyProxy(api));
+        for (String api : List.of("me.jfenn.bingo.platform.event.IEventBus", "me.jfenn.bingo.platform.IPlayerManager", "me.jfenn.bingo.platform.IExecutors")) bind(api, emptyProxy(api));
+        if (LobbyControls.PERMISSION.contains("IPermissionNode")) {
+            String name = "me.jfenn.bingo.common.Permissions";
+            Object permissions = allocate(name);
+            for (var node : permissions.getClass().getDeclaredFields()) {
+                if (!node.getType().getSimpleName().equals("IPermissionNode")) continue;
+                node.setAccessible(true);
+                node.set(permissions, emptyProxy(node.getType().getName()));
+            }
+            bind(name, permissions);
+        } else {
+            String api = "me.jfenn.bingo.integrations.permissions.IPermissionsApi";
+            bind(api, emptyProxy(api));
+        }
         for (String api : List.of("me.jfenn.bingo.common.event.InteractionEntityEvents", "me.jfenn.bingo.common.menu.tooltips.TooltipState")) bind(api, allocate(api));
         bind("net.minecraft.server.MinecraftServer", allocate("net.minecraft.server.dedicated.DedicatedServer"));
     }
@@ -83,6 +98,34 @@ final class NativeLobbyGeometryTest {
         }
         return result;
     }
+    @Test void manhuntHomeHasSymmetricTeamsAndOnlyNineInteractiveControls() throws Exception {
+        var page = (MenuComponent) page();
+        Object service = allocate("me.jfenn.bingo.common.options.OptionsService");
+        var options = service.getClass().getDeclaredField("options");
+        options.setAccessible(true);
+        options.set(service, Class.forName("me.jfenn.bingo.common.options.BingoOptions").getConstructor().newInstance());
+        var origin = new Vector3d();
+        LobbyNativePages.root(page, origin, (OptionsService) service, new Object());
+        assertEquals(new Vector3d(), origin);
+        var entities = entities(page);
+        var blocks = entities.stream().filter(e -> e.containsKey("BlockIdentifier") && !"minecraft:air".equals(e.get("BlockIdentifier"))).toList();
+        assertEquals(9, entities.stream().filter(e -> e.containsKey("Width")).count(),
+                "Two join, two configure, +/- time, start, options, exit");
+        assertEquals(1, blocks.stream().filter(e -> "minecraft:red_concrete".equals(e.get("BlockIdentifier"))).count());
+        assertEquals(1, blocks.stream().filter(e -> "minecraft:blue_concrete".equals(e.get("BlockIdentifier"))).count());
+        for (var block : blocks) {
+            var pos = (Vector3d) block.get("Pos");
+            var size = (Matrix4f) block.get("Transformation");
+            assertTrue(pos.x >= -3.91 && pos.x + size.m00() <= 3.91);
+            assertTrue(pos.y >= -2.96 && pos.y + size.m11() <= -.19);
+            if (Math.abs(pos.x + size.m00() / 2) < 1.3) continue;
+            assertTrue(blocks.stream().anyMatch(other -> {
+                var p = (Vector3d) other.get("Pos");
+                return Math.abs(p.x + pos.x + size.m00()) < .0001 && Math.abs(p.y - pos.y) < .0001
+                        && other.get("Transformation").equals(size);
+            }), "Every faction control must have a matching control on the other side");
+        }
+    }
     @Test void bothFactionSettingsKeepAlignedHeadersCompactBoundsAndTheNativeBackButton() throws Exception {
         for (String role : List.of("hunter", "prey")) {
             Object page = page(); var method = LobbyNativePages.class.getDeclaredMethod("settings", Object.class, Vector3d.class, String.class); method.setAccessible(true); method.invoke(null, page, new Vector3d(), role);
@@ -98,9 +141,9 @@ final class NativeLobbyGeometryTest {
             assertTrue(blocks.stream().anyMatch(e -> { var size = (Matrix4f)e.get("Transformation"); return Math.abs(size.m00() - .8) < .00001 && Math.abs(size.m11() - 2.4) < .00001; }), "Missing native tall back button");
         }
     }
-    @Test void spectatorActionMatchesTheNativeSecondaryActionScaleAndBrightness() throws Exception {
+    @Test void returnToBingoUsesTheNativeSecondaryActionScaleAndBrightness() throws Exception {
         Object page = page();
-        NativeLobbyUi.action(page, new Vector3d(), 1.6, .4, null, () -> Component.literal("进入观战"), true, p -> {}, List::of, NativeLobbyUi.NATIVE_TEXT_SCALE);
+        NativeLobbyUi.action(page, new Vector3d(), 2.5, .4, null, () -> Component.translatable("bingo_manhunt.lobby.back_to_bingo"), false, p -> {}, List::of, NativeLobbyUi.NATIVE_TEXT_SCALE);
         var entities = entities(page);
         assertEquals(3, entities.size(), "Secondary actions have no toggle diamonds");
         var text = entities.stream().filter(e -> e.containsKey("Value")).findFirst().orElseThrow();

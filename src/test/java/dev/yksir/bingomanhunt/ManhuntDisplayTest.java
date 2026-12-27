@@ -51,7 +51,7 @@ final class ManhuntDisplayTest {
         for (int i = 0; i < 9; i++) for (int j = i + 1; j < 9; j++) {
             var a = LobbyFeatures.position(origin, i); var b = LobbyFeatures.position(origin, j);
             double halfWidths = (i == 8 ? 1.25 : 0.6) + (j == 8 ? 1.25 : 0.6);
-            assertTrue(Math.abs(a.x - b.x) >= halfWidths || Math.abs(a.y - b.y) >= 0.43);
+            assertTrue(Math.abs(a.x - b.x) >= halfWidths || Math.abs(a.y - b.y) >= LobbyFeatures.HEIGHT);
         }
         assertEquals(origin, new org.joml.Vector3d(30, 70, 12));
     }

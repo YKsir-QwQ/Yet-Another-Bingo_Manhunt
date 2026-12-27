@@ -20,7 +20,7 @@ public abstract class GoalOptionsMixin {
         BingoBridge.syncGoal(card);
         var runtime = ManhuntRuntime.current(); if (runtime != null) runtime.rememberRules();
     }
-    @Inject(method = {"setWinConditionInternal", "toggleCardMode", "toggleKeepInventory", "togglePreviewCard",
+    @Inject(method = {"setWinConditionInternal", BingoVersion.CARD_MODE, "toggleKeepInventory", "togglePreviewCard",
             "toggleElytra", "toggleNightVision", "togglePvp", "toggleUnlockRecipes", "setTimeLimit", "setCardFilter"}, at = @At("RETURN"))
     private void manhunt$remember(CallbackInfo ci) {
         var runtime = ManhuntRuntime.current(); if (runtime != null) runtime.rememberRules();

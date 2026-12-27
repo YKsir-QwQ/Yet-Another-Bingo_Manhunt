@@ -29,8 +29,9 @@ final class BingoLobbyIntegrationTest {
         state = decode("me.jfenn.bingo.common.state.BingoState", "{\"options\":{},\"isLobbyMode\":true}");
         call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PREGAME"));
         options = call(state, "getOptions");
-        list(state, "getCards").add(card(UUID.randomUUID(), list(options, "getCards").getFirst()));
-        list(state, "getCards").add(card(UUID.randomUUID(), list(options, "getCards").getFirst()));
+        Object defaults = BingoCards.options(options).getFirst();
+        addCard(card(UUID.randomUUID(), defaults));
+        addCard(card(UUID.randomUUID(), defaults));
         Object text = proxy("me.jfenn.bingo.platform.text.IText", (p, m, a) -> m.getReturnType().isInstance(p) ? p : null);
         Object textFactory = proxy("me.jfenn.bingo.platform.text.ITextFactory", (p, m, a) -> text);
         Object provider = make("me.jfenn.bingo.common.text.TextProvider", LoggerFactory.getLogger("bingo-test"), textFactory);
@@ -58,9 +59,42 @@ final class BingoLobbyIntegrationTest {
         Object eventBus = proxy("me.jfenn.bingo.platform.event.IEventBus", (p, m, a) -> null);
         service = make("me.jfenn.bingo.common.team.TeamService", LoggerFactory.getLogger("bingo-test"), eventBus, state, data,
                 manager, provider, playerManager, proxy("me.jfenn.bingo.platform.IMapService", (p, m, a) -> null),
-                proxy("me.jfenn.bingo.integrations.permissions.IPermissionsApi", (p, m, a) -> true));
+                permissions());
         game = new Game(service);
         BingoBridge.attach(new Fixture(state, options, playerManager, game, new Cards(), new Objectives(), eventBus));
+    }
+    private static Object permissions() throws ClassNotFoundException {
+        if (!BingoCards.MODERN) return proxy("me.jfenn.bingo.integrations.permissions.IPermissionsApi", (p, m, a) -> true);
+        Object node = proxy("me.jfenn.bingo.platform.permission.IPermissionNode", (p, m, a) -> switch (m.getName()) {
+            case "path" -> p;
+            case "check" -> true;
+            default -> null;
+        });
+        return make("me.jfenn.bingo.common.Permissions",
+                proxy("me.jfenn.bingo.platform.permission.IPermissionManager", (p, m, a) -> node));
+    }
+    private void addCard(Object card) {
+        // Bingo 3 returns a snapshot of its cards, so mutations must go through BingoState.
+        if (BingoCards.MODERN) call(state, "upsertCard", card);
+        else list(state, "getCards").add(card);
+    }
+    private void resetCardOptions(Object... values) {
+        if (BingoCards.MODERN) {
+            var byId = new LinkedHashMap<UUID, Object>();
+            for (Object value : values) byId.put(UUID.randomUUID(), value);
+            call(options, "setCardOptions", byId);
+        } else call(options, "setCards", new ArrayList<>(List.of(values)));
+    }
+    private Object setGoal(Object card, Object goal) {
+        Object updated = BingoCards.withOptions(card, BingoCards.withGoal(call(card, "getOptions"), goal));
+        BingoCards.replace(state, card, updated);
+        return updated;
+    }
+    private void enableMode(Object card, String mode) {
+        Object options = call(card, "getOptions");
+        if (BingoCards.MODERN)
+            BingoCards.replace(state, card, BingoCards.withOptions(card, call(options, "with" + mode, true)));
+        else call(options, "set" + mode, true);
     }
     @AfterEach void detach() throws Exception {
         ManhuntRules.file = previousRulesFile;
@@ -86,7 +120,7 @@ final class BingoLobbyIntegrationTest {
     @Test void independentGoalsAndTimerAndWinConditionSurviveDifficultyRegeneration() throws Exception {
         hunterMode();
         Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 17);
-        call(call(BingoBridge.cards().getFirst(), "getOptions"), "setGoal", goal); BingoBridge.syncGoal(BingoBridge.cards().getFirst());
+        BingoBridge.syncGoal(setGoal(BingoBridge.cards().getFirst(), goal));
         call(options, "setTimeLimit", Duration.ofMinutes(30));
         Object condition = make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 3); call(options, "setWinCondition", condition);
         BingoBridge.configureCards();
@@ -173,10 +207,9 @@ final class BingoLobbyIntegrationTest {
     }
     @Test void cardModesAndFiltersSurviveRerollAndDifficultyChanges() throws Exception {
         var runtime = hunterMode();
-        var hunter = call(BingoBridge.cards().getFirst(), "getOptions");
-        var prey = call(BingoBridge.cards().get(1), "getOptions");
-        call(hunter, "setHiddenItemsMode", true); call(prey, "setInventoryMode", true);
-        String oldFilter = call(hunter, "getItemFilter").toString();
+        String oldFilter = call(call(BingoBridge.cards().getFirst(), "getOptions"), "getItemFilter").toString();
+        enableMode(BingoBridge.cards().getFirst(), "HiddenItemsMode");
+        enableMode(BingoBridge.cards().get(1), "InventoryMode");
         runtime.data.hunterDifficulty = "hard";
         assertTrue(BingoBridge.rerollFromLobby());
         assertEquals(true, call(call(BingoBridge.cards().getFirst(), "getOptions"), "isHiddenItemsMode"));
@@ -195,11 +228,11 @@ final class BingoLobbyIntegrationTest {
         runtime.data.hunterCounts = List.of(1, 2, 3, 4, 15); runtime.data.preyCounts = List.of(5, 5, 5, 5, 5);
         call(options, "setTimeLimit", Duration.ofMinutes(42)); call(options, "setNightVision", true);
         Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 18);
-        call(call(BingoBridge.cards().getFirst(), "getOptions"), "setGoal", goal); BingoBridge.syncGoal(BingoBridge.cards().getFirst());
-        call(call(BingoBridge.cards().getFirst(), "getOptions"), "setConsumeItemsMode", true);
+        BingoBridge.syncGoal(setGoal(BingoBridge.cards().getFirst(), goal));
+        enableMode(BingoBridge.cards().getFirst(), "ConsumeItemsMode");
         runtime.rememberRules();
         call(state, "reset"); call(options, "setTimeLimit", (Object) null); call(options, "setNightVision", false);
-        call(options, "setCards", new ArrayList<>(List.of(newOptionsForTest())));
+        resetCardOptions(newOptionsForTest());
         BingoBridge.restoreRulesAfterReset(); BingoBridge.cardsReset();
         assertEquals(Duration.ofMinutes(42), call(options, "getTimeLimit")); assertEquals(true, call(options, "isNightVision"));
         assertEquals(true, call(call(BingoBridge.cards().getFirst(), "getOptions"), "isConsumeItemsMode"));
@@ -225,9 +258,9 @@ final class BingoLobbyIntegrationTest {
         Object original = BingoBridge.cards().getFirst(); Map<String, Object> objectives = new LinkedHashMap<>();
         Object data = decode("me.jfenn.bingo.common.card.data.ObjectiveData$Item", "{\"item\":\"minecraft:stone\"}");
         for (int i = 0; i < 25; i++) objectives.put("test_" + i, make("me.jfenn.bingo.common.card.objective.BingoObjective$ItemEntry", "test_" + i, data, 1));
-        Object card = make("me.jfenn.bingo.common.card.BingoCard", call(original, "getId"), null, 1L, call(original, "getEntries"), objectives, call(original, "getOptions"), 0);
-        call(call(card, "getOptions"), "setGoal", make("me.jfenn.bingo.api.options.BingoGoal$Lines", 1));
-        BingoBridge.cards().set(0, card);
+        Object card = cardWithObjectives(original, call(original, "getEntries"), objectives);
+        BingoCards.replace(state, original, card);
+        card = setGoal(card, make("me.jfenn.bingo.api.options.BingoGoal$Lines", 1));
         for (Object team : BingoBridge.teams()) call(team, "setState", make("me.jfenn.bingo.common.team.TeamState$Playing", call(card, "getId")));
         call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING")); runtime.teamSeals.tick();
         return runtime;
@@ -338,8 +371,8 @@ final class BingoLobbyIntegrationTest {
         objectives.put(id, free);
         entries.set(0, make("me.jfenn.bingo.common.card.BingoCardEntry", id, null, null, null));
         entries.set(1, make("me.jfenn.bingo.common.card.BingoCardEntry", id, null, null, null));
-        Object card = make("me.jfenn.bingo.common.card.BingoCard", call(original, "getId"), null, 1L, entries, objectives, call(original, "getOptions"), 0);
-        BingoBridge.cards().set(0, card); runtime.teamSeals.seal(BingoBridge.HUNTERS, card, 0, 600);
+        Object card = cardWithObjectives(original, entries, objectives);
+        BingoCards.replace(state, original, card); runtime.teamSeals.seal(BingoBridge.HUNTERS, card, 0, 600);
         long[] seals = runtime.teamSeals.view().get(BingoBridge.HUNTERS);
         assertEquals(600, seals[0]); assertEquals(0, seals[1]);
         assertEquals(1, call(BingoBridge.score(card, BingoBridge.team(BingoBridge.HUNTERS)), "getItems"));
@@ -434,7 +467,7 @@ final class BingoLobbyIntegrationTest {
         var runtime = hunterMode();
         assertEquals("items:25", ManhuntGoals.fromNative(call(call(BingoBridge.activeCard(BingoBridge.HUNTERS), "getOptions"), "getGoal")));
         assertEquals("lines:1", ManhuntGoals.fromNative(call(call(BingoBridge.activeCard(BingoBridge.PREY), "getOptions"), "getGoal")));
-        Object prey = BingoBridge.activeCard(BingoBridge.PREY); call(call(prey, "getOptions"), "setGoal", ManhuntGoals.nativeGoal("lines:3")); BingoBridge.syncGoal(prey);
+        BingoBridge.syncGoal(setGoal(BingoBridge.activeCard(BingoBridge.PREY), ManhuntGoals.nativeGoal("lines:3")));
         assertEquals("items:25", runtime.data.hunterGoal); assertEquals("lines:3", runtime.data.preyGoal);
         runtime.data.hunterGoal = "items:18"; BingoBridge.configureCards(); runtime.rememberRules();
         var saved = new ManhuntRuntime.Saved(); ManhuntRules.load().apply(saved);
@@ -450,7 +483,7 @@ final class BingoLobbyIntegrationTest {
     @Test void rerollRefreshesBothIndependentDifficultiesWithoutChangingTargetOrTimer() throws Exception {
         var runtime = hunterMode(); runtime.data.hunterDifficulty = "hard"; runtime.data.preyDifficulty = "easy";
         Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 13);
-        call(call(BingoBridge.cards().getFirst(), "getOptions"), "setGoal", goal); BingoBridge.syncGoal(BingoBridge.cards().getFirst());
+        BingoBridge.syncGoal(setGoal(BingoBridge.cards().getFirst(), goal));
         call(options, "setTimeLimit", Duration.ofMinutes(45));
         var old = BingoBridge.cards().stream().map(card -> call(card, "getId")).toList();
         assertTrue(BingoBridge.rerollFromLobby());
@@ -479,7 +512,7 @@ final class BingoLobbyIntegrationTest {
     @Test void configuredLineCountAndCardCountDetermineWhetherPreyBeatTheDeadline() throws Exception {
         var runtime = hunterMode();
         Object card = BingoBridge.cards().get(1), prey = BingoBridge.team(BingoBridge.PREY);
-        call(call(card, "getOptions"), "setGoal", make("me.jfenn.bingo.api.options.BingoGoal$Lines", 2));
+        card = setGoal(card, make("me.jfenn.bingo.api.options.BingoGoal$Lines", 2));
         call(options, "setWinCondition", make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 2));
         for (int i = 0; i < 5; i++) runtime.match.preyCapture(i);
         assertFalse(BingoBridge.preyHasWon(), "One line does not satisfy the configured two lines");
@@ -503,7 +536,7 @@ final class BingoLobbyIntegrationTest {
         Object next = card(UUID.randomUUID(), call(BingoBridge.cards().get(1), "getOptions"));
         List<Object> entries = list(next, "getEntries");
         for (int i = 0; i < 25; i++) entries.set(i, make("me.jfenn.bingo.common.card.BingoCardEntry", "next_" + i, null, null, null));
-        BingoBridge.cards().add(next);
+        addCard(next);
         call(BingoBridge.team(BingoBridge.PREY), "setState", make("me.jfenn.bingo.common.team.TeamState$Playing", call(next, "getId")));
         call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
         BingoBridge.assignCards(); assertSame(next, BingoBridge.activeCard(BingoBridge.PREY));
@@ -512,35 +545,42 @@ final class BingoLobbyIntegrationTest {
         assertTrue(runtime.match.completed(ManhuntMatch.Role.HUNTER, 0));
     }
     @Test void normalModeGoalsAreNotSynchronized() {
-        Object first = BingoBridge.cards().get(0), second = BingoBridge.cards().get(1);
-        second = card(UUID.randomUUID(), make("me.jfenn.bingo.common.options.BingoCardOptions"));
-        BingoBridge.cards().set(1, second);
+        Object first = BingoBridge.cards().get(0), previous = BingoBridge.cards().get(1);
+        Object second = card((UUID) call(previous, "getId"), newOptionsForTest());
+        BingoCards.replace(state, previous, second);
         Object original = call(call(second, "getOptions"), "getGoal");
-        call(call(first, "getOptions"), "setGoal", make("me.jfenn.bingo.api.options.BingoGoal$Items", 13));
-        BingoBridge.syncGoal(first);
-        assertSame(original, call(call(second, "getOptions"), "getGoal"));
+        BingoBridge.syncGoal(setGoal(first, make("me.jfenn.bingo.api.options.BingoGoal$Items", 13)));
+        assertSame(original, call(call(BingoBridge.cards().get(1), "getOptions"), "getGoal"));
     }
 
     @Test void dizzyReordersActualEntriesWithoutReplacingObjectiveProgressOrMetadata() throws Exception {
-        var original = card(UUID.randomUUID(), list(options, "getCards").getFirst());
-        Object objective = make("me.jfenn.bingo.common.card.objective.BingoObjective$FreeSpace");
+        Object original = card(UUID.randomUUID(), BingoCards.options(options).getFirst());
+        Object data = decode("me.jfenn.bingo.common.card.data.ObjectiveData$Item", "{\"item\":\"minecraft:stone\"}");
+        Object objective = make("me.jfenn.bingo.common.card.objective.BingoObjective$ItemEntry", "test_0", data, 5);
         Object key = Arrays.stream(Class.forName("me.jfenn.bingo.common.team.BingoTeamKey").getMethods())
                 .filter(m -> m.getName().equals("box-impl")).findFirst().orElseThrow().invoke(null, BingoBridge.PREY);
-        map(objective, "getTeamsProgress").put(key, 0.6f);
+        // Bingo 3 stores a raw count on each numeric objective instead of a shared progress fraction.
+        String progress = BingoCards.MODERN ? "getTeamsCount" : "getTeamsProgress";
+        Object partial = BingoCards.MODERN ? (Object) 3 : 0.6f;
+        map(objective, progress).put(key, partial);
         map(objective, "getTeamsAchieved").put(key, java.time.Instant.EPOCH);
         Map<String, Object> objectives = new HashMap<>(); objectives.put("test_0", objective);
-        original = make("me.jfenn.bingo.common.card.BingoCard", call(original, "getId"), UUID.randomUUID(),
-                12345L, call(original, "getEntries"), objectives, call(original, "getOptions"), 987);
+        Object next = card(UUID.randomUUID(), newOptionsForTest());
+        original = makeCard((UUID) call(original, "getId"), next, 12345L, call(original, "getEntries"),
+                objectives, call(original, "getOptions"), 987);
+        assertEquals(call(next, "getId"), call(original, "getNextCardId"));
+        if (BingoCards.MODERN) call(original, "setSeedModifications", 7);
         call(original, "setInitialized", true);
         int[] order = dev.yksir.bingomanhunt.core.ManhuntMatch.shuffleOrder(new Random(19));
         Object shuffled = BingoBridge.reorderedCard(original, order);
         for (String property : List.of("Id", "NextCardId", "Seed", "Ticks"))
             assertEquals(call(original, "get" + property), call(shuffled, "get" + property));
+        if (BingoCards.MODERN) assertEquals(7, call(shuffled, "getSeedModifications"));
         assertSame(objectives, call(shuffled, "getObjectives"));
         assertSame(call(original, "getOptions"), call(shuffled, "getOptions"));
         assertTrue((boolean) call(shuffled, "isInitialized"));
         for (int i = 0; i < 25; i++) assertSame(list(original, "getEntries").get(order[i]), list(shuffled, "getEntries").get(i));
-        assertEquals(0.6f, map(objective, "getTeamsProgress").get(key));
+        assertEquals(partial, map(objective, progress).get(key));
         assertEquals(java.time.Instant.EPOCH, map(objective, "getTeamsAchieved").get(key));
     }
 
@@ -573,7 +613,7 @@ final class BingoLobbyIntegrationTest {
         call(options, "setTimeLimit", Duration.ofMinutes(42));
         String saved = BingoBridge.snapshotOptions();
         call(options, "setTeamAutoShuffle", false); call(options, "setTimeLimit", (Object) null);
-        call(options, "setCards", new ArrayList<>(List.of(make("me.jfenn.bingo.common.options.BingoCardOptions"), make("me.jfenn.bingo.common.options.BingoCardOptions"))));
+        resetCardOptions(newOptionsForTest(), newOptionsForTest());
         call(options, "setKeepInventory", true);
         BingoBridge.restoreOptions(saved);
         assertTrue((boolean) call(options, "getTeamAutoShuffle"));
@@ -714,7 +754,17 @@ final class BingoLobbyIntegrationTest {
     private static Object card(UUID id, Object options) {
         var entries = new ArrayList<Object>();
         for (int i = 0; i < 25; i++) entries.add(make("me.jfenn.bingo.common.card.BingoCardEntry", "test_" + i, null, null, null));
-        return make("me.jfenn.bingo.common.card.BingoCard", id, null, 1L, entries, Map.of(), options, 0);
+        return makeCard(id, null, 1L, entries, Map.of(), options, 0);
+    }
+    private static Object cardWithObjectives(Object original, Object entries, Map<?, ?> objectives) {
+        return makeCard((UUID) call(original, "getId"), null, 1L, entries, objectives, call(original, "getOptions"), 0);
+    }
+    private static Object makeCard(UUID id, Object next, long seed, Object entries, Map<?, ?> objectives, Object options, int ticks) {
+        String type = "me.jfenn.bingo.common.card.BingoCard";
+        if (!BingoCards.MODERN)
+            return make(type, id, next == null ? null : call(next, "getId"), seed, entries, objectives, options, ticks);
+        Object card = make(type, id, seed, entries, objectives, options, ticks, 0);
+        return next == null ? card : call(card, "withNextCard", next);
     }
     private static Object make(String name, Object... args) {
         try {
@@ -764,8 +814,16 @@ final class BingoLobbyIntegrationTest {
     public final class Cards {
         public Object generate(UUID id, long seed, Object options, Set<?> excluded) { return card(id, options); }
         public void createInitialCards() {
-            BingoBridge.cards().clear();
-            for (Object opts : list(options, "getCards")) BingoBridge.cards().add(card(UUID.randomUUID(), opts));
+            list(state, "getCards").clear();
+            for (Object opts : list(options, "getCards")) addCard(card(UUID.randomUUID(), opts));
+            call(state, "resetTeamCards");
+        }
+        public void createInitialCards(Object transform) {
+            call(state, "removeAllCards");
+            map(options, "getCardOptions").forEach((id, opts) -> {
+                Object generated = card(UUID.randomUUID(), opts);
+                addCard(call(transform, "invoke", id, generated));
+            });
             call(state, "resetTeamCards");
         }
     }
