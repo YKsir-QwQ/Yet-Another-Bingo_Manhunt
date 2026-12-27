@@ -6,8 +6,7 @@ import static dev.yksir.bingomanhunt.BingoAccess.*;
 /** Normal Bingo's TP cost is scoped to one team's current card, even when teams share a card. */
 public final class BingoTeamSeals {
     private final ManhuntRuntime runtime;
-    private record Frozen(String team, Set<UUID> players, Map<String, Map<Object, Object>> values) {}
-    private final Map<Object, List<Frozen>> frozen = new IdentityHashMap<>();
+    private final Map<Object, List<ObjectiveSnapshot>> frozen = new IdentityHashMap<>();
     public BingoTeamSeals(ManhuntRuntime runtime) { this.runtime = runtime; }
     public void checkRound() {
         if (!BingoBridge.gameId().equals(runtime.data.utilityGame)) {
@@ -47,29 +46,16 @@ public final class BingoTeamSeals {
         if (runtime.data.hardcore) for (Object team : BingoBridge.teams()) teams.add(BingoBridge.teamId(team));
         if (teams.isEmpty()) return;
         for (Object objective : map(card, "getObjectives").values()) {
-            var snapshots = new ArrayList<Frozen>();
+            var snapshots = new ArrayList<ObjectiveSnapshot>();
             for (String team : teams) {
                 if (!(runtime.data.hardcore && runtime.teamEliminated(team)) && (runtime.enabled() || remaining(team, card, objective) <= 0)) continue;
-                Set<UUID> players = BingoBridge.players(team);
-                Map<String, Map<Object, Object>> values = new HashMap<>();
-                for (String property : List.of("Players", "PlayersHolding", "TeamsAchieved", "TeamsLost", "TeamsProgress")) {
-                    Map<Object, Object> selected = new HashMap<>();
-                    map(objective, "get" + property).forEach((k, v) -> { if (matches(property, k, team, players)) selected.put(k, v); });
-                    values.put(property, selected);
-                }
-                snapshots.add(new Frozen(team, players, values));
+                snapshots.add(new ObjectiveSnapshot(objective, team));
             }
             if (!snapshots.isEmpty()) frozen.put(objective, snapshots);
         }
     }
-    private static boolean matches(String property, Object key, String team, Set<UUID> players) {
-        return property.startsWith("Players") ? players.contains(key) : team.equals(teamKeyId(key));
-    }
     public void after() {
-        frozen.forEach((objective, snapshots) -> snapshots.forEach(snapshot -> snapshot.values.forEach((property, old) -> {
-            Map<Object, Object> current = map(objective, "get" + property);
-            current.keySet().removeIf(key -> matches(property, key, snapshot.team, snapshot.players)); current.putAll(old);
-        })));
+        frozen.forEach((objective, snapshots) -> snapshots.forEach(snapshot -> snapshot.restore(objective)));
         frozen.clear();
     }
     public Object score(Object card, Object team) {

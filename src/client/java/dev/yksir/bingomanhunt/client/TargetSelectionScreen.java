@@ -5,7 +5,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-public final class TargetSelectionScreen extends Screen {
+public final class TargetSelectionScreen extends ClientScreen {
     private final Screen parent;
     private int page;
     private java.util.List<dev.yksir.bingomanhunt.ManhuntRuntime.Target> displayedTargets = java.util.List.of();
@@ -33,9 +33,8 @@ public final class TargetSelectionScreen extends Screen {
         }
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(x, height - 32, 220, 20).build());
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
-        graphics.text(minecraft.font, title, (width - minecraft.font.width(title)) / 2, 20, 0xffffffff, true);
+    @Override protected void drawHeader(GuiGraphicsExtractor graphics) {
+        graphics.centeredText(minecraft.font, title, width / 2, 20, 0xffffffff);
     }
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
     @Override public void tick() {

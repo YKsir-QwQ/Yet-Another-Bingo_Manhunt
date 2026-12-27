@@ -57,11 +57,14 @@ public final class BingoScreenActions {
         int width = Math.max(24, (int) BingoAccess.field(hud, "sidebarWidth") - 24);
         int y = (int) BingoAccess.field(hud, "lastButtonY");
         for (IButton button : List.of(chest, teleport)) {
-            if (!((ButtonImpl) button).getButton().visible) continue;
+            if (!ClientScreen.isVisible(((ButtonImpl) button).getButton())) continue;
             y -= 24; button.setPosition(new Vector2i(x, y)); button.setSize(new Vector2i(width, 20));
         }
         // Reserve a real section of the sidebar instead of covering the message history.
         BingoAccess.call(BingoAccess.field(hud, "messagesWidget"), "setHeight", Math.max(0, y - 10));
     }
-    private static void visible(IButton button, boolean visible) { ((ButtonImpl) button).getButton().visible = visible; button.setActive(visible); }
+    private static void visible(IButton button, boolean visible) {
+        ClientScreen.setVisible(((ButtonImpl) button).getButton(), visible);
+        button.setActive(visible);
+    }
 }

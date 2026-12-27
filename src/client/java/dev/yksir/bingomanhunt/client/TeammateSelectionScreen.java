@@ -6,7 +6,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-public final class TeammateSelectionScreen extends Screen {
+public final class TeammateSelectionScreen extends ClientScreen {
     private final Screen parent;
     private int page;
     private final java.util.List<Button> targets = new java.util.ArrayList<>();
@@ -33,14 +33,13 @@ public final class TeammateSelectionScreen extends Screen {
         }
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(x, height - 32, 220, 20).build());
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
-        graphics.text(minecraft.font, title, (width - minecraft.font.width(title)) / 2, 16, 0xffffffff, true);
+    @Override protected void drawHeader(GuiGraphicsExtractor graphics) {
+        graphics.centeredText(minecraft.font, title, width / 2, 16, 0xffffffff);
         var hint = Component.translatable("bingo_manhunt.team_tp.cost");
-        graphics.text(minecraft.font, hint, (width - minecraft.font.width(hint)) / 2, 42, 0xffff5555, true);
+        graphics.centeredText(minecraft.font, hint, width / 2, 42, 0xffff5555);
         int cooldown = ManhuntClient.view == null ? 0 : ManhuntClient.view.teamTeleportCooldownSeconds();
         var status = Component.translatable(cooldown > 0 ? "bingo_manhunt.team_tp.cooldown" : "bingo_manhunt.team_tp.cooldown_hint", cooldown);
-        graphics.text(minecraft.font, status, (width - minecraft.font.width(status)) / 2, 56, cooldown > 0 ? 0xffff5555 : 0xffaaaaaa, true);
+        graphics.centeredText(minecraft.font, status, width / 2, 56, cooldown > 0 ? 0xffff5555 : 0xffaaaaaa);
     }
     @Override public void tick() {
         var view = ManhuntClient.view;

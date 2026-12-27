@@ -15,7 +15,7 @@ public final class BingoBridge {
     private static boolean deathVictory;
     private static boolean finishingTimeout;
     private static final Map<String, UUID> pendingFactionCards = new LinkedHashMap<>();
-    private static final IdentityHashMap<Object, Map<String, Object>> blocked = new IdentityHashMap<>();
+    private static final IdentityHashMap<Object, ObjectiveSnapshot> blocked = new IdentityHashMap<>();
     private BingoBridge() {}
     private static Class<?> type(String name) {
         try { return Class.forName(name); } catch (ClassNotFoundException e) { throw new IllegalStateException(e); }
@@ -350,10 +350,7 @@ public final class BingoBridge {
         Map<Object, Object> objectives = map(card, "getObjectives");
         for (int i = 0; i < 25; i++) if (match.sealed(role, i)) {
             Object objective = objectives.get(call(entries.get(i), "getObjectiveId"));
-            Map<String, Object> snapshot = new HashMap<>();
-            for (String property : List.of("Players", "PlayersHolding", "TeamsAchieved", "TeamsLost", "TeamsProgress"))
-                snapshot.put(property, new HashMap<>(map(objective, "get" + property)));
-            blocked.put(objective, snapshot);
+            blocked.put(objective, new ObjectiveSnapshot(objective, null));
         }
     }
     public static void afterObjectives(Object card) {
@@ -362,7 +359,7 @@ public final class BingoBridge {
         if (normal != null && !normal.enabled()) return;
         var match = match(); if (match == null) return;
         Role role = role(card); if (role == null) return;
-        blocked.forEach((objective, snapshot) -> snapshot.forEach((property, value) -> call(objective, "set" + property, value)));
+        blocked.forEach((objective, snapshot) -> snapshot.restore(objective));
         blocked.clear();
         List<Object> entries = list(card, "getEntries");
         Map<Object, Object> objectives = map(card, "getObjectives");

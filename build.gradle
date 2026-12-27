@@ -24,6 +24,7 @@ loom {
     mods { bingo_manhunt { sourceSet sourceSets.main; sourceSet sourceSets.client } }
 }
 sourceSets.main.java.srcDir(legacy ? 'src/legacy/java' : 'src/modern/java')
+sourceSets.client.java.srcDir(legacy ? 'src/legacyClient/java' : 'src/modernClient/java')
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     implementation "net.fabricmc:fabric-loader:$loader"
@@ -68,10 +69,15 @@ tasks.named('test') {
     classpath += sourceSets.client.runtimeClasspath
 }
 processResources {
-    def metadata = [version: project.version, minecraft: minecraft_version, fabricApi: fabricApi,
+    // The two 26.4 releases use the same binary. Compile and test on both, ship one JAR.
+    def metadata = [version: project.version, minecraft: legacy ? '26.3' : '26.4',
+                    fabricApi: legacy ? fabricApi : '0.169.4+26.4',
                     loader: loader, bingo: legacy ? '2.15.1+mc26.3' : bingoApi]
     inputs.properties(metadata)
-    filesMatching('fabric.mod.json') { expand metadata }
+    filesMatching('fabric.mod.json') {
+        expand metadata
+        if (!legacy) filter { line -> line.replace('"minecraft": "26.4"', '"minecraft": ["26.4", "26.4.1"]') }
+    }
 }
 tasks.register('coreTest', JavaExec) {
     dependsOn testClasses

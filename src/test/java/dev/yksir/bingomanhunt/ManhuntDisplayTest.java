@@ -7,19 +7,22 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class ManhuntDisplayTest {
+    private static void visit(Component component, FormattedText.StyledContentConsumer<Object> consumer) {
+        BingoAccess.call(component, BingoCards.MODERN ? "visitUnbounded" : "visit", consumer, Style.EMPTY);
+    }
     @Test void dizzyUsesYellowIconsWithOtherModesAndKeepsDefaultFontForTheSuffix() {
         var original = Component.literal("? ☒");
         var combined = ManhuntUiText.scoreboardMode(original, Component.literal("正常模式"), true);
         assertTrue(combined.getString().startsWith("𖦹 ? ☒"));
         assertFalse(combined.getString().contains("dizzy_name"));
-        combined.visit((Style style, String text) -> {
+        visit(combined, (style, text) -> {
             if (!text.isEmpty()) {
                 assertEquals(0xffff55, style.getColor().getValue());
                 if (text.contains("𖦹")) assertTrue(style.getFont().toString().contains("bingo_manhunt:icons"));
                 else assertEquals(FontDescription.DEFAULT, style.getFont());
             }
             return Optional.<Object>empty();
-        }, Style.EMPTY);
+        });
         var onlyDizzy = ManhuntUiText.scoreboardMode(Component.literal("正常模式"), Component.literal("正常模式"), true);
         assertFalse(onlyDizzy.getString().contains("正常模式"));
         assertTrue(ManhuntUiText.scoreboardMode(original, Component.literal("正常模式"), false).getString().startsWith("? ☒"));
@@ -41,7 +44,7 @@ final class ManhuntDisplayTest {
         for (boolean manhunt : List.of(false, true)) {
             var original = Component.literal("? ").withColor(0xffff55).append(Component.literal("☒").withColor(0xffff55));
             var value = ManhuntUiText.scoreboardMode(original, Component.literal("正常模式"), true, true, manhunt);
-            value.visit((Style style, String text) -> { if (!text.isEmpty()) assertEquals(0xff5555, style.getColor().getValue()); return Optional.<Object>empty(); }, Style.EMPTY);
+            visit(value, (style, text) -> { if (!text.isEmpty()) assertEquals(0xff5555, style.getColor().getValue()); return Optional.empty(); });
             assertEquals(manhunt, value.getString().contains("𖦹"));
         }
     }
