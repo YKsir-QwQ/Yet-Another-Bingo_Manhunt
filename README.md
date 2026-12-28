@@ -53,8 +53,8 @@
 ## 贡献者与致谢
 
 - [YKsir-QwQ](https://github.com/YKsir-QwQ) 负责玩法设计、维护与发布。
-- **OpenAI Codex** 作为 AI 助手参与代码实现、测试与文档整理。
+- [OpenAI Codex](https://github.com/codex) 作为 AI 编程助手参与代码实现、测试与文档整理。
 
 感谢 [horrificdev 与 Yet Another Bingo 贡献者](https://gitlab.com/horrificdev/bingo) 提供大厅、棋盘与任务系统，感谢 [fennifith 及 Ultimate 贡献者](https://gitlab.com/horrific-tweaks/bingo-modpack) 维护整合包。图标来源和许可见[图标说明](src/main/resources/assets/bingo_manhunt/ICON-NOTICE.txt)。
 
-[开发与构建](docs/DEVELOPMENT.md) · [工程结构](docs/ARCHITECTURE.md) · [验证记录](docs/VALIDATION.md) · [开发记录](docs/WORKLOG.md)
+[贡献者名单](CONTRIBUTORS.md) · [开发与构建](docs/DEVELOPMENT.md) · [工程结构](docs/ARCHITECTURE.md) · [验证记录](docs/VALIDATION.md) · [开发记录](docs/WORKLOG.md)

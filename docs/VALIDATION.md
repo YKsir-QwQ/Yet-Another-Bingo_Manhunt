@@ -17,6 +17,7 @@
 - 对照 [GitLab 的 fabric 目录](https://gitlab.com/horrific-tweaks/bingo-modpack/-/tree/9f7d2fda1a4d0a94945c305550a3d2b673ac9a3d/fabric) 和 Ultimate 3.0.1 的发布清单，核对原有模组、配置、资源包及上游文件哈希。
 - 校验客户端 26 个、服务端 16 个远程文件的大小和摘要，另加本地构建的两个模组。客户端包含 IMBlocker，双端包含 mcwifipnp。
 - 同装加载检查确认观战模组能够接入出局等待流程。未安装观战模组时，Manhunt 自己的测试仍可独立通过。
+- 从 GitHub 下载发布文件并核对 SHA-256。将整合包按清单分别展开到全新的客户端、服务端目录，使用正式 Fabric 加载器、Minecraft 原版文件和下载的两个 JAR 重跑无界面检查。客户端的 28 个模组文件、服务端的 18 个模组文件均通过加载检查。Fabric 还会分别加载它们内嵌的库。
 - Simple Voice Chat 加载后，检查上游语音入口存在且 Manhunt 未注册重复入口。另用真实的 Bingo 分组控制器、两名猎人和一名猎物的队伍数据以及模拟语音接口，验证两位猎人同组、猎物单独分组。
 
 ## 尚未覆盖

@@ -11,5 +11,6 @@
 | 独立观战 | 建立独立 Fabric 工程、模组 ID、命令、配置、图标和按键。为跨维度跟随加入回归检查。 |
 | 整合包 | 锁定 GitLab 提交 `9f7d2fd` 和 Ultimate 3.0.1，保留原有模组，默认加入四项新增内容。沿用 Manhunt 图标。 |
 | 发布 | 按 26.4 和 26.4.1 分别构建并比对编译类。发布流程按模组提供各一份安装文件，首页统一链接到最新发布。 |
+| 发布后检查 | [v1.1.0 构建](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/actions/runs/52252890138)通过。回下载两个 JAR，在独立目录复测整合包双端加载。归档旧版下载，保留原有标签和提交历史。 |
 
 详细变更可查阅[提交历史](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/commits/main/)。
