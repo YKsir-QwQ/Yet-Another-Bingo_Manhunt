@@ -1,4 +1,4 @@
-name: Build Manhunt Mod
+name: Manhunt and Bingo Spectator
 
 on:
   push:
@@ -16,89 +16,36 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Set up Java 25
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Build and test
-        shell: bash
+      - name: Build and test both independent mods
         run: |
-          set -euo pipefail
-          ./gradlew --no-daemon build 2>&1 | tee build-output.log
+          for mc in 26.4 26.4.1; do
+            ./gradlew "-Pminecraft_version=$mc" build coreTest
+            ./gradlew -p spectator "-Pminecraft_version=$mc" build
+          done
 
-      - name: Check and checksum the mod JAR
-        id: artifact
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 <<'PY'
-          import hashlib, json, os, pathlib, zipfile
-          props = dict(line.split('=', 1) for line in pathlib.Path('gradle.properties').read_text().splitlines() if '=' in line)
-          version = props['mod_version'] + '+mc' + props['minecraft_version']
-          jar_path = pathlib.Path('build/libs') / ('yet-another-bingo-manhunt-' + version + '.jar')
-          assert jar_path.is_file() and jar_path.stat().st_size > 0
-          ref = os.environ.get('GITHUB_REF', '')
-          if ref.startswith('refs/tags/'):
-              assert ref == 'refs/tags/v' + props['mod_version'], 'Release tag must match mod_version'
-              assert pathlib.Path('docs/releases/' + props['mod_version'] + '.md').is_file(), 'Missing reviewed release notes'
-          with zipfile.ZipFile(jar_path) as jar:
-              metadata = json.loads(jar.read('fabric.mod.json'))
-              assert metadata['id'] == 'bingo_manhunt'
-              assert metadata['version'] == version
-              assert metadata['depends']['minecraft'] == props['minecraft_version']
-              assert 'dev/yksir/bingomanhunt/ManhuntMod.class' in jar.namelist()
-              assert 'dev/yksir/bingomanhunt/client/ManhuntClient.class' in jar.namelist()
-              for name in ('bingo_manhunt.mixins.json', 'bingo_manhunt.client.mixins.json'):
-                  jar.read(name)
-          digest = hashlib.file_digest(jar_path.open('rb'), 'sha256').hexdigest()
-          jar_path.with_suffix('.jar.sha256').write_text(f'{digest}  {jar_path.name}\n')
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write(f'path={jar_path}\n')
-              output.write(f"mod_version={props['mod_version']}\n")
-              output.write(f"minecraft_version={props['minecraft_version']}\n")
-          print('Mod metadata, entrypoint classes and Mixin manifests verified:', version)
-          PY
+      - name: Check the release JARs and their supported versions
+        id: jars
+        run: python3 scripts/verify-release.py
 
-      - name: Upload build output
-        uses: actions/upload-artifact@v4
-        with:
-          name: bingo-manhunt-mc26.3-${{ github.run_number }}
-          path: |
-            ${{ steps.artifact.outputs.path }}
-            ${{ steps.artifact.outputs.path }}.sha256
-          if-no-files-found: error
-
-      - name: Upload build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log-${{ github.run_number }}
-          path: build-output.log
-          if-no-files-found: ignore
-
-      - name: Publish stable release
+      - name: Publish both mods in one release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          MOD_JAR: ${{ steps.artifact.outputs.path }}
-          MOD_VERSION: ${{ steps.artifact.outputs.mod_version }}
-          MC_VERSION: ${{ steps.artifact.outputs.minecraft_version }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        shell: bash
+          MOD_JAR: ${{ steps.jars.outputs.main }}
+          SPECTATOR_JAR: ${{ steps.jars.outputs.spectator }}
+          VERSION: ${{ steps.jars.outputs.version }}
+          TAG: ${{ github.ref_name }}
         run: |
-          set -euo pipefail
-          gh release create "$RELEASE_TAG" "$MOD_JAR" "$MOD_JAR.sha256" \
+          gh release create "$TAG" "$MOD_JAR" "$SPECTATOR_JAR" \
             --verify-tag --latest \
-            --title "Yet Another Bingo_Manhunt $MOD_VERSION (MC $MC_VERSION)" \
-            --notes-file "docs/releases/$MOD_VERSION.md"
+            --title "Yet Another Bingo: Manhunt $VERSION · Fabric 26.4 / 26.4.1" \
+            --notes-file "docs/releases/$VERSION.md"

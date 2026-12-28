@@ -54,7 +54,13 @@ Mod Menu 使用独立的附属配置页。修改本局设置时，服务端检�
 | --- | --- |
 | 团队传送 | 核对双方同队、在线、存活及队伍冷却。成功后本队随机一格封印 10 分钟，全队共享 5 分钟冷却。失败不扣冷却。普通 Bingo 通过 `BingoTeamSeals` 按队伍、棋盘、任务和槽位隔离封印。 |
 | 团队宝箱 | `ManhuntTeamChests` 为每队维护一份容器，`TeamChestMenu` 限制可用格数。换局、换队或失去使用资格后，旧菜单失效。 |
-| 语音群组 | 安装 Simple Voice Chat 后，`VoiceGroupSession` 为队伍建立临时群组，重连时重新分配，结束时清理本局创建的群组。 |
+| 语音群组 | 上游 `VoiceGroupController` 根据 Bingo 队伍分配 Simple Voice Chat 群组。附属模组只维护参赛阵营，不注册语音插件。 |
+
+## 独立观战模组
+
+Manhunt 只负责判定出局并通过 `ManhuntRespawn.waitInLobby` 将玩家送回大厅。摄像机、附身、背包快照、目标权限和网络包都在独立工程 [spectator](../spectator/README.md) 中。该工程只依赖 Minecraft、Fabric Loader 和 Fabric API。
+
+两者同装时，观战模组通过 `SpectatorPlugin` 按需加载 `ManhuntWaitingMixin`，并从 `SpectatorRoster` 只读访问参赛名单。在无法确认权限或客户端未安装观战模组时，玩家仍走大厅等待流程。
 
 ## 数据保存与恢复
 
@@ -70,4 +76,4 @@ Mod Menu 使用独立的附属配置页。修改本局设置时，服务端检�
 
 ## 上游适配
 
-已知基线为 Minecraft 26.3 与 Yet Another Bingo 2.15.1+mc26.3。附属使用上游的内部类、反射方法和 Mixin 注入点。升级时应核对生命周期标识、权限、菜单回调、任务计分和网络消息，随后运行 [验证流程](DEVELOPMENT.md) 并记录实际覆盖范围。待验证项目见 [后续工作](ROADMAP.md)。
+当前发布基于 Minecraft 26.4 / 26.4.1 与 Yet Another Bingo 3.0.1。`src/modern` 和 `src/modernClient` 适配 3.x 任务与客户端接口，`src/legacy` 和 `src/legacyClient` 保留 26.3 与 Bingo 2.15.1 的单独构建路径。升级时应核对生命周期、权限、菜单回调、任务计分和网络消息，随后运行[验证流程](DEVELOPMENT.md)。待验证项目见[后续工作](ROADMAP.md)。

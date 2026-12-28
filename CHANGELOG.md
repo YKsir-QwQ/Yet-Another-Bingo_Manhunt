@@ -1,5 +1,13 @@
 # 更新记录
 
+## 1.1.0 — 猎人专属大厅与独立观战
+
+- 适配 Minecraft 26.4 和 26.4.1，使用 Yet Another Bingo 3.0.1。两个版本共用同一份 Manhunt JAR。
+- 猎人大厅按红蓝两队重新排版，选择阵营时可以查看名单、难度和复活规则。中间的计时与开始按钮供两队共用。
+- 从 Manhunt 移除观战、附身和背包同步。出局玩家默认回到大厅。独立的 [Bingo Spectator 1.0.0](spectator/README.md) 提供观战功能和自己的按键、配置与图标。
+- Simple Voice Chat 分组交给 Bingo 自带的语音集成。单人队伍的默认行为见[语音说明](docs/GAMEPLAY.md#语音聊天)。
+- [Yet Another Bingo：Manhunt 整合包](docs/MODPACK.md) 基于 Ultimate 3.0.1 的 GitLab 工程，加入两个模组、IMBlocker 和 mcwifipnp。
+
 ## 1.0.2 — 团队TP共享冷却
 
 - 团队TP成功后，同队所有成员共享 5 分钟冷却；普通 Bingo 与猎人模式均生效，各队独立，猎人与猎物分别计时。

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/main/resources/assets/bingo_manhunt/icon.png" width="128" alt="Yet Another Bingo Manhunt">
+  <img src="src/main/resources/assets/bingo_manhunt/icon.png" width="144" alt="Yet Another Bingo Manhunt">
 </p>
 
 <h1 align="center">Yet Another Bingo: Manhunt</h1>
@@ -10,45 +10,51 @@
 
 <p align="center">
   <strong><a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest">下载最新版</a></strong>
+  · <a href="docs/MODPACK.md">整合包</a>
   · <a href="docs/GAMEPLAY.md">玩法指南</a>
   · <a href="CHANGELOG.md">更新记录</a>
   · <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/issues">反馈问题</a>
 </p>
 
-[Yet Another Bingo](https://horrific.dev/bingo/) 的 Fabric 附属 Mod。两队各有一张 5×5 棋盘，一边完成任务，一边在同一个世界里追逃。支持局域网和专用服务器。
+**Manhunt** 是 [Yet Another Bingo](https://horrific.dev/bingo/) 的 Fabric 附属模组。两队各有一张 5×5 棋盘，在同一个世界里追逃。支持局域网和专用服务器。
 
-| 阵营 | 怎么赢 | 开局先做什么 |
-| --- | --- | --- |
-| 🔴 **猎人** | 淘汰全部猎物，或阻止猎物在时限内达成目标 | 右键第九格的追踪指南针选择猎物。按 **Y** 查看双方棋盘，找出最值得封印的一格。 |
-| 🔵 **猎物** | 在被淘汰前完成 Bingo，默认连成一条横线、竖线或对角线 | 按 **Y** 看自己的棋盘，选好路线。遇到红色封印，悬停查看剩余时间。 |
+| 🔴 猎人 | 🔵 猎物 |
+| --- | --- |
+| 右键第九格的指南针选择追踪目标。按 <kbd>Y</kbd> 对照双方的棋盘，找出最值得封印的一格。 | 按 <kbd>Y</kbd> 看自己的棋盘，选好路线。遇到红色封印，悬停查看剩余时间。 |
+| 淘汰全部猎物，或拖到时限结束。默认可以重生。 | 在被淘汰前完成 Bingo。默认只需连成一条横线、竖线或对角线，每人只有一条命。 |
 
-**封印会改变比赛的走向。** 猎人完成一个任务，猎物棋盘上的同一格就会被封印 5 分钟。猎人连成一线，整条线都会被封印。已完成的格子保留进度，解封后重新参与连线。
+**封印能截断一条快要完成的路线。** 假如猎物第一行只差最右一格，猎人完成自己棋盘右上角的任务，就能封住猎物的右上角 5 分钟。猎人连成一线，还能封住对应的整条线。已经完成的格子会保留进度，解封后重新计入连线。
+
+## 安装
+
+想和朋友直接开局，可以导入 [Yet Another Bingo：Manhunt 整合包](docs/MODPACK.md)。它基于 [Ultimate 3.0.1 的 GitLab 源码](https://gitlab.com/horrific-tweaks/bingo-modpack/-/tree/9f7d2fda1a4d0a94945c305550a3d2b673ac9a3d/fabric)，使用 Minecraft **26.4.1**，默认加入 Manhunt、Bingo Spectator、IMBlocker 和局域网联机模组 mcwifipnp。
+
+自行安装时，客户端和服务端使用 **Java 25**、[Fabric Loader 0.20.1](https://fabricmc.net/use/installer/)、对应版本的 [Fabric API](https://modrinth.com/mod/fabric-api) 和 [Yet Another Bingo 3.0.1 及其依赖](https://modrinth.com/mod/mHeNceaH/version/9aCJxZ4U)。在[最新发布](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest)中选择需要的文件，放入两端的 `mods` 文件夹。
+
+| 文件 | 用途 |
+| --- | --- |
+| `yet-another-bingo-manhunt-…jar` | 猎人游戏本体。单独装这个附属模组时，出局玩家回到大厅等待。 |
+| `bingo-spectator-…jar` | 可选的[独立观战模组](spectator/README.md)，提供自由观察、第一人称跟随和只读背包。也能在没有 Bingo 的世界使用。 |
+
+两份 JAR 各自兼容 **26.4 和 26.4.1**。文件名中的 `mc26.4.1` 标记构建版本。升级时请移除旧版同名模组。
 
 ## 开始一局
 
-1. 客户端和服务端都安装 Java 25、Fabric Loader、Fabric API、Yet Another Bingo 和本附属 Mod。按下表选取匹配的版本，两端使用同一份附属 JAR。
-2. 从 **BINGO!** 进入大厅，点击 **猎人游戏**。左边是猎人，右边是猎物，每队至少一人。
-3. 在中间设置时限并开始游戏。想换规则时，点 **玩法设置**。双方的任务难度、出生维度、棋盘目标与装备可在各自的阵营面板修改。
+1. 从 **BINGO!** 进入大厅，点击 **猎人游戏**。左边是猎人，右边是猎物。悬停在加入按钮上可以查看队友。
+2. 每队至少一人。想给新手一点优势，可以单独降低他们那一队的任务难度，或在阵营配置里调整装备和复活规则。
+3. 在中间设置时限，点击 **开始**。安装 Simple Voice Chat 后，Bingo 会自动处理语音组。[两人单挑时默认共用一个语音组](docs/GAMEPLAY.md#语音聊天)。
 
-| Minecraft | Yet Another Bingo | Fabric API |
-| --- | --- | --- |
-| 26.4.1 | [3.0.1](https://modrinth.com/mod/mHeNceaH/version/9aCJxZ4U) | 0.170.1+26.4.1 |
-| 26.4 | [3.0.1](https://modrinth.com/mod/mHeNceaH/version/9aCJxZ4U) | 0.169.4+26.4 |
-| 26.3 | [2.15.1](https://modrinth.com/mod/mHeNceaH/version/2tozmqV3) | 0.165.0+26.3 |
+## 换个玩法
 
-[Fabric Loader](https://fabricmc.net/use/installer/) 在 26.4 系列使用 0.20.1，26.3 使用 0.19.5。请同时安装上游版本页所列的必要依赖。搭配 [Mod Menu](https://modrinth.com/mod/modmenu) 和 [YACL](https://modrinth.com/mod/yacl) 可打开附属配置页。
-
-## 试试其他玩法
-
-- **眩晕模式**会定时打乱棋盘。任务、完成进度和封印一起移动，刚才还差一格的路线可能已经变了。
-- **团队传送与宝箱**让你和队友分头搜集物资。传送会封印己方随机一格 10 分钟，全队共用 5 分钟冷却。
+- **眩晕模式**会定时打乱棋盘，任务、进度和封印一起移动。
+- **团队传送与宝箱**方便队友分头搜集物资。传送会封印己方随机一格 10 分钟，全队共用 5 分钟冷却。
 - **极限模式**让双方每人都只有一条命。全员淘汰时按棋盘完成度结算。
 
 ## 贡献者与致谢
 
-- [YKsir-QwQ](https://github.com/YKsir-QwQ) 负责项目设计、维护与发布。
+- [YKsir-QwQ](https://github.com/YKsir-QwQ) 负责玩法设计、维护与发布。
 - **OpenAI Codex** 作为 AI 助手参与代码实现、测试与文档整理。
 
-感谢 [horrificdev 与 Yet Another Bingo 贡献者](https://gitlab.com/horrificdev/bingo) 提供大厅、棋盘与任务系统。图标来源和许可见[图标说明](src/main/resources/assets/bingo_manhunt/ICON-NOTICE.txt)。
+感谢 [horrificdev 与 Yet Another Bingo 贡献者](https://gitlab.com/horrificdev/bingo) 提供大厅、棋盘与任务系统，感谢 [fennifith 及 Ultimate 贡献者](https://gitlab.com/horrific-tweaks/bingo-modpack) 维护整合包。图标来源和许可见[图标说明](src/main/resources/assets/bingo_manhunt/ICON-NOTICE.txt)。
 
-[开发与构建](docs/DEVELOPMENT.md) · [工程结构](docs/ARCHITECTURE.md) · [验证记录](docs/VALIDATION.md)
+[开发与构建](docs/DEVELOPMENT.md) · [工程结构](docs/ARCHITECTURE.md) · [验证记录](docs/VALIDATION.md) · [开发记录](docs/WORKLOG.md)

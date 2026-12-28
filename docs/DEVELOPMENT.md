@@ -1,35 +1,45 @@
 # 开发与构建
 
-[返回首页](../README.md) · [工程结构](ARCHITECTURE.md) · [验证记录](VALIDATION.md)
-
-固定基线为 Minecraft 26.3、Java 25、Fabric Loader 0.19.5、Fabric API 0.165.0+26.3、Yet Another Bingo 2.15.1+mc26.3。升级依赖时需要重新核对 Mixin 签名及原生菜单和网络行为。
+[返回首页](../README.md) · [工程结构](ARCHITECTURE.md) · [整合包](MODPACK.md) · [验证范围](VALIDATION.md)
 
 ## 本地构建
 
-```sh
-./gradlew build
-./gradlew runClient
+使用 **JDK 25**，设置 `JAVA_HOME` 并使用仓库中的 Gradle Wrapper。两个模组分别构建。Windows 在仓库根目录执行以下命令，其他系统将 `.\gradlew.bat` 换成 `./gradlew`。
+
+```powershell
+.\gradlew.bat build coreTest
+.\gradlew.bat -p spectator build
 ```
 
-受代理管理的 Linux x86_64 云环境可使用已提供的工具准备脚本：
+默认目标是 Minecraft 26.4.1。Manhunt 产物在 `build/libs/`，Bingo Spectator 在 `spectator/build/libs/`。玩家只需要不带 `-sources` 的 JAR。
 
-```sh
-bash scripts/cloud-build.sh build
-bash scripts/cloud-build.sh runClient
+| Minecraft | Fabric API | Fabric Loader | Yet Another Bingo（仅 Manhunt） |
+| --- | --- | --- | --- |
+| 26.4.1 | 0.170.1+26.4.1 | 0.20.1 | 3.0.1 |
+| 26.4 | 0.169.4+26.4 | 0.20.1 | 3.0.1 |
+
+26.3 的 Manhunt 兼容源码可用 `-Pminecraft_version=26.3` 单独构建，依赖 Bingo 2.15.1。该目标不包含在 1.1.0 的下载文件中。
+
+## 回归检查
+
+使用 Python 3.11 或更高版本。下列命令在两个目标上执行 JUnit、核心规则测试、Fabric 加载和独立观战客户端检查。
+
+```powershell
+foreach ($mc in '26.4', '26.4.1') {
+    .\gradlew.bat "-Pminecraft_version=$mc" build coreTest
+    .\gradlew.bat -p spectator "-Pminecraft_version=$mc" build
+    python scripts/probe-render.py "--mc=$mc" --server
+    python scripts/probe-render.py "--mc=$mc"
+    python spectator/scripts/probe-client.py "--mc=$mc"
+    .\gradlew.bat -p spectator "-Pminecraft_version=$mc" runServer --args=--initSettings
+}
+python scripts/verify-release.py
 ```
 
-脚本将工具放在 `/workspace/toolchains`，校验官方 SHA-256，沿用环境代理和系统 Java CA 信任库；不会将凭据写入仓库。Gradle Wrapper 固定发行包校验值。构建产物为 `build/libs/yet-another-bingo-manhunt-1.0.2+mc26.3.jar`，不捆绑 Bingo、Fabric API、YACL、Mod Menu 或语音 Mod。
-
-## 验证
-
-```sh
-bash scripts/test-core.sh
-python3 scripts/probe-render.py
-python3 scripts/probe-render.py --server
-```
-
-`build` 包含完整 JUnit。独立脚本执行 27 项核心玩法场景；Fabric 探针加载原 Mod 业务类、实际 Mixin 和字体/渲染调用，记录结果到 `build/probes/`，临时探针 Mod 会自动移除。无显示设备时，客户端探针只验证显示初始化之前的业务和绘图调用，不等于已打开完整游戏窗口。具体范围见验证记录。
+无界面检查使用临时入口，在打开游戏窗口或创建世界前退出。主工程探针临时写入 `run/mods/`，请将开发实例和游玩实例分开。日志位于 `build/probes/` 与 `spectator/build/probe/`。JUnit 报告位于两个工程各自的 `build/reports/tests/test/`。
 
 ## 发布
 
-GitHub Actions 对 `main` 和 `v*` 标签构建并检查 JAR，保存产物和 SHA-256。只有与 `mod_version` 一致的正式标签（例如 `v1.0.2`）创建正式 GitHub Release；日常提交保留 Actions 构建产物，不自动覆盖正式版。正式包与相应标签的源码对应，客户端和服务端使用同一个 JAR。
+1. 在两个工程各自的 `gradle.properties` 维护版本。更新 [CHANGELOG](../CHANGELOG.md)、`docs/releases/<主版本>.md` 和依赖清单。
+2. 运行回归检查。`verify-release.py` 校验入口、Mixin、图标、模组依赖、版本范围和两个目标的字节码一致性，并输出 SHA-256。
+3. [GitHub Actions](../.github/workflows/build-mod.yml) 在主分支和发布标签上构建两个工程。与主版本相符的 `v*` 标签将两个安装文件放进同一条 Release。整合包的本地导出见[打包说明](MODPACK.md)。
