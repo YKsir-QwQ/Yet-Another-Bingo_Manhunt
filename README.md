@@ -16,12 +16,6 @@
   · <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/issues">反馈问题</a>
 </p>
 
-<p align="center">
-  <a href="CONTRIBUTORS.md"><strong>贡献者</strong></a>&nbsp;
-  <a href="https://github.com/YKsir-QwQ"><img src="https://avatars.githubusercontent.com/u/174067757?s=64&amp;v=4" width="28" height="28" align="middle" alt=""> YKsir-QwQ</a>
-  · <a href="https://github.com/codex"><img src="https://avatars.githubusercontent.com/u/267193182?s=64&amp;v=4" width="28" height="28" align="middle" alt=""> OpenAI Codex</a>
-</p>
-
 **Manhunt** 是 [Yet Another Bingo](https://horrific.dev/bingo/) 的 Fabric 附属模组。两队各有一张 5×5 棋盘，在同一个世界里追逃。支持局域网和专用服务器。
 
 | 🔴 猎人 | 🔵 猎物 |
