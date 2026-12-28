@@ -1,11 +1,15 @@
 import java.lang.reflect.*;
 import java.time.Instant;
 import java.util.*;
-import net.fabricmc.api.ModInitializer;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 
 /** Run only in a temporary Fabric probe mod. All drawing is recorded; no graphics context is required. */
-public final class ManhuntRenderProbe implements ModInitializer {
+public final class ManhuntRenderProbe implements ClientModInitializer, DedicatedServerModInitializer {
+    // Run after *all* common entrypoints have registered their commands, regardless of mod load order.
+    @Override public void onInitializeClient() { onInitialize(); }
+    @Override public void onInitializeServer() { onInitialize(); }
     static ClassLoader loader;
     static Class<?> type(String name) throws Exception { return Class.forName(name, true, loader); }
     static Object call(Object target, String name, Object... args) throws Exception {
@@ -243,7 +247,9 @@ public final class ManhuntRenderProbe implements ModInitializer {
             });
             hook.invoke(controller, player, false, callback);
             if (modes.isEmpty() != id.equals(active)) throw new IllegalStateException("Roster mismatch: " + id);
-            if (!modes.isEmpty() && !modes.getLast().toString().equals("ADVENTURE")) throw new IllegalStateException("Inactive player should return to the lobby in adventure mode");
+            String expected = id.equals(dead) ? "SPECTATOR" : "ADVENTURE";
+            if (!modes.isEmpty() && !modes.getLast().toString().equals(expected))
+                throw new IllegalStateException("Expected " + expected + " for " + id + ", got " + modes);
         }
         field(saved, "participants", new HashSet<>()); field(saved, "eliminatedPlayers", new HashSet<>());
         field(saved, "participantsLocked", false);
@@ -574,6 +580,27 @@ public final class ManhuntRenderProbe implements ModInitializer {
             throw new IllegalStateException("Expected only Bingo to manage voice groups");
         System.out.println("MANHUNT_VOICECHAT_PLUGIN_OK upstream Bingo manages voice groups");
     }
+    // A bare Brigadier dispatcher misses the checks Minecraft applies during world creation.
+    static void commands() throws Exception {
+        Class<?> commands = type("net.minecraft.commands.Commands");
+        Class<?> selection = type("net.minecraft.commands.Commands$CommandSelection");
+        String mode = FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT") ? "INTEGRATED" : "DEDICATED";
+        Object tree = commands.getMethod("createVanilla", selection, type("net.minecraft.commands.CommandBuildContext"))
+                .invoke(null, selection.getField(mode).get(null), commands.getMethod("createValidationContext").invoke(null));
+        Object report = call(call(tree, "suggestionBox"), "dumpReport");
+        var paths = new ArrayList<>(List.of("manhunt lobby", "manhunt join hunter", "manhunt difficulty prey impossible"));
+        if (FabricLoader.getInstance().isModLoaded("bingo_spectator"))
+            paths.addAll(List.of("bingospectator mode", "bingospectator watch player"));
+        for (String path : paths) {
+            Object node = report;
+            for (String part : path.split(" ")) {
+                Object children = call(node, "getAsJsonObject", "children");
+                if (children == null || (node = call(children, "getAsJsonObject", part)) == null)
+                    throw new AssertionError("Missing command /" + path + " at " + part + " in " + mode);
+            }
+        }
+        System.out.println("MANHUNT_COMMANDS_OK " + mode + " " + paths);
+    }
     public void onInitialize() {
         try {
             loader = getClass().getClassLoader();
@@ -594,7 +621,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
                     "me.jfenn.bingo.common.spawn.SpawnService", "me.jfenn.bingo.common.spawn.SpawnPreloadingController", "me.jfenn.bingo.common.spawn.SpawnKitService", "me.jfenn.bingo.common.spawn.PlayerController", "me.jfenn.bingo.common.menu.MenuInstance", "me.jfenn.bingo.impl.DisplayEntityImpl", "me.jfenn.bingo.common.card.objective.ItemObjectiveManager", "me.jfenn.coordshud.common.hud.HudController")) {
                 Class.forName(name, false, loader); System.out.println("MANHUNT_TARGET_OK " + name);
             }
-            voicePlugin(); privacy(); settings(); starterGoals(); starterAdvancements();
+            commands(); voicePlugin(); privacy(); settings(); starterGoals(); starterAdvancements();
             if (FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT")) {
                 iconFont();
                 Method config = type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("category");

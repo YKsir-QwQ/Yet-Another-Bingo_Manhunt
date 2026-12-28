@@ -322,8 +322,11 @@ public final class ManhuntRuntime {
         if (BingoBridge.phase().equals("PLAYING")) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (!player.isAlive() && isParticipant(player.getUUID())) died(player);
-                if (player.isAlive() && outOfPlay(player.getUUID()))
-                    ManhuntRespawn.waitInLobby(server, player);
+                if (player.isAlive()) switch (roundStatus(player.getUUID())) {
+                    case ELIMINATED -> ManhuntRespawn.observeRound(server, player, false);
+                    case UNASSIGNED -> ManhuntRespawn.waitInLobby(server, player);
+                    case ACTIVE -> {}
+                }
             }
         }
         if (!enabled()) {
@@ -432,17 +435,23 @@ public final class ManhuntRuntime {
         }
     }
     public boolean eliminated(UUID id) {
-        return data.eliminatedPlayers.contains(id) || enabled() && match != null && BingoBridge.available()
-                && BingoBridge.gameId().equals(data.game) && match.eliminated().contains(id);
+        if (data.eliminatedPlayers.contains(id)) return true;
+        if (!enabled() || !BingoBridge.available() || !BingoBridge.gameId().equals(data.game)) return false;
+        // On world reload, Bingo may update a reconnecting player's game mode before our first tick.
+        return match != null ? match.eliminated().contains(id) : data.snapshot != null && data.snapshot.dead().contains(id);
     }
-    /** Only Manhunt and hardcore need to enforce a locked roster across death and reconnect. */
-    public boolean outOfPlay(UUID id) {
-        if ((!enabled() && !data.hardcore) || !BingoBridge.phase().equals("PLAYING")) return false;
+    public enum RoundStatus { ACTIVE, UNASSIGNED, ELIMINATED }
+    /** Only override Bingo's mode while Manhunt or hardcore owns the current round's roster. */
+    public RoundStatus roundStatus(UUID id) {
+        if ((!enabled() && !data.hardcore) || !BingoBridge.phase().equals("PLAYING")) return RoundStatus.ACTIVE;
         // PLAYING callbacks run before the first server tick locks the final countdown roster.
         if (!data.participantsLocked || !BingoBridge.gameId().equals(data.participantsGame))
-            return BingoBridge.teams().stream().noneMatch(team -> BingoBridge.players(BingoBridge.teamId(team)).contains(id));
-        return eliminated(id) || !isParticipant(id);
+            return BingoBridge.teams().stream().anyMatch(team -> BingoBridge.players(BingoBridge.teamId(team)).contains(id))
+                    ? RoundStatus.ACTIVE : RoundStatus.UNASSIGNED;
+        if (!isParticipant(id)) return RoundStatus.UNASSIGNED;
+        return eliminated(id) ? RoundStatus.ELIMINATED : RoundStatus.ACTIVE;
     }
+    public boolean outOfPlay(UUID id) { return roundStatus(id) != RoundStatus.ACTIVE; }
     public boolean teamEliminated(String team) { var members = BingoBridge.players(team); return !members.isEmpty() && members.stream().allMatch(this::eliminated); }
     public boolean hunter(ServerPlayer p) {
         return enabled() && match != null && BingoBridge.phase().equals("PLAYING") && !p.isSpectator()

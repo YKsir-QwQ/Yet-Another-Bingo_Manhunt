@@ -11,6 +11,7 @@ import net.minecraft.client.player.*;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.client.renderer.state.level.*;
+import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -131,6 +132,11 @@ public final class SpectatorClientProbe implements ClientModInitializer {
     @Override public void onInitializeClient() {
         if (!Boolean.getBoolean("bingo.spectator.probe")) return;
         try {
+            var commands = Commands.createVanilla(Commands.CommandSelection.INTEGRATED, Commands.createValidationContext());
+            var root = commands.suggestionBox().dumpReport().getAsJsonObject().getAsJsonObject("children");
+            if (!root.has("bingospectator") || !root.getAsJsonObject("bingospectator").getAsJsonObject("children").has("mode"))
+                throw new AssertionError("Missing /bingospectator mode in integrated server command tree");
+            System.out.println("SPECTATOR_COMMANDS_OK INTEGRATED");
             hook(ServerPlayer.class, "bingospectator$aliveCamera");
             hook(ServerGamePacketListenerImpl.class, "bingospectator$noFreeFlight");
             hook(ServerGamePacketListenerImpl.class, "bingospectator$attachInstead");

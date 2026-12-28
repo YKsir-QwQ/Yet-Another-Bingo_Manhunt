@@ -167,6 +167,39 @@ final class BingoLobbyIntegrationTest {
         runtime.data.eliminatedPlayers.add(participant); assertTrue(runtime.outOfPlay(participant));
         runtime.data.eliminatedPlayers.remove(participant); assertFalse(runtime.outOfPlay(participant), "A reconnect keeps its participating identity");
     }
+    @Test void onlyEliminatedParticipantsObserveTheCurrentRoundAcrossReloads() throws Exception {
+        var runtime = hunterMode();
+        UUID prey = runtime.match.prey().iterator().next(), teammate = player("SecondPrey");
+        BingoBridge.join(teammate, BingoBridge.PREY);
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        runtime.match = null; runtime.ensureMatch(); BingoBridge.rememberParticipants();
+        assertTrue(runtime.registerDeath(prey));
+        assertEquals(ManhuntMatch.Winner.NONE, runtime.match.winner());
+        assertEquals(ManhuntRuntime.RoundStatus.ELIMINATED, runtime.roundStatus(prey));
+        assertEquals(ManhuntRuntime.RoundStatus.ACTIVE, runtime.roundStatus(teammate));
+        assertEquals(ManhuntRuntime.RoundStatus.UNASSIGNED, runtime.roundStatus(player("LateJoiner")));
+        assertNull(runtime.teammateTeam(prey, teammate), "Observers cannot use team teleport");
+        runtime.save();
+        runtime.data = new Gson().fromJson(java.nio.file.Files.readString(directory.resolve("bingo-manhunt.json")), ManhuntRuntime.Saved.class);
+        runtime.match = null;
+        assertEquals(ManhuntRuntime.RoundStatus.ELIMINATED, runtime.roundStatus(prey), "Reconnect before first tick");
+        runtime.ensureMatch();
+        assertEquals(ManhuntRuntime.RoundStatus.ELIMINATED, runtime.roundStatus(prey));
+        for (String phase : List.of("POSTGAME", "PREGAME")) {
+            call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", phase));
+            assertFalse(runtime.outOfPlay(prey), "Bingo controls the game mode in " + phase);
+        }
+    }
+    @Test void hardcoreDeathEnablesObservationButAnOrdinaryRespawnDoesNot() throws Exception {
+        var runtime = hunterMode(); UUID hunter = runtime.match.hunters().iterator().next();
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        BingoBridge.rememberParticipants();
+        assertFalse(runtime.registerDeath(hunter));
+        assertEquals(ManhuntRuntime.RoundStatus.ACTIVE, runtime.roundStatus(hunter));
+        runtime.data.hardcore = true;
+        assertTrue(runtime.registerDeath(hunter));
+        assertEquals(ManhuntRuntime.RoundStatus.ELIMINATED, runtime.roundStatus(hunter));
+    }
     @Test void huntersAdvanceToTheirSecondIndependentCardAndKeepPreySealsButNeverWin() throws Exception {
         var runtime = hunterMode();
         call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));

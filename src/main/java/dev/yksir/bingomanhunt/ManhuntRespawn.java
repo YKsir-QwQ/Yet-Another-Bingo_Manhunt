@@ -15,7 +15,7 @@ public final class ManhuntRespawn {
     private ManhuntRespawn() {}
     public static void tick() { Runnable task; while ((task = pending.poll()) != null) task.run(); }
     public static void clear() { pending.clear(); }
-    /** Use the same waiting area as the pregame. Recheck after delayed respawn and reconnect callbacks. */
+    /** Only unassigned players wait in the pregame area. */
     static void waitInLobby(MinecraftServer server, ServerPlayer player) {
         if (player.gameMode() != GameType.ADVENTURE) player.setGameMode(GameType.ADVENTURE);
         String lobby = me.jfenn.bingo.common.ConstantsKt.getLOBBY_WORLD_IDENTIFIER();
@@ -30,9 +30,30 @@ public final class ManhuntRespawn {
             return;
         }
     }
+    /** Vanilla spectator flight. Place a new observer once, then preserve free movement across reconnects. */
+    static void observeRound(MinecraftServer server, ServerPlayer player, boolean justRespawned) {
+        if (!player.isSpectator() && !player.setGameMode(GameType.SPECTATOR)) return;
+        String lobby = me.jfenn.bingo.common.ConstantsKt.getLOBBY_WORLD_IDENTIFIER();
+        boolean inLobby = player.level().dimension().identifier().toString().equals(lobby);
+        if (!justRespawned && !inLobby) return;
+        var death = player.getLastDeathLocation().filter(pos -> !pos.dimension().identifier().toString().equals(lobby)).orElse(null);
+        var level = death == null ? null : server.getLevel(death.dimension());
+        // A save from an earlier version may already have the player in the lobby with no death position.
+        if (level == null && !inLobby) return;
+        var destination = level != null ? level : server.overworld();
+        var pos = level != null ? death.pos() : destination.getRespawnData().pos();
+        double y = Math.clamp(pos.getY(), destination.getMinY(), destination.getMaxY());
+        player.teleportTo(destination, pos.getX() + 0.5, y, pos.getZ() + 0.5,
+                Set.of(), player.getYRot(), player.getXRot(), true);
+    }
     public static void afterRespawn(ServerPlayer player, boolean alive) {
         var runtime = ManhuntRuntime.current();
-        if (alive || runtime == null || !runtime.data.hunterRespawnNearPrey || !runtime.hunter(player)) return;
+        if (alive || runtime == null) return;
+        if (runtime.roundStatus(player.getUUID()) == ManhuntRuntime.RoundStatus.ELIMINATED) {
+            observeRound(runtime.server, player, true);
+            return;
+        }
+        if (!runtime.data.hunterRespawnNearPrey || !runtime.hunter(player)) return;
         UUID game = BingoBridge.gameId();
         // Run after the whole vanilla/Bingo respawn callback chain has finished.
         pending.add(() -> {
