@@ -17,19 +17,27 @@ final class StartingItemsTest {
     private static IItemStack wrap(ItemStack stack) {
         return (IItemStack) BingoAccess.construct("me.jfenn.bingo.impl.item.ItemStackImpl", new Class<?>[]{ItemStack.class}, stack);
     }
-    @Test void theRealBingoCounterIgnoresStartingToolsButAcceptsNewOrdinaryToolsWithoutReplacingTheGoal() throws Exception {
-        IItemStack starter = wrap(new ItemStack(Items.IRON_PICKAXE)), crafted = wrap(new ItemStack(Items.IRON_PICKAXE));
-        BingoStarterItems.mark(List.of(starter));
+    static Object itemGoal(String id, IItemStack target, int quantity) {
         Object data = BingoAccess.call(BingoAccess.staticCall("me.jfenn.bingo.common.utils.JsonKt", "getJson"), "decodeFromString",
-                BingoAccess.call(BingoAccess.staticField("me.jfenn.bingo.common.card.data.ObjectiveData$Item", "Companion"), "serializer"), "{\"item\":\"minecraft:iron_pickaxe\"}");
+                BingoAccess.call(BingoAccess.staticField("me.jfenn.bingo.common.card.data.ObjectiveData$Item", "Companion"), "serializer"), "{\"item\":\"" + id + "\"}");
         Object objective = BingoAccess.construct("me.jfenn.bingo.common.card.objective.BingoObjective$ItemEntry",
-                new Class<?>[]{String.class, data.getClass(), int.class}, "minecraft:iron_pickaxe", data, 1);
-        BingoAccess.call(objective, "setItemStack", crafted);
+                new Class<?>[]{String.class, data.getClass(), int.class}, id, data, quantity);
+        BingoAccess.call(objective, "setItemStack", target);
+        return objective;
+    }
+    static Object itemManager() throws Exception {
         var unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); unsafeField.setAccessible(true);
         Object manager = ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(Class.forName("me.jfenn.bingo.common.card.objective.ItemObjectiveManager"));
         var components = manager.getClass().getDeclaredField("componentOps"); components.setAccessible(true);
         components.set(manager, java.lang.reflect.Proxy.newProxyInstance(IItemStackComponentOps.class.getClassLoader(), new Class<?>[]{IItemStackComponentOps.class},
                 (p, method, args) -> method.getName().equals("isDataOverlapping")));
+        return manager;
+    }
+    @Test void theRealBingoCounterIgnoresStartingToolsButAcceptsNewOrdinaryToolsWithoutReplacingTheGoal() throws Exception {
+        IItemStack starter = wrap(new ItemStack(Items.IRON_PICKAXE)), crafted = wrap(new ItemStack(Items.IRON_PICKAXE));
+        BingoStarterItems.mark(List.of(starter));
+        Object manager = itemManager();
+        Object objective = itemGoal("minecraft:iron_pickaxe", crafted, 1);
         assertEquals(0, BingoAccess.call(manager, "countSatisfied", List.of(starter), objective));
         assertEquals(1, BingoAccess.call(manager, "countSatisfied", List.of(starter, crafted), objective));
         assertEquals("minecraft:iron_pickaxe", BingoAccess.call(objective, "getId"));

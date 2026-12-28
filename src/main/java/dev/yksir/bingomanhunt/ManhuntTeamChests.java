@@ -3,6 +3,8 @@ package dev.yksir.bingomanhunt;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import java.util.*;
+import me.jfenn.bingo.common.team.BingoTeam;
+import me.jfenn.bingo.platform.IPlayerHandle;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -37,6 +39,28 @@ public final class ManhuntTeamChests {
     boolean valid(ServerPlayer player, UUID game, String team) {
         Object actual = BingoBridge.playerTeam(player.getUUID());
         return available(player) && game.equals(BingoBridge.gameId()) && actual != null && team.equals(BingoBridge.teamId(actual));
+    }
+    /** Bingo attributes item captures to a player. Include the shared inventory exactly once per team. */
+    public static TeamChestScoring scoring(IPlayerHandle handle, BingoTeam expectedTeam) {
+        var runtime = ManhuntRuntime.current();
+        if (runtime == null || runtime.chests == null || !runtime.data.teamChest
+                || !BingoBridge.phase().equals("PLAYING") || !BingoBridge.gameId().equals(runtime.data.chestGame))
+            return null;
+        UUID id = handle.getUuid();
+        if (!(BingoBridge.playerTeam(id) instanceof BingoTeam team) || (expectedTeam != null && team != expectedTeam)
+                || team.getCardId() == null) return null;
+        var chests = runtime.chests;
+        if (!runtime.data.chestContents.containsKey(team.getId()) && !chests.inventories.containsKey(team.getId()))
+            return null;
+        for (var member : team.getPlayers()) {
+            ServerPlayer player = runtime.server.getPlayerList().getPlayer(member.getUuid());
+            if (player == null || !player.isAlive() || player.isSpectator() || runtime.outOfPlay(member.getUuid())) continue;
+            if (!member.getUuid().equals(id)) return null;
+            // After a server restart the chest may still be on disk with no viewers.
+            var inventory = chests.inventories.computeIfAbsent(team.getId(), key -> chests.create(key, runtime.data.chestGame));
+            return new TeamChestScoring(inventory, runtime.data.teamChestSize);
+        }
+        return null;
     }
     public void open(ServerPlayer player) {
         if (!available(player)) throw new IllegalStateException("当前无法使用团队宝箱");
