@@ -266,6 +266,59 @@ final class BingoLobbyIntegrationTest {
         return runtime;
     }
     private Object key(String team) { return map(state, "getTeams").keySet().stream().filter(key -> team.equals(teamKeyId(key))).findFirst().orElseThrow(); }
+    @Test void upstreamVoiceControllerAssignsActualManhuntTeams() throws Exception {
+        var runtime = hunterMode();
+        UUID teammate = player("Hunter2");
+        BingoBridge.join(teammate, BingoBridge.HUNTERS);
+        String voice = "me.jfenn.bingo.integrations.voice.";
+        Map<UUID, String> assigned = new HashMap<>();
+        Object api = proxy(voice + "IVoiceApi", (p, method, args) -> switch (method.getName()) {
+            case "isInstalled" -> true;
+            case "createGroup" -> proxy(voice + "IGroupHandle", (group, action, players) -> {
+                if (action.getName().equals("addPlayer"))
+                    assigned.put((UUID) call(players[0], "getUuid"), (String) call(args[0], "getName"));
+                return null;
+            });
+            default -> null;
+        });
+        Object config = make(voice + "VoiceConfig");
+        Object settings = proxy("me.jfenn.bingo.platform.config.IConfigManager",
+                (p, m, a) -> m.getName().equals("read") ? config : null);
+        Object players = proxy("me.jfenn.bingo.platform.IPlayerManager",
+                (p, m, a) -> m.getName().equals("getPlayers") ? List.copyOf(handles.values()) : null);
+        Object handle = proxy("me.jfenn.bingo.platform.event.ICallbackHandle", (p,m,a) -> null);
+        Object bus = proxy("me.jfenn.bingo.platform.event.IEventBus", (p,m,a) -> handle);
+        Object events = make("me.jfenn.bingo.common.event.ScopedEvents", LoggerFactory.getLogger("voice-test"), bus);
+        Object controller = make(voice + "VoiceGroupController", settings, players, api, state, service, events, bus);
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        call(controller, "onStateChange");
+        assertEquals(handles.keySet(), assigned.keySet());
+        assertEquals(assigned.get(runtime.match.hunters().iterator().next()), assigned.get(teammate));
+        assertNotEquals(assigned.get(runtime.match.prey().iterator().next()), assigned.get(teammate));
+    }
+    @Test void sealedObjectivesKeepPartialProgressAndDoNotRecordFirstCompletion() throws Exception {
+        normalSharedCard();
+        Object objective = map(BingoBridge.cards().getFirst(), "getObjectives").get("test_0");
+        Object red = key(BingoBridge.HUNTERS), blue = key(BingoBridge.PREY);
+        var progress = map(objective, BingoCards.MODERN ? "getTeamsCount" : "getTeamsProgress");
+        @SuppressWarnings("unchecked") var once = (Set<Object>) call(objective, "getTeamsOnceAchieved");
+        Object before = BingoCards.MODERN ? (Object) 3 : 0.6f;
+        Object after = BingoCards.MODERN ? (Object) 5 : 1.0f;
+        progress.put(red, before);
+        var shared = new ObjectiveSnapshot(objective, BingoBridge.HUNTERS);
+        progress.put(red, after); progress.put(blue, after);
+        once.addAll(List.of(red, blue));
+        shared.restore(objective);
+        assertEquals(Map.of(red, before, blue, after), progress);
+        assertEquals(Set.of(blue), once);
+        var faction = new ObjectiveSnapshot(objective, null);
+        progress.clear(); once.clear();
+        faction.restore(objective);
+        assertEquals(Map.of(red, before, blue, after), progress);
+        assertEquals(Set.of(blue), once);
+        var free = make("me.jfenn.bingo.common.card.objective.BingoObjective$FreeSpace");
+        new ObjectiveSnapshot(free, null).restore(free);
+    }
     @Test void normalTeamTpSealsOnlyItsOwnTeamAndRestoresExistingCompletionsOnExpiry() throws Exception {
         var runtime = normalSharedCard(); Object card = BingoBridge.cards().getFirst(); var objectives = map(card, "getObjectives");
         Object red = key(BingoBridge.HUNTERS), blue = key(BingoBridge.PREY);

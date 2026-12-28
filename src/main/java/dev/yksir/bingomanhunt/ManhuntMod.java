@@ -45,7 +45,6 @@ public final class ManhuntMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> { var runtime = ManhuntRuntime.current(); if (runtime != null) runtime.settleDeaths(); });
         ServerTickEvents.END_SERVER_TICK.register(server -> ManhuntRespawn.tick());
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-            ManhuntVoiceChat.end();
             var runtime = ManhuntRuntime.current(); if (runtime != null) { runtime.rememberRules(); runtime.save(); }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ManhuntRuntime.stop());

@@ -6,3 +6,5 @@ run/
 .DS_Store
 logs/
 /build-local*.log
+/local-archives/
+/dist/

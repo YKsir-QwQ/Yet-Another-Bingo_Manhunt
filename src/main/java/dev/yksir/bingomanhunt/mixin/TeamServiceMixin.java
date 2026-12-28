@@ -15,9 +15,7 @@ public abstract class TeamServiceMixin {
         }
     }
     @Inject(method = "joinSpectators", at = @At("HEAD"), cancellable = true)
-    private void manhunt$noEscape(@Coerce Object player, CallbackInfo ci) {
-        var match = BingoBridge.match();
-        java.util.UUID id = (java.util.UUID) BingoAccess.call(player, "getUuid");
-        if (match != null && (match.hunters().contains(id) || match.prey().contains(id))) ci.cancel();
+    private void manhunt$onlyTwoFactions(@Coerce Object player, CallbackInfo ci) {
+        if (ManhuntSpawns.active()) ci.cancel();
     }
 }

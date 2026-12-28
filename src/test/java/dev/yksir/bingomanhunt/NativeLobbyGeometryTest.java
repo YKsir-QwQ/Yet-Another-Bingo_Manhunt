@@ -52,7 +52,7 @@ final class NativeLobbyGeometryTest {
         previous = ManhuntRuntime.current();
         var runtime = (ManhuntRuntime) allocate(ManhuntRuntime.class.getName());
         var data = ManhuntRuntime.class.getDeclaredField("data"); data.setAccessible(true); data.set(runtime, new ManhuntRuntime.Saved());
-        for (String name : List.of("tierDrafts", "cardDrafts")) { var draft = ManhuntRuntime.class.getDeclaredField(name); draft.setAccessible(true); draft.set(runtime, new HashMap<>()); }
+        var draft = ManhuntRuntime.class.getDeclaredField("tierDrafts"); draft.setAccessible(true); draft.set(runtime, new HashMap<>());
         var current = ManhuntRuntime.class.getDeclaredField("current"); current.setAccessible(true); current.set(null, runtime);
         Object koin = Class.forName("me.jfenn.bingo.koin.core.Koin").getConstructor().newInstance();
         scope = call(call(koin, "getScopeRegistry"), "getRootScope");
@@ -98,14 +98,59 @@ final class NativeLobbyGeometryTest {
         }
         return result;
     }
-    @Test void manhuntHomeHasSymmetricTeamsAndOnlyNineInteractiveControls() throws Exception {
-        var page = (MenuComponent) page();
-        Object service = allocate("me.jfenn.bingo.common.options.OptionsService");
+    private static OptionsService optionsService() throws Exception {
+        var service = (OptionsService) allocate(OptionsService.class.getName());
         var options = service.getClass().getDeclaredField("options");
         options.setAccessible(true);
         options.set(service, Class.forName("me.jfenn.bingo.common.options.BingoOptions").getConstructor().newInstance());
+        return service;
+    }
+    @Test void allManhuntPagesAreConstructedBeforeTakingOverTheOriginalRoot() throws Exception {
+        var parent = (MenuComponent) page();
+        NativeLobbyUi.title(parent, new Vector3d(), 2.5, Component.literal("Bingo"));
+        var original = List.copyOf((List<?>) field(parent, "entities"));
+        assertFalse(original.isEmpty());
+        assertThrows(IllegalStateException.class, () -> NativeLobbyUi.branchWhole(parent, () -> true,
+                child -> { throw new IllegalStateException("unavailable add-on"); }));
+        assertEquals(original, field(parent, "entities"));
+        for (String type : List.of("me.jfenn.bingo.common.config.BingoConfig", "me.jfenn.bingo.common.card.CardService"))
+            bind(type, allocate(type));
+        String entities = "me.jfenn.bingo.platform.IEntityManager";
+        bind(entities, emptyProxy(entities));
+        LobbyNativePages.register(parent, new Vector3d(), optionsService(), new Object(),
+                allocate("me.jfenn.bingo.common.state.BingoState"));
+        assertTrue(((List<?>) field(parent, "entities")).isEmpty(),
+                "Successful construction should move ordinary Bingo into its own branch");
+        for (String name : List.of("getOnTick", "getOnUpdate", "getOnDespawn"))
+            assertEquals(1, ((List<?>) field(call(parent, name), "listeners")).size());
+    }
+    private static String labelKey(Object page, double x, double y) throws Exception {
+        Object label = entities(page).stream().filter(e -> e.containsKey("Value") &&
+                new Vector3d(x, y, 0).distance((Vector3d) e.get("Pos")) < .0001).findFirst().orElseThrow().get("Value");
+        return (String) call(call(call(label, "getValue"), "getContents"), "getKey");
+    }
+    @Test void homeRecomputesLifeAndVictorySummariesOnRedraw() throws Exception {
+        var page = (MenuComponent) page();
+        var service = optionsService();
+        LobbyNativePages.root(page, new Vector3d(), service, new Object());
+        assertEquals("bingo_manhunt.lobby.respawn", labelKey(page, -2.65, -2.83));
+        assertEquals("bingo_manhunt.lobby.one_life", labelKey(page, 2.65, -2.83));
+        var settings = ManhuntRuntime.current().data;
+        settings.preyFreeRespawn = true;
+        settings.hunterRespawnNearPrey = true;
+        assertEquals("bingo_manhunt.lobby.respawn", labelKey(page, 2.65, -2.83));
+        assertEquals("bingo_manhunt.hunter_near_respawn", labelKey(page, -2.65, -2.83));
+        settings.hardcore = true;
+        for (double x : new double[]{-2.65, 2.65})
+            assertEquals("bingo_manhunt.lobby.one_life", labelKey(page, x, -2.83));
+        call(field(service, "options"), "setWinCondition", singleton("me.jfenn.bingo.api.options.BingoWinCondition$Infinite"));
+        assertEquals("bingo.options.win_condition.infinite", labelKey(page, 2.65, -.90));
+        assertEquals("bingo_manhunt.lobby.goal", labelKey(page, -2.65, -.90));
+    }
+    @Test void manhuntHomeHasSymmetricTeamsAndOnlyNineInteractiveControls() throws Exception {
+        var page = (MenuComponent) page();
         var origin = new Vector3d();
-        LobbyNativePages.root(page, origin, (OptionsService) service, new Object());
+        LobbyNativePages.root(page, origin, optionsService(), new Object());
         assertEquals(new Vector3d(), origin);
         var entities = entities(page);
         var blocks = entities.stream().filter(e -> e.containsKey("BlockIdentifier") && !"minecraft:air".equals(e.get("BlockIdentifier"))).toList();

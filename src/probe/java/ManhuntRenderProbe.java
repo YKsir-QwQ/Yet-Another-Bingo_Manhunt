@@ -120,6 +120,11 @@ public final class ManhuntRenderProbe implements ModInitializer {
         } finally { current.set(null, previous); }
     }
     public record SettingsFixture(Object state, Object options) {}
+    // Bingo 2 can recreate goals and win conditions without implementing value equality.
+    static String goalValue(Object card) throws Exception {
+        return (String) type("dev.yksir.bingomanhunt.ManhuntGoals").getMethod("fromNative", Object.class)
+                .invoke(null, call(call(card, "getOptions"), "getGoal"));
+    }
     void settings() throws Exception {
         Class<?> runtimeClass = type("dev.yksir.bingomanhunt.ManhuntRuntime");
         Field current = runtimeClass.getDeclaredField("current"); current.setAccessible(true);
@@ -140,8 +145,18 @@ public final class ManhuntRenderProbe implements ModInitializer {
             Object options = call(state, "getOptions");
             Object companion = type("me.jfenn.bingo.common.card.BingoCard").getField("Companion").get(null);
             Object first = call(companion, "getEMPTY"), second = call(companion, "getEMPTY");
-            ((List<Object>) call(state, "getCards")).addAll(List.of(first, second));
-            call(options, "setCards", new ArrayList<>(List.of(call(first, "getOptions"), call(second, "getOptions"))));
+            boolean modern = Arrays.stream(state.getClass().getMethods()).anyMatch(m -> m.getName().equals("upsertCard"));
+            if (modern) {
+                Map<Object, Object> cards = new LinkedHashMap<>();
+                for (Object card : List.of(first, second)) {
+                    call(state, "upsertCard", card);
+                    cards.put(call(card, "getId"), call(card, "getOptions"));
+                }
+                call(options, "setCardOptions", cards);
+            } else {
+                ((List<Object>) call(state, "getCards")).addAll(List.of(first, second));
+                call(options, "setCards", new ArrayList<>(List.of(call(first, "getOptions"), call(second, "getOptions"))));
+            }
             bridge.getMethod("attach", Object.class).invoke(null, new SettingsFixture(state, options));
             Object component = type("net.minecraft.network.chat.Component").getMethod("literal", String.class).invoke(null, "probe");
             Object literal = make("me.jfenn.bingo.impl.TextImpl", component);
@@ -150,17 +165,25 @@ public final class ManhuntRenderProbe implements ModInitializer {
             Object text = make("me.jfenn.bingo.common.text.TextProvider", logger, factory);
             Object service = uninitialized("me.jfenn.bingo.common.options.OptionsService");
             field(service, "state", state); field(service, "options", options); field(service, "text", text);
+            if (modern) {
+                Object cards = uninitialized("me.jfenn.bingo.common.card.CardService");
+                field(cards, "state", state);
+                field(cards, "eventBus", noop("me.jfenn.bingo.platform.event.IEventBus"));
+                field(service, "cardService", cards);
+            }
             field(service, "eventBus", noop("me.jfenn.bingo.platform.event.IEventBus"));
             field(service, "playerManager", proxy("me.jfenn.bingo.platform.IPlayerManager", (p, m, a) -> m.getName().equals("getPlayers") ? List.of() : null));
             Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Lines", 2);
             call(service, "setGoal", first, goal);
-            if (call(call(first, "getOptions"), "getGoal").equals(call(call(second, "getOptions"), "getGoal"))) throw new IllegalStateException("Faction goals were unexpectedly synchronized");
+            if (modern) first = call(state, "getCard", call(first, "getId"));
+            if (!"lines:2".equals(goalValue(first))) throw new IllegalStateException("Hunter goal was not updated");
+            if (goalValue(first).equals(goalValue(second))) throw new IllegalStateException("Faction goals were unexpectedly synchronized");
             if (!"lines:2".equals(saved.getClass().getField("hunterGoal").get(saved)) || !"lines:1".equals(saved.getClass().getField("preyGoal").get(saved))) throw new IllegalStateException("Independent goals were not remembered");
             call(service, "setTimeLimit", 30);
             if (!java.time.Duration.ofMinutes(30).equals(call(options, "getTimeLimit"))) throw new IllegalStateException("Time limit blocked");
             Object condition = make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 3);
             call(service, "setWinCondition", condition);
-            if (!condition.equals(call(options, "getWinCondition"))) throw new IllegalStateException("More win condition blocked");
+            if (!Integer.valueOf(3).equals(call(call(options, "getWinCondition"), "getCards"))) throw new IllegalStateException("More win condition blocked");
             Field remembered = saved.getClass().getDeclaredField("rulesOptions"); remembered.setAccessible(true);
             String selectedRules = (String) remembered.get(saved);
             if (selectedRules == null || !java.nio.file.Files.exists(probeRules.resolve("rules.json"))) throw new IllegalStateException("Rules were not saved immediately");
@@ -169,7 +192,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
             call(service, "setTimeLimit", 1);
             if (!selectedRules.equals(remembered.get(saved))) throw new IllegalStateException("In-game changes replaced next-round rules");
             call(state, "reset");
-            if (!java.time.Duration.ofMinutes(30).equals(call(options, "getTimeLimit")) || !condition.equals(call(options, "getWinCondition")))
+            if (!java.time.Duration.ofMinutes(30).equals(call(options, "getTimeLimit")) || !Integer.valueOf(3).equals(call(call(options, "getWinCondition"), "getCards")))
                 throw new IllegalStateException("Real reset did not restore remembered lobby rules");
             call(state, "setState", type("me.jfenn.bingo.api.state.GameState").getField("PREGAME").get(null));
             System.out.println("MANHUNT_RULE_MEMORY_OK immediate persistence, gameplay isolation, transformed BingoState.reset");
@@ -184,7 +207,9 @@ public final class ManhuntRenderProbe implements ModInitializer {
             call(service, "setEndGameWhen", allWin); call(service, "setSpawnDistance", 12);
             if (!allWin.equals(call(options, "getEndGameWhen")) || !Integer.valueOf(12).equals(call(options, "getSpawnDistance"))) throw new IllegalStateException("Normal Bingo settings blocked");
             Object newGoal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 9); call(service, "setGoal", first, newGoal);
-            if (call(call(first, "getOptions"), "getGoal").equals(call(call(second, "getOptions"), "getGoal"))) throw new IllegalStateException("Normal cards unexpectedly synchronized");
+            if (modern) first = call(state, "getCard", call(first, "getId"));
+            if (!"items:9".equals(goalValue(first))) throw new IllegalStateException("Normal goal was not updated");
+            if (goalValue(first).equals(goalValue(second))) throw new IllegalStateException("Normal cards unexpectedly synchronized");
             saved.getClass().getField("enabled").set(saved, true);
             compactMenu();
             Object match = make("dev.yksir.bingomanhunt.core.ManhuntMatch", Set.of(UUID.randomUUID()), Set.of(UUID.randomUUID()));
@@ -218,7 +243,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
             });
             hook.invoke(controller, player, false, callback);
             if (modes.isEmpty() != id.equals(active)) throw new IllegalStateException("Roster mismatch: " + id);
-            if (!modes.isEmpty() && !modes.getFirst().toString().equals("SPECTATOR")) throw new IllegalStateException("Unexpected mode for inactive player");
+            if (!modes.isEmpty() && !modes.getLast().toString().equals("ADVENTURE")) throw new IllegalStateException("Inactive player should return to the lobby in adventure mode");
         }
         field(saved, "participants", new HashSet<>()); field(saved, "eliminatedPlayers", new HashSet<>());
         field(saved, "participantsLocked", false);
@@ -357,7 +382,11 @@ public final class ManhuntRenderProbe implements ModInitializer {
             if (!key.equals(call(state, "getSelectedTeam")) || !key.equals(call(widget, "getInterpolateKey")) || (float) readField(widget, "targetScrollX") != (float) index || (boolean) readField(hud, "isClosing"))
                 throw new IllegalStateException("Selecting a hunter card closed the browser or failed to focus");
         }
-        Method order = Arrays.stream(widget.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$selectedInFront")).findFirst().orElseThrow(); order.setAccessible(true);
+        Method order = Arrays.stream(widget.getClass().getDeclaredMethods())
+                .filter(m -> m.getName().contains("manhunt$selectedInFront")
+                        && Arrays.equals(m.getParameterTypes(), new Class<?>[]{Iterable.class, Comparator.class}))
+                .findFirst().orElseThrow();
+        order.setAccessible(true);
         List<Object> overlapping = List.of(make("kotlin.collections.IndexedValue", 1, cards.getLast()), make("kotlin.collections.IndexedValue", 0, cards.getFirst()));
         List<?> foreground = (List<?>) order.invoke(widget, overlapping, (Comparator<Object>) (a, b) -> 0);
         if (foreground.size() != 2 || call(foreground.getLast(), "getValue") != cards.getLast()) throw new IllegalStateException("Selected card was still covered by another card");
@@ -414,7 +443,7 @@ public final class ManhuntRenderProbe implements ModInitializer {
                 int visible = 0;
                 for (Object button : children) {
                     Object widget = call(button, "getButton");
-                    if (!widget.getClass().getField("visible").getBoolean(widget)) continue;
+                    if (!(boolean) readField(widget, "visible")) continue;
                     visible++;
                     Object pos = call(button, "getPosition"), size = call(button, "getSize");
                     int x = pos.getClass().getField("x").getInt(pos), y = pos.getClass().getField("y").getInt(pos);
@@ -540,18 +569,10 @@ public final class ManhuntRenderProbe implements ModInitializer {
     void voicePlugin() throws Exception {
         if (!FabricLoader.getInstance().isModLoaded("voicechat")) return;
         List<?> plugins = FabricLoader.getInstance().getEntrypoints("voicechat", type("de.maxhenkel.voicechat.api.VoicechatPlugin"));
-        Object plugin = null;
-        for (Object candidate : plugins) if ("bingo_manhunt".equals(call(candidate, "getPluginId"))) plugin = candidate;
-        if (plugin == null) throw new IllegalStateException("Missing Voice Chat plugin entrypoint");
-        Set<String> events = new HashSet<>();
-        Object registry = proxy("de.maxhenkel.voicechat.api.events.EventRegistration", (p, m, args) -> {
-            if (m.getName().equals("registerEvent")) events.add(((Class<?>) args[0]).getSimpleName());
-            return null;
-        });
-        call(plugin, "registerEvents", registry);
-        if (!events.containsAll(Set.of("VoicechatServerStartedEvent", "VoicechatServerStoppedEvent", "PlayerConnectedEvent")))
-            throw new IllegalStateException("Missing Voice Chat lifecycle events: " + events);
-        System.out.println("MANHUNT_VOICECHAT_PLUGIN_OK Fabric entrypoint, official API, lifecycle registration");
+        if (plugins.stream().noneMatch(p -> p.getClass().getName().equals("me.jfenn.bingo.integrations.voice.SimpleVoiceEntrypoint"))
+                || plugins.stream().anyMatch(p -> p.getClass().getName().startsWith("dev.yksir.bingomanhunt.")))
+            throw new IllegalStateException("Expected only Bingo to manage voice groups");
+        System.out.println("MANHUNT_VOICECHAT_PLUGIN_OK upstream Bingo manages voice groups");
     }
     public void onInitialize() {
         try {

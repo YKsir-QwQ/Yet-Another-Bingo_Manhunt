@@ -14,8 +14,6 @@ public abstract class GameServiceMixin {
         BingoBridge.resolveHardcoreTimeout(reason);
         if (BingoBridge.timeout(reason)) ci.cancel();
     }
-    @Inject(method = "end", at = @At("RETURN"))
-    private void manhunt$endVoiceGroups(@Coerce Object reason, CallbackInfo ci) { ManhuntVoiceChat.end(); }
     @Redirect(method = "start", at = @At(value = "INVOKE", target =
             "Lme/jfenn/bingo/platform/IPlayerHandle;sendTitle(Lme/jfenn/bingo/platform/text/IText;Lme/jfenn/bingo/platform/text/IText;)V"))
     private void manhunt$startingTitle(IPlayerHandle player, IText title, IText subtitle) {

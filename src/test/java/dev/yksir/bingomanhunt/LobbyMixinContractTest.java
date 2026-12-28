@@ -10,6 +10,15 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Checks actual packaged Bingo bytecode, without initializing a Minecraft world. */
 final class LobbyMixinContractTest {
     private static final String ARGS = "Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;";
+    @Test void matchOptionsExposeHuntRulesWithoutTheSingleCardModePanel() throws IOException {
+        ClassNode page = read("dev/yksir/bingomanhunt/LobbyNativePages$MatchOptions");
+        var keys = new java.util.HashSet<String>();
+        for (MethodNode method : page.methods) for (AbstractInsnNode instruction : method.instructions) {
+            if (instruction instanceof MethodInsnNode call) assertNotEquals("registerGameModes", call.name);
+            if (instruction instanceof LdcInsnNode literal && literal.cst instanceof String key) keys.add(key);
+        }
+        assertTrue(keys.containsAll(List.of("hardcore", "dizzy", "sealSingle", "sealLines", "sealSeconds")));
+    }
     @Test void goalEntriesRouteDirectlyToFactionConfiguration() throws IOException {
         ClassNode entry = read("dev/yksir/bingomanhunt/LobbyNativePages");
         boolean opensFaction = false;

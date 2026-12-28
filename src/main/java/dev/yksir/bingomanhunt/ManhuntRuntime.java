@@ -11,7 +11,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.LodestoneTracker;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.LevelResource;
 import java.io.*;
 import java.nio.file.*;
@@ -96,7 +95,6 @@ public final class ManhuntRuntime {
     private final Map<RequestKey, Integer> requestTicks = new HashMap<>();
     public String lobbyTab = "root";
     public final Map<String, List<Integer>> tierDrafts = new HashMap<>();
-    public final Map<String, Integer> cardDrafts = new HashMap<>();
     private boolean ending;
     private int lastSave;
     private String rememberedProfile;
@@ -146,7 +144,7 @@ public final class ManhuntRuntime {
     }
     public static void start(MinecraftServer server) { current = new ManhuntRuntime(server); }
     // Bingo deletes disposable saves during SERVER_STOPPED. Writing here would recreate their directory.
-    public static void stop() { ManhuntVoiceChat.end(); current = null; ManhuntRespawn.clear(); BingoBridge.detach(); }
+    public static void stop() { current = null; ManhuntRespawn.clear(); BingoBridge.detach(); }
     public boolean isParticipant(UUID player) { return data.participants != null && data.participants.contains(player); }
     public boolean enabled() { return data.enabled; }
     public void enable() {
@@ -178,7 +176,7 @@ public final class ManhuntRuntime {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) removeCompass(player);
             save();
         }
-        lobbyTab = "root"; tierDrafts.clear(); cardDrafts.clear();
+        lobbyTab = "root"; tierDrafts.clear();
         if (enabled()) BingoBridge.refreshCards();
         BingoBridge.optionsChanged(); broadcast();
     }
@@ -189,7 +187,7 @@ public final class ManhuntRuntime {
     public void openOptions(ServerPlayer player, String tab) {
         BingoBridge.requireLobby();
         enable();
-        lobbyTab = Set.of("options", "hunter", "prey", "hunter_tiers", "prey_tiers", "hunter_cards", "prey_cards").contains(tab) ? tab : "root";
+        lobbyTab = Set.of("options", "hunter", "prey", "hunter_tiers", "prey_tiers").contains(tab) ? tab : "root";
         BingoAccess.call(BingoBridge.state(), "setMenu", BingoAccess.singleton("me.jfenn.bingo.common.menu.MenuState$Root"));
         BingoBridge.optionsChanged(); broadcast();
     }
@@ -290,9 +288,6 @@ public final class ManhuntRuntime {
     public void beginTiers(ServerPlayer player, String role) {
         tierDrafts.put(role, new ArrayList<>(counts(role))); openOptions(player, role + "_tiers");
     }
-    public void beginCards(ServerPlayer player, String role) {
-        cardDrafts.put(role, role.equals("hunter") ? data.hunterCards : data.preyCards); openOptions(player, role + "_cards");
-    }
     private static List<String> parseItems(String json) {
         List<String> items = new ArrayList<>();
         JsonParser.parseString(json).getAsJsonArray().forEach(item -> items.add(item.getAsString()));
@@ -327,11 +322,10 @@ public final class ManhuntRuntime {
         if (BingoBridge.phase().equals("PLAYING")) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (!player.isAlive() && isParticipant(player.getUUID())) died(player);
-                if (player.isAlive() && !player.isSpectator() && outOfPlay(player.getUUID()))
-                    player.setGameMode(GameType.SPECTATOR);
+                if (player.isAlive() && outOfPlay(player.getUUID()))
+                    ManhuntRespawn.waitInLobby(server, player);
             }
         }
-        if (server.getTickCount() % 20 == 0) ManhuntVoiceChat.tick();
         if (!enabled()) {
             if (server.getTickCount() % 20 == 0 && BingoBridge.lobby()) rememberRules();
             if (server.getTickCount() % 20 == 0) broadcast();
@@ -395,7 +389,6 @@ public final class ManhuntRuntime {
     public void died(ServerPlayer player) {
         if (!BingoBridge.phase().equals("PLAYING") || (!enabled() && !data.hardcore)) return;
         if (!registerDeath(player.getUUID())) return;
-        player.setGameMode(GameType.SPECTATOR);
         server.getPlayerList().broadcastSystemMessage(Component.translatable("bingo_manhunt.eliminated", player.getScoreboardName()), false);
         save();
         if (data.hardcore) { settleHardcoreAllOut(); return; }

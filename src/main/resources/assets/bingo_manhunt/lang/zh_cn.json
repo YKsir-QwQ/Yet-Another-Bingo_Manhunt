@@ -1,4 +1,8 @@
 {
+  "bingo_manhunt.lobby.rules": "追猎规则",
+  "bingo_manhunt.lobby.tile": "单格封印",
+  "bingo_manhunt.lobby.line": "整线封印",
+  "bingo_manhunt.lobby.duration": "封印 %s 秒",
   "item.bingo_manhunt.tracking_compass": "猎物追踪指南针",
   "bingo_manhunt.select": "选择要追踪的猎物",
   "bingo_manhunt.mode": "猎人游戏",
@@ -163,5 +167,7 @@
   "bingo_manhunt.lobby.back_to_bingo": "返回普通 Bingo",
   "bingo_manhunt.lobby.options": "玩法设置",
   "bingo_manhunt.lobby.goal": "%s 张 · %s",
+  "bingo_manhunt.lobby.one_life": "仅一条命",
+  "bingo_manhunt.lobby.respawn": "无限重生",
   "bingo_manhunt.hunt_rules": "追踪、封印与洗牌"
 }

@@ -12,6 +12,6 @@ public abstract class EliminationMixin {
     private void manhunt$preventReentry(@Coerce Object player, boolean forceReset, CallbackInfo ci) {
         var runtime = ManhuntRuntime.current();
         if (runtime != null && runtime.outOfPlay((java.util.UUID) BingoAccess.call(player, "getUuid")))
-            BingoAccess.call(player, "setGameMode", BingoAccess.staticField("me.jfenn.bingo.platform.PlayerGameMode", "SPECTATOR"));
+            BingoAccess.call(player, "setGameMode", BingoAccess.staticField("me.jfenn.bingo.platform.PlayerGameMode", "ADVENTURE"));
     }
 }

@@ -9,7 +9,6 @@ def bingoApi = legacy ? '2.15.1' : '3.0.1'
 def kotlinVersion = legacy ? '2.3.21' : '2.4.21'
 def loader = legacy ? '0.19.5' : '0.20.1'
 def fabricApi = legacy ? '0.165.0+26.3' : (minecraft_version == '26.4' ? '0.169.4+26.4' : '0.170.1+26.4.1')
-def voice = legacy ? 'x9jLR94Q' : 'yAnufIxa'
 def modMenu = legacy ? '21.0.0' : 'YGfRZrvk'
 def yacl = legacy ? '3.9.7+26.3-fabric' : 'f3Fh91cl'
 group = 'dev.yksir'
@@ -31,7 +30,6 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:$fabricApi"
     implementation "maven.modrinth:mHeNceaH:$bingoId"
     compileOnly "org.jetbrains.kotlin:kotlin-stdlib:$kotlinVersion"
-    compileOnly "maven.modrinth:simple-voice-chat:$voice"
     runtimeOnly('maven.modrinth:D0D7J5Jj:' + (legacy ? 'Cq1cSSdf' : 'yIFidz6B'))
     runtimeOnly('maven.modrinth:eXts2L7r:' + (legacy ? 'lXytLqWj' : 'JQNA7QrS'))
     clientImplementation "maven.modrinth:modmenu:$modMenu"
@@ -39,7 +37,6 @@ dependencies {
     testImplementation platform('org.junit:junit-bom:6.0.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'org.ow2.asm:asm-tree:9.9'
-    testImplementation "maven.modrinth:simple-voice-chat:$voice"
     testImplementation sourceSets.client.output
     testRuntimeOnly "org.jetbrains.kotlin:kotlin-stdlib:$kotlinVersion"
     testRuntimeOnly "org.jetbrains.kotlin:kotlin-reflect:$kotlinVersion"
@@ -62,10 +59,11 @@ def extractBingoTestApi = tasks.register('extractBingoTestApi', Copy) {
     include "META-INF/jars/bingo-api-${bingoApi}.jar"
     into layout.buildDirectory.dir('test-bingo')
 }
+dependencies {
+    testImplementation files(layout.buildDirectory.file("test-bingo/META-INF/jars/bingo-api-${bingoApi}.jar")).builtBy(extractBingoTestApi)
+}
 tasks.named('test') {
     useJUnitPlatform()
-    dependsOn extractBingoTestApi
-    classpath += files(layout.buildDirectory.file("test-bingo/META-INF/jars/bingo-api-${bingoApi}.jar"))
     classpath += sourceSets.client.runtimeClasspath
 }
 processResources {

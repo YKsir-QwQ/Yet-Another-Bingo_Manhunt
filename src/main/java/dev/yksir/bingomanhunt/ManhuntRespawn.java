@@ -3,7 +3,9 @@ package dev.yksir.bingomanhunt;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 import dev.yksir.bingomanhunt.core.SpawnRing;
 import static dev.yksir.bingomanhunt.BingoAccess.*;
 
@@ -13,6 +15,21 @@ public final class ManhuntRespawn {
     private ManhuntRespawn() {}
     public static void tick() { Runnable task; while ((task = pending.poll()) != null) task.run(); }
     public static void clear() { pending.clear(); }
+    /** Use the same waiting area as the pregame. Recheck after delayed respawn and reconnect callbacks. */
+    static void waitInLobby(MinecraftServer server, ServerPlayer player) {
+        if (player.gameMode() != GameType.ADVENTURE) player.setGameMode(GameType.ADVENTURE);
+        String lobby = me.jfenn.bingo.common.ConstantsKt.getLOBBY_WORLD_IDENTIFIER();
+        if (player.level().dimension().identifier().toString().equals(lobby)) return;
+        for (var level : server.getAllLevels()) {
+            if (!level.dimension().identifier().toString().equals(lobby)) continue;
+            Object state = BingoBridge.state();
+            Object pos = call(state, "getLobbySpawnPos");
+            if (pos == null) return;
+            player.teleportTo(level, (int) call(pos, "getX") + 0.5, (int) call(pos, "getY"),
+                    (int) call(pos, "getZ") + 0.5, Set.of(), (float) call(state, "getLobbySpawnYaw"), 0, true);
+            return;
+        }
+    }
     public static void afterRespawn(ServerPlayer player, boolean alive) {
         var runtime = ManhuntRuntime.current();
         if (alive || runtime == null || !runtime.data.hunterRespawnNearPrey || !runtime.hunter(player)) return;
