@@ -12,8 +12,12 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.client.renderer.state.level.*;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Relative;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Runs after Fabric transforms the target classes and before Minecraft creates its window. */
@@ -35,6 +39,38 @@ public final class SpectatorClientProbe implements ClientModInitializer {
         Field access = unsafe.getDeclaredField("theUnsafe");
         access.setAccessible(true);
         return type.cast(unsafe.getMethod("allocateInstance", Class.class).invoke(access.get(null), type));
+    }
+    private static final class Viewer extends ServerPlayer {
+        ServerLevel dimension;
+        Entity watching;
+        int transfers;
+        private Viewer() { super(null, null, null, null); }
+        @Override public ServerLevel level() { return dimension; }
+        @Override public Entity getCamera() { return watching; }
+        @Override public boolean teleportTo(ServerLevel level, double x, double y, double z,
+                                            Set<Relative> relative, float yaw, float pitch, boolean resetCamera) {
+            if (resetCamera || !relative.isEmpty() || x != 12 || y != 71 || z != -24)
+                throw new AssertionError("Invalid portal camera transfer");
+            transfers++;
+            dimension = level;
+            return true;
+        }
+    }
+    private static void portal() throws Exception {
+        var viewer = fixture(Viewer.class);
+        var target = fixture(Viewer.class);
+        viewer.dimension = target.dimension = fixture(ServerLevel.class);
+        viewer.watching = target;
+        set(Entity.class, target, "position", new Vec3(12, 71, -24));
+        Method follow = hook(ManhuntSpectating.class, "followDimension");
+        if ((boolean) follow.invoke(null, viewer, target)) throw new AssertionError("Unnecessary same-world transfer");
+        target.dimension = fixture(ServerLevel.class);
+        if (!(boolean) follow.invoke(null, viewer, target) || viewer.dimension != target.dimension
+                || (boolean) follow.invoke(null, viewer, target) || viewer.transfers != 1)
+            throw new AssertionError("Observer did not follow portal exactly once");
+        viewer.watching = viewer;
+        target.dimension = fixture(ServerLevel.class);
+        if ((boolean) follow.invoke(null, viewer, target)) throw new AssertionError("Detached observer followed old target");
     }
     private static void camera() throws Exception {
         var target = fixture(RemotePlayer.class);
@@ -103,9 +139,10 @@ public final class SpectatorClientProbe implements ClientModInitializer {
             hook(Hud.class, "bingoSpectator$targetHud");
             hook(Minecraft.class, "bingoSpectator$viewInventory");
             hook(TeleportToPlayerMenuCategory.class, "bingoSpectator$teamOnly");
+            portal();
             camera();
             hands();
-            System.out.println("SPECTATOR_PROBE_OK input, HUD, inventory, camera, hand pass, target menu and server controls");
+            System.out.println("SPECTATOR_PROBE_OK input, HUD, inventory, camera, portal, hand pass, target menu and server controls");
             System.exit(0);
         } catch (Throwable failure) {
             failure.printStackTrace();

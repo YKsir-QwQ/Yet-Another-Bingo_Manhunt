@@ -73,6 +73,14 @@ public final class ManhuntSpectating {
                 Set.of(), target.getYRot(), 20, true);
     }
 
+    // The selected player keeps their entity when using a portal, so vanilla setCamera short-circuits.
+    private static boolean followDimension(ServerPlayer viewer, Entity desired) {
+        if (!(desired instanceof ServerPlayer follow) || follow == viewer || viewer.getCamera() != follow
+                || viewer.level() == follow.level()) return false;
+        return viewer.teleportTo(follow.level(), follow.getX(), follow.getY(), follow.getZ(),
+                Set.of(), follow.getYRot(), follow.getXRot(), false);
+    }
+
     public static void tick(MinecraftServer server) {
         SpectatorRoster.invalidate();
         int now = server.getTickCount();
@@ -92,6 +100,8 @@ public final class ManhuntSpectating {
             }
             Entity desired = camera(viewer, viewer.getCamera());
             if (desired != viewer.getCamera()) viewer.setCamera(desired);
+            boolean crossedDimension = followDimension(viewer, desired);
+            if (crossedDimension) viewer.level().getChunkSource().move(viewer);
             if (mode().locked() && desired == viewer) {
                 viewer.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
                 if (now % 20 == 0) viewer.sendOverlayMessage(Component.translatable("bingo_spectator.waiting"));
@@ -108,7 +118,7 @@ public final class ManhuntSpectating {
                 sent.put(id, state);
             }
             if (target != null) {
-                if (now % 20 == 0) viewer.connection.send(new ClientboundSetCameraPacket(target));
+                if (crossedDimension || now % 20 == 0) viewer.connection.send(new ClientboundSetCameraPacket(target));
                 if (ServerPlayNetworking.canSend(viewer, ManhuntCameraPayload.TYPE))
                     ServerPlayNetworking.send(viewer, angles.computeIfAbsent(cameraId, key ->
                             new ManhuntCameraPayload(key, Integer.toUnsignedLong(now), target.getYRot(), target.getXRot())));
