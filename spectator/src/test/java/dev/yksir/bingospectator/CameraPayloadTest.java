@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class CameraPayloadTest {
-    @Test void clientsCanOnlyRequestDisplayPreferencesAndSelections() throws Exception {
+    @Test void clientsCanOnlyRequestDisplayPreferencesSelectionsAndSettings() throws Exception {
         var node = new org.objectweb.asm.tree.ClassNode();
         try (var bytes = getClass().getClassLoader().getResourceAsStream("dev/yksir/bingospectator/SpectatorMod.class")) {
             assertNotNull(bytes); new org.objectweb.asm.ClassReader(bytes).accept(node, 0);
@@ -27,7 +27,12 @@ final class CameraPayloadTest {
         assertEquals(java.util.List.of("serverboundPlay"), registered.get("dev/yksir/bingospectator/ManhuntSpectatorOptionsPayload"));
         assertEquals(java.util.List.of("clientboundPlay"), registered.get("dev/yksir/bingospectator/SpectatorStatePayload"));
         assertEquals(java.util.List.of("serverboundPlay"), registered.get("dev/yksir/bingospectator/SpectatorChoosePayload"));
-        assertEquals(5, registered.size());
+        assertEquals(java.util.List.of("clientboundPlay"), registered.get("dev/yksir/bingospectator/SpectatorSettingsPayload"));
+        assertEquals(java.util.List.of("serverboundPlay"), registered.get("dev/yksir/bingospectator/SpectatorSettingsPayload$Request"));
+        assertEquals(7, registered.size());
+        assertEquals(java.util.List.of(dev.yksir.bingospectator.core.SpectatorMode.class),
+                java.util.Arrays.stream(SpectatorSettingsPayload.Request.class.getRecordComponents())
+                        .map(java.lang.reflect.RecordComponent::getType).toList(), "Clients never declare their own permissions");
         assertEquals(java.util.List.of(int.class), java.util.Arrays.stream(ManhuntSpectatorOptionsPayload.class.getRecordComponents()).map(java.lang.reflect.RecordComponent::getType).toList(),
                 "Client preference must not contain an authoritative target, inventory or health");
     }

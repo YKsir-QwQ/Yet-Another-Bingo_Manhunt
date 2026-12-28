@@ -5,7 +5,10 @@ if (!(minecraft_version in ['26.4', '26.4.1'])) throw new GradleException("Unsup
 group = 'dev.yksir'
 version = "${mod_version}+mc${minecraft_version}"
 base { archivesName = 'bingo-spectator' }
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+}
 loom {
     splitEnvironmentSourceSets()
     mods { bingo_spectator { sourceSet sourceSets.main; sourceSet sourceSets.client } }
@@ -14,6 +17,7 @@ dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     implementation 'net.fabricmc:fabric-loader:0.20.1'
     implementation 'net.fabricmc.fabric-api:fabric-api:' + (minecraft_version == '26.4' ? '0.169.4+26.4' : '0.170.1+26.4.1')
+    clientCompileOnly 'maven.modrinth:modmenu:YGfRZrvk'
     testImplementation platform('org.junit:junit-bom:6.0.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'org.ow2.asm:asm-tree:9.9'

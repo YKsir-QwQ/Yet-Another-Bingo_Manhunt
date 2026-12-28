@@ -16,14 +16,18 @@ public final class SpectatorPreferences {
         try { display = SpectatorDisplay.valueOf(JsonParser.parseString(Files.readString(path())).getAsJsonObject().get("spectatorDisplay").getAsString()); }
         catch (Exception e) { SpectatorClient.LOG.warn("Could not read spectator display preference; using default", e); display = SpectatorDisplay.HANDS_HUD; }
     }
-    public static void set(SpectatorDisplay value) {
-        display = value; SpectatorInventoryView.clear();
+    public static boolean set(SpectatorDisplay value) {
         try {
             Files.createDirectories(path().getParent());
             JsonObject json = new JsonObject(); json.addProperty("spectatorDisplay", value.name());
             Files.writeString(path(), new GsonBuilder().setPrettyPrinting().create().toJson(json));
-        } catch (Exception e) { SpectatorClient.LOG.warn("Could not save spectator display preference", e); }
+        } catch (Exception e) {
+            SpectatorClient.LOG.warn("Could not save spectator display preference", e);
+            return false;
+        }
+        display = value; SpectatorInventoryView.clear();
         send();
+        return true;
     }
     public static void send() {
         var client = net.minecraft.client.Minecraft.getInstance();

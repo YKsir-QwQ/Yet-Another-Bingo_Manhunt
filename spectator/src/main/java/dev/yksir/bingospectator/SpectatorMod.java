@@ -13,7 +13,10 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.permissions.Permissions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +32,10 @@ public final class SpectatorMod implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(ManhuntCameraPayload.TYPE, ManhuntCameraPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ManhuntSpectatorInventoryPayload.TYPE, ManhuntSpectatorInventoryPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SpectatorStatePayload.TYPE, SpectatorStatePayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(SpectatorSettingsPayload.TYPE, SpectatorSettingsPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SpectatorSettingsPayload.Request.TYPE, SpectatorSettingsPayload.Request.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(SpectatorSettingsPayload.Request.TYPE, (packet, context) ->
+                context.server().execute(() -> settingsRequest(context.player(), packet.selection())));
         PayloadTypeRegistry.serverboundPlay().register(ManhuntSpectatorOptionsPayload.TYPE, ManhuntSpectatorOptionsPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SpectatorChoosePayload.TYPE, SpectatorChoosePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ManhuntSpectatorOptionsPayload.TYPE, (packet, context) ->
@@ -73,6 +80,9 @@ public final class SpectatorMod implements ModInitializer {
         return 1;
     }
     private static Path config() { return FabricLoader.getInstance().getConfigDir().resolve("bingo-spectator.properties"); }
+    /** Main-menu preferences for the next integrated server. Never write these on behalf of a remote server. */
+    public static SpectatorMode localDefault() { return readMode(config()); }
+    public static void localDefault(SpectatorMode option) throws IOException { writeMode(config(), option); }
     static SpectatorMode readMode(Path path) {
         if (Files.notExists(path)) return SpectatorMode.NORMAL;
         Properties config = new Properties();
@@ -91,14 +101,43 @@ public final class SpectatorMod implements ModInitializer {
         try { Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
         catch (AtomicMoveNotSupportedException e) { Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING); }
     }
-    private static int setMode(CommandSourceStack source, SpectatorMode option) {
+    private static boolean mayEdit(ServerPlayer player) {
+        return mayEdit(player.permissions(), player.level().getServer().isSingleplayerOwner(player.nameAndId()));
+    }
+    static boolean mayEdit(PermissionSet permissions, boolean host) {
+        return host || permissions.hasPermission(Permissions.COMMANDS_GAMEMASTER);
+    }
+    static boolean sendSettings(ServerPlayer player, boolean open, boolean failed) {
+        if (!ServerPlayNetworking.canSend(player, SpectatorSettingsPayload.TYPE)) return false;
+        ServerPlayNetworking.send(player, new SpectatorSettingsPayload(mode, mayEdit(player), open, failed));
+        return true;
+    }
+    private static void settingsRequest(ServerPlayer player, SpectatorMode selection) {
+        var server = player.level().getServer();
+        if (server.getPlayerList().getPlayer(player.getUUID()) != player
+                || !ServerPlayNetworking.canSend(player, SpectatorSettingsPayload.TYPE)) return;
+        // Re-check on every write, including when permissions changed while the panel was open.
+        if (selection == null || selection == mode || !mayEdit(player)) {
+            sendSettings(player, false, false);
+        } else if (!applyMode(server, selection)) {
+            sendSettings(player, false, true);
+        }
+    }
+    private static boolean applyMode(MinecraftServer server, SpectatorMode option) {
         try { writeMode(config(), option); }
         catch (IOException ex) {
             LOG.error("Cannot save spectator mode", ex);
+            return false;
+        }
+        mode = option;
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) sendSettings(player, false, false);
+        return true;
+    }
+    private static int setMode(CommandSourceStack source, SpectatorMode option) {
+        if (!applyMode(source.getServer(), option)) {
             source.sendFailure(Component.translatable("bingo_spectator.mode.error"));
             return 0;
         }
-        mode = option;
         return status(source);
     }
 }

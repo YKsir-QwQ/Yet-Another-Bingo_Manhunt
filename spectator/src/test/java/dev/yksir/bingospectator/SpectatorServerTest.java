@@ -6,11 +6,41 @@ import java.nio.file.*;
 import java.util.*;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class SpectatorServerTest {
+    @Test void onlyHostsAndGameManagersCanSetSpectatorPolicy() {
+        assertFalse(SpectatorMod.mayEdit(PermissionSet.NO_PERMISSIONS, false));
+        assertFalse(SpectatorMod.mayEdit(LevelBasedPermissionSet.MODERATOR, false));
+        assertTrue(SpectatorMod.mayEdit(PermissionSet.NO_PERMISSIONS, true));
+        assertTrue(SpectatorMod.mayEdit(LevelBasedPermissionSet.GAMEMASTER, false));
+        assertTrue(SpectatorMod.mayEdit(LevelBasedPermissionSet.ADMIN, false));
+    }
+    @Test void settingsProtocolDistinguishesLobbyOpenUpdatesAndQueries() {
+        var bytes = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+        try {
+            for (var mode : SpectatorMode.values()) {
+                for (var packet : List.of(new SpectatorSettingsPayload(mode, true, true, false),
+                        new SpectatorSettingsPayload(mode, false, false, false),
+                        new SpectatorSettingsPayload(mode, true, false, true))) {
+                    SpectatorSettingsPayload.CODEC.encode(bytes, packet);
+                    assertEquals(packet, SpectatorSettingsPayload.CODEC.decode(bytes));
+                    assertFalse(bytes.isReadable());
+                }
+                for (var request : List.of(new SpectatorSettingsPayload.Request(null), new SpectatorSettingsPayload.Request(mode))) {
+                    SpectatorSettingsPayload.Request.CODEC.encode(bytes, request);
+                    assertEquals(request, SpectatorSettingsPayload.Request.CODEC.decode(bytes));
+                    assertFalse(bytes.isReadable());
+                }
+            }
+            bytes.writeUtf("unknown");
+            assertThrows(IllegalArgumentException.class, () -> SpectatorSettingsPayload.Request.CODEC.decode(bytes));
+        } finally { bytes.release(); }
+    }
     @Test void modeIsPersistedWithoutReadingOrOverwritingTheOtherMod(@TempDir Path directory) throws Exception {
         Path path = directory.resolve("bingo-spectator.properties");
         Path other = directory.resolve("bingo-manhunt.json");

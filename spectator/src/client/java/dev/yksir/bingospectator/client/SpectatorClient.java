@@ -43,6 +43,8 @@ public final class SpectatorClient implements ClientModInitializer {
                     view = packet;
                     if (!packet.active()) SpectatorCameraSync.tick(context.client());
                 }));
+        ClientPlayNetworking.registerGlobalReceiver(SpectatorSettingsPayload.TYPE, (packet, context) ->
+                context.client().execute(() -> SpectatorSettingsScreen.receive(context.client(), packet)));
         ClientPlayNetworking.registerGlobalReceiver(ManhuntSpectatorInventoryPayload.TYPE, (packet, context) -> {
             long received = System.nanoTime();
             context.client().execute(() -> SpectatorInventoryView.receive(packet, received));

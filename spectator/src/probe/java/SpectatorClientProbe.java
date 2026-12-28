@@ -1,10 +1,14 @@
 import dev.yksir.bingospectator.*;
 import dev.yksir.bingospectator.client.*;
+import dev.yksir.bingospectator.core.SpectatorMode;
 import java.lang.reflect.*;
 import java.util.*;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.spectator.categories.TeleportToPlayerMenuCategory;
 import net.minecraft.client.multiplayer.*;
 import net.minecraft.client.player.*;
@@ -129,6 +133,40 @@ public final class SpectatorClientProbe implements ClientModInitializer {
         if (select.invoke(renderer, parent) != parent || access.bingoSpectator$visibleHands() != null || view.hasPlayer
                 || access.bingoSpectator$cachedHands() != view) throw new AssertionError("Hand snapshot leaked or reallocated");
     }
+    private static void settings() throws Exception {
+        if (FabricLoader.getInstance().getEntrypoints("bingo:observer_settings", java.util.function.Consumer.class)
+                .stream().noneMatch(SpectatorSettingsEntry.class::isInstance)) throw new AssertionError("Missing lobby entrypoint");
+        var constructor = SpectatorSettingsScreen.class.getDeclaredConstructor(Screen.class, boolean.class,
+                SpectatorMode.class, boolean.class);
+        constructor.setAccessible(true);
+        var init = SpectatorSettingsScreen.class.getDeclaredMethod("init");
+        init.setAccessible(true);
+        for (int width : List.of(320, 480)) {
+            for (var screen : List.of(SpectatorSettingsScreen.fromModMenu(null),
+                    constructor.newInstance(null, false, SpectatorMode.HYBRID, true),
+                    constructor.newInstance(null, false, SpectatorMode.NORMAL, false),
+                    constructor.newInstance(null, false, null, false))) {
+                int height = width == 320 ? 240 : 270;
+                set(Screen.class, screen, "width", width);
+                set(Screen.class, screen, "height", height);
+                init.invoke(screen);
+                var buttons = screen.children().stream().map(Button.class::cast).toList();
+                var editable = SpectatorSettingsScreen.class.getDeclaredField("editable");
+                editable.setAccessible(true);
+                if (screen.isPauseScreen() || buttons.size() != (editable.getBoolean(screen) ? 8 : 5))
+                    throw new AssertionError("Incorrect spectator controls");
+                for (Button b : buttons) {
+                    if (b.getX() < 0 || b.getY() < 0 || b.getX() + b.getWidth() > width || b.getY() + b.getHeight() > height)
+                        throw new AssertionError("Spectator button off screen");
+                    for (Button other : buttons)
+                        if (other != b && b.getX() < other.getX() + other.getWidth() && other.getX() < b.getX() + b.getWidth()
+                                && b.getY() < other.getY() + other.getHeight() && other.getY() < b.getY() + b.getHeight())
+                            throw new AssertionError("Overlapping spectator buttons");
+                }
+            }
+        }
+        System.out.println("SPECTATOR_SETTINGS_OK lobby, offline, admin, read-only, vanilla, 320x240 and 480x270");
+    }
     @Override public void onInitializeClient() {
         if (!Boolean.getBoolean("bingo.spectator.probe")) return;
         try {
@@ -137,6 +175,7 @@ public final class SpectatorClientProbe implements ClientModInitializer {
             if (!root.has("bingospectator") || !root.getAsJsonObject("bingospectator").getAsJsonObject("children").has("mode"))
                 throw new AssertionError("Missing /bingospectator mode in integrated server command tree");
             System.out.println("SPECTATOR_COMMANDS_OK INTEGRATED");
+            settings();
             hook(ServerPlayer.class, "bingospectator$aliveCamera");
             hook(ServerGamePacketListenerImpl.class, "bingospectator$noFreeFlight");
             hook(ServerGamePacketListenerImpl.class, "bingospectator$attachInstead");
