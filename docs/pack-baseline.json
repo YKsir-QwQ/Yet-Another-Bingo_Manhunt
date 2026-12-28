@@ -9,6 +9,34 @@
   "packwizManifestSha256": "bfa78968ca005025e27d3e36a561f14c09e4882fee797d7c2868bddf2d2a74f0",
   "packUrl": "https://cdn.modrinth.com/data/oMMOxJjh/versions/ExJX9ZVm/Yet%20Another%20Bingo%3A%20Ultimate-3.0.1.mrpack",
   "packSha512": "a63ad5f0d95e07c96492dbdcb7652dfd944c23f1278371b37d02afc0cd8aa1080749880a31471c831e2027c5151aca3f63c01a6290f34e3b2ddb4acdfb0e4d4b",
+  "additionalMods": {
+    "imblocker": {
+      "name": "IMBlocker",
+      "path": "mods/IMBlocker-7.3.4-fabric-26.1+.jar",
+      "hashes": {
+        "sha1": "086d85903d86b3e24eabce1aa010fe0e79bf2db3",
+        "sha512": "be7558373236604a0d3536903236613494a6230f92f9a10fbeed3535c4b8a758f472068e11c514a2849a872c99eb0c9bcb68601a5ae13204ae7e78601743f1eb"
+      },
+      "env": {"client": "required", "server": "unsupported"},
+      "downloads": [
+        "https://cdn.modrinth.com/data/WMDesFsZ/versions/ItyT6CSP/IMBlocker-7.3.4-fabric-26.1%2B.jar"
+      ],
+      "fileSize": 204747
+    },
+    "mcwifipnp": {
+      "name": "LAN World Plug-n-Play",
+      "path": "mods/mcwifipnp-2.1.4-26.4-fabric.jar",
+      "hashes": {
+        "sha1": "472fc6c75046a39a77b7645bd9dd714ebf9f58af",
+        "sha512": "f6a6d2ed105e841cc9e306a98e6b2ac903aca0ac1fef52e707f02ab56bf6b9e63f7bc744976ad720bad3097ca5ccb486d6efe0897b6eb5948761e70c99d3ed4b"
+      },
+      "env": {"client": "required", "server": "required"},
+      "downloads": [
+        "https://cdn.modrinth.com/data/RTWpcTBp/versions/hAJhOsYv/mcwifipnp-2.1.4-26.4-fabric.jar"
+      ],
+      "fileSize": 128005
+    }
+  },
   "requiredMods": [
     {
       "path": "mods/bingo-3.0.1+mc26.4.jar",
