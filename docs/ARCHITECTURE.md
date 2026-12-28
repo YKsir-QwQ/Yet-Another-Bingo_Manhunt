@@ -53,14 +53,14 @@ Mod Menu 使用独立的附属配置页。修改本局设置时，服务端检�
 | 功能 | 服务端处理 |
 | --- | --- |
 | 团队传送 | 核对双方同队、在线、存活及队伍冷却。成功后本队随机一格封印 10 分钟，全队共享 5 分钟冷却。失败不扣冷却。普通 Bingo 通过 `BingoTeamSeals` 按队伍、棋盘、任务和槽位隔离封印。 |
-| 团队宝箱 | `ManhuntTeamChests` 为每队维护一份容器，`TeamChestMenu` 限制可用格数。换局、换队或失去使用资格后，旧菜单失效。 |
+| 团队宝箱 | `ManhuntTeamChests` 为每队维护一份容器，`TeamChestMenu` 限制可用格数。`TeamChestScoring` 通过每队第一位在线且可参赛的成员把可用格交给 Bingo 检测，开启物品消耗时优先扣除箱内物品。换局、换队或失去使用资格后，旧菜单失效。 |
 | 语音群组 | 上游 `VoiceGroupController` 根据 Bingo 队伍分配 Simple Voice Chat 群组。附属模组只维护参赛阵营，不注册语音插件。 |
 
 ## 独立观战模组
 
-Manhunt 只负责判定出局并通过 `ManhuntRespawn.waitInLobby` 将玩家送回大厅。摄像机、附身、背包快照、目标权限和网络包都在独立工程 [spectator](../spectator/README.md) 中。该工程只依赖 Minecraft、Fabric Loader 和 Fabric API。
+`ManhuntRuntime.roundStatus` 区分在赛玩家、已淘汰玩家和未参赛者。`ManhuntRespawn.observeRound` 在淘汰后授予原版旁观模式，重生时优先回到死亡位置，后续保留玩家的自由移动。`waitInLobby` 只处理未参赛者。摄像机、附身、背包快照、目标权限和网络包都在独立工程 [spectator](../spectator/README.md) 中。该工程只依赖 Minecraft、Fabric Loader 和 Fabric API。
 
-两者同装时，观战模组通过 `SpectatorPlugin` 按需加载 `ManhuntWaitingMixin`，并从 `SpectatorRoster` 只读访问参赛名单。在无法确认权限或客户端未安装观战模组时，玩家仍走大厅等待流程。
+两者同装时，观战模组通过 `SpectatorPlugin` 按需加载 `ManhuntWaitingMixin`，并从 `SpectatorRoster` 只读访问参赛名单。不安装观战模组也可以在出局后自由飞行。
 
 ## 数据保存与恢复
 

@@ -10,12 +10,14 @@
 
 在支持 Modrinth 整合包的启动器中选择「从文件导入」，打开 `Yet-Another-Bingo-Manhunt.mrpack` 创建新实例。首次导入需要联网。启动后从 **BINGO! → 猎人游戏** 进入，按[玩法指南](GAMEPLAY.md)选队。包中已有两份 JAR，无需重复安装。
 
+**已有 1.1.0 实例**　先退出游戏，在客户端和服务器的 `mods` 文件夹里把 Manhunt 和 Bingo Spectator 一起换成最新版本。两款旧模组都会影响世界命令注册。无需删除存档或重置配置。
+
 **图标**与 Manhunt 一致，随包写入 `icon.png`。部分启动器需要在实例设置里手动选择同目录的 [icon.png](../src/main/resources/assets/bingo_manhunt/icon.png)。
 
 | 默认新增 | 客户端 | 专用服务器 | 用途 |
 | --- | :---: | :---: | --- |
-| [Manhunt 1.1.0](../README.md) | ✓ | ✓ | 双阵营大厅、追猎和棋盘封印 |
-| [Bingo Spectator 1.0.0](../spectator/README.md) | ✓ | ✓ | 按 **O** 选择观战目标，默认自由观察 |
+| [Manhunt 1.2.0](../README.md) | ✓ | ✓ | 追猎、封印、团队宝箱自动提交和出局后自由观战 |
+| [Bingo Spectator 1.0.1](../spectator/README.md) | ✓ | ✓ | 按 **O** 选择观战目标，默认自由观察 |
 | [IMBlocker 7.3.4](https://modrinth.com/mod/imblocker-original/version/ItyT6CSP) | ✓ | — | 处理聊天和游戏操作之间的输入法切换 |
 | [mcwifipnp 2.1.4](https://modrinth.com/mod/mcwifipnp/version/hAJhOsYv) | ✓ | ✓ | 局域网联机设置 |
 
@@ -41,7 +43,7 @@ python scripts/pack-manhunt.py --release
 如果已经从[最新发布](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest)下载两个 JAR，可跳过编译，直接运行下列命令并改成文件的实际路径。
 
 ```powershell
-python scripts/pack-manhunt.py --release --jar "yet-another-bingo-manhunt-1.1.0+mc26.4.1.jar" --spectator "bingo-spectator-1.0.0+mc26.4.1.jar"
+python scripts/pack-manhunt.py --release --jar "yet-another-bingo-manhunt-1.2.0+mc26.4.1.jar" --spectator "bingo-spectator-1.0.1+mc26.4.1.jar"
 ```
 
 脚本从指定 GitLab 提交读取 `fabric/pack.toml` 和 `index.toml`，逐项校验源文件。官方导出的 `.mrpack` 用于核对清单、文件大小和哈希。输出位于 `build/pack-work/`，包含整合包和图标。
@@ -56,4 +58,4 @@ git -C build/pack-work/upstream checkout --detach 9f7d2fda1a4d0a94945c305550a3d2
 python scripts/pack-manhunt.py --packwiz build/pack-work/upstream/fabric
 ```
 
-使用 `--packwiz` 时会同时生成 `build/pack-work/packwiz-3.0.1-manhunt.1.1.0/fabric/`，保留上游检出目录。再传入 `--base <官方整合包.mrpack>` 即可用本地文件完成打包。继续编辑前请将生成的工程复制到 `build` 之外，以免再次生成或清理构建目录时丢失修改。
+使用 `--packwiz` 时会同时生成 `build/pack-work/packwiz-3.0.1-manhunt.1.2.0/fabric/`，保留上游检出目录。再传入 `--base <官方整合包.mrpack>` 即可用本地文件完成打包。继续编辑前请将生成的工程复制到 `build` 之外，以免再次生成或清理构建目录时丢失修改。

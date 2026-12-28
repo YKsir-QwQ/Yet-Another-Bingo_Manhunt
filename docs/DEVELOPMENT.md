@@ -18,7 +18,7 @@
 | 26.4.1 | 0.170.1+26.4.1 | 0.20.1 | 3.0.1 |
 | 26.4 | 0.169.4+26.4 | 0.20.1 | 3.0.1 |
 
-26.3 的 Manhunt 兼容源码可用 `-Pminecraft_version=26.3` 单独构建，依赖 Bingo 2.15.1。该目标不包含在 1.1.0 的下载文件中。
+26.3 的 Manhunt 兼容源码可用 `-Pminecraft_version=26.3` 单独构建，依赖 Bingo 2.15.1。该目标不包含在当前发行文件中。
 
 ## 回归检查
 
@@ -36,7 +36,7 @@ foreach ($mc in '26.4', '26.4.1') {
 python scripts/verify-release.py
 ```
 
-无界面检查使用临时入口，在打开游戏窗口或创建世界前退出。主工程探针临时写入 `run/mods/`，请将开发实例和游玩实例分开。日志位于 `build/probes/` 与 `spectator/build/probe/`。JUnit 报告位于两个工程各自的 `build/reports/tests/test/`。
+无界面检查使用临时入口，在所有模组完成通用初始化后，调用 `Commands.createVanilla` 构建并检查实际的命令树，然后在打开游戏窗口或创建世界前退出。主工程探针临时写入 `run/mods/`，请将开发实例和游玩实例分开。日志位于 `build/probes/` 与 `spectator/build/probe/`。JUnit 报告位于两个工程各自的 `build/reports/tests/test/`。
 
 ## 发布
 
