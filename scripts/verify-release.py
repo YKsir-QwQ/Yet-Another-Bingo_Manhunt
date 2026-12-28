@@ -55,6 +55,11 @@ if eye == icon:
 ref = os.getenv("GITHUB_REF", "")
 if ref.startswith("refs/tags/") and (ref != "refs/tags/v" + version or not Path(f"docs/releases/{version}.md").is_file()):
     raise ValueError("Tag, version and release notes must match")
+for page in (Path("README.md"), Path(f"docs/releases/{version}.md")):
+    if page.exists():
+        text = page.read_text(encoding="utf-8")
+        if "Yet-Another-Bingo-Manhunt.mrpack" not in text or "Vanilla Tweaks: https://vanillatweaks.net/" not in text:
+            raise ValueError(f"Missing modpack link or resource credits in {page}")
 if "GITHUB_OUTPUT" in os.environ:
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         print(f"main={main}\nspectator={spectator}\nversion={version}", file=output)

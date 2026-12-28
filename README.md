@@ -9,11 +9,17 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest">下载最新版</a></strong>
-  · <a href="docs/MODPACK.md">整合包</a>
+  <strong><a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt.mrpack">下载整合包</a></strong>
+  · <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest">单独下载模组</a>
   · <a href="docs/GAMEPLAY.md">玩法指南</a>
   · <a href="CHANGELOG.md">更新记录</a>
   · <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/issues">反馈问题</a>
+</p>
+
+<p align="center">
+  <a href="CONTRIBUTORS.md"><strong>贡献者</strong></a>&nbsp;
+  <a href="https://github.com/YKsir-QwQ"><img src="https://avatars.githubusercontent.com/u/174067757?s=64&amp;v=4" width="28" height="28" align="middle" alt=""> YKsir-QwQ</a>
+  · <a href="https://github.com/codex"><img src="https://avatars.githubusercontent.com/u/267193182?s=64&amp;v=4" width="28" height="28" align="middle" alt=""> OpenAI Codex</a>
 </p>
 
 **Manhunt** 是 [Yet Another Bingo](https://horrific.dev/bingo/) 的 Fabric 附属模组。两队各有一张 5×5 棋盘，在同一个世界里追逃。支持局域网和专用服务器。
@@ -27,7 +33,7 @@
 
 ## 安装
 
-想和朋友直接开局，可以导入 [Yet Another Bingo：Manhunt 整合包](docs/MODPACK.md)。它基于 [Ultimate 3.0.1 的 GitLab 源码](https://gitlab.com/horrific-tweaks/bingo-modpack/-/tree/9f7d2fda1a4d0a94945c305550a3d2b673ac9a3d/fabric)，使用 Minecraft **26.4.1**，默认加入 Manhunt、Bingo Spectator、IMBlocker 和局域网联机模组 mcwifipnp。
+想和朋友直接开局，下载 [Yet Another Bingo：Manhunt 整合包](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt.mrpack)，在启动器中[导入 .mrpack](docs/MODPACK.md)。它基于 [Ultimate 3.0.1 的 GitLab 源码](https://gitlab.com/horrific-tweaks/bingo-modpack/-/tree/9f7d2fda1a4d0a94945c305550a3d2b673ac9a3d/fabric)，使用 Minecraft **26.4.1**，默认加入 Manhunt、Bingo Spectator、IMBlocker 和局域网联机模组 mcwifipnp。
 
 自行安装时，客户端和服务端使用 **Java 25**、[Fabric Loader 0.20.1](https://fabricmc.net/use/installer/)、对应版本的 [Fabric API](https://modrinth.com/mod/fabric-api) 和 [Yet Another Bingo 3.0.1 及其依赖](https://modrinth.com/mod/mHeNceaH/version/9aCJxZ4U)。在[最新发布](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest)中选择需要的文件，放入两端的 `mods` 文件夹。
 
@@ -56,5 +62,8 @@
 - [OpenAI Codex](https://github.com/codex) 作为 AI 编程助手参与代码实现、测试与文档整理。
 
 感谢 [horrificdev 与 Yet Another Bingo 贡献者](https://gitlab.com/horrificdev/bingo) 提供大厅、棋盘与任务系统，感谢 [fennifith 及 Ultimate 贡献者](https://gitlab.com/horrific-tweaks/bingo-modpack) 维护整合包。图标来源和许可见[图标说明](src/main/resources/assets/bingo_manhunt/ICON-NOTICE.txt)。
+
+Credits:<br>
+Vanilla Tweaks: https://vanillatweaks.net/
 
 [贡献者名单](CONTRIBUTORS.md) · [开发与构建](docs/DEVELOPMENT.md) · [工程结构](docs/ARCHITECTURE.md) · [验证记录](docs/VALIDATION.md) · [开发记录](docs/WORKLOG.md)

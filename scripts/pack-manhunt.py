@@ -28,6 +28,7 @@ JAR = f"yet-another-bingo-manhunt-{VERSION}+mc{MC}.jar"
 SPECTATOR = f"bingo-spectator-{SPECTATOR_VERSION}+mc{MC}.jar"
 NAME = "Yet Another Bingo：Manhunt"
 PACK_VERSION = f"{BASE['packVersion']}-manhunt.{VERSION}"
+RELEASE_FILE = "Yet-Another-Bingo-Manhunt.mrpack"
 INDEX = "modrinth.index.json"
 
 
@@ -138,15 +139,49 @@ def add_mods(files, metafiles, downloads):
         downloads[entry["path"]] = entry
 
 
-def build_mrpack(files, metafiles, downloads):
+def release_overrides(files):
+    """Export only Manhunt files and credited Vanilla Tweaks resources, with fresh client presets."""
+    packs = ["Lower Shield", "Unobtrusive Rain", "Unobtrusive Snow", "Visual Honey Stages"]
+    result = {f"resourcepacks/{p}.zip": files[f"resourcepacks/{p}.zip"] for p in packs}
+    result["credits.txt"] = (ROOT / "credits.txt").read_bytes().replace(b"\r\n", b"\n")
+    result["resourcepacks/credits.txt"] = result["credits.txt"]
+    result["config/simpleupdatechecker_modpack.json"] = json.dumps({
+        "display_name": NAME, "version_id": PACK_VERSION, "project_id": "yet-another-bingo-manhunt",
+        "release_type": ["release"]
+    }, ensure_ascii=False, indent=2).encode()
+    result["config/simpleupdatechecker_user.json"] = b'{"disable_update_checking":true}\n'
+    enabled = ["vanilla", "fabric", *(f"file/{p}.zip" for p in packs), "scoreboard-overhaul:round"]
+    options = {"version": 5141, "onboardAccessibility": "true", "guiScale": 3,
+               "resourcePacks": json.dumps(enabled, separators=(",", ":")),
+               "soundCategory_music": 0.0, "key_key.saveToolbarActivator": "key.keyboard.unknown"}
+    result["config/yosbr/options.txt"] = "".join(f"{k}:{v}\n" for k, v in options.items()).encode()
+    voice = {"microphone_activation_type": "PTT", "muted": "true", "show_group_hud": "true",
+             "group_player_icon_pos_x": 124, "group_player_icon_pos_y": 4, "group_hud_icon_scale": 2.0,
+             "hud_icon_pos_x": 16, "hud_icon_pos_y": -16, "freecam_mode": "CAMERA"}
+    result["config/yosbr/config/voicechat/voicechat-client.properties"] = "".join(
+        f"{k}={v}\n" for k, v in voice.items()).encode()
+    fog = {kind: {"enable": True, "environment_end_multiplier": 200 if kind == "DIMENSION_OR_BOSS" else 100,
+                  "environment_start_multiplier": 100, "render_distance_start_multiplier": 100,
+                  "render_distance_end_multiplier": 100, "sky_end_multiplier": 100, "cloud_end_multiplier": 100}
+           for kind in ("DIMENSION_OR_BOSS", "ATMOSPHERIC", "WATER", "LAVA", "POWDER_SNOW")}
+    result["config/yosbr/config/sodium-extra-options.json"] = json.dumps({
+        "extra_settings": {"tutorial_toast": False}, "render_settings": {"fog_type_config": fog}
+    }, indent=2).encode()
+    for path in ("icon.png", f"mods/{JAR}", f"mods/{SPECTATOR}"):
+        result[path] = files[path]
+    return result
+
+
+def build_mrpack(files, metafiles, downloads, release=False):
     mods = [check_download(files[name], downloads) for name in metafiles]
     if len({item["path"] for item in mods}) != len(mods):
         raise ValueError("Duplicate mod paths")
     index = dict(formatVersion=1, game="minecraft", name=NAME, versionId=PACK_VERSION,
                  files=sorted(mods, key=lambda item: item["path"]), dependencies=BASE["dependencies"])
-    entries = {"overrides/" + path: data for path, data in files.items() if path not in metafiles}
+    overrides = release_overrides(files) if release else {k: v for k, v in files.items() if k not in metafiles}
+    entries = {"overrides/" + path: data for path, data in overrides.items()}
     entries[INDEX] = json.dumps(index, indent=2, ensure_ascii=False).encode()
-    output = OUT / f"{NAME}.mrpack"
+    output = OUT / (RELEASE_FILE if release else f"{NAME}.mrpack")
     with ZipFile(output, "w") as archive:
         for name, data in sorted(entries.items()):
             archive.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
@@ -184,6 +219,7 @@ if __name__ == "__main__":
     parser.add_argument("--jar", type=Path, default=ROOT / "build/libs" / JAR)
     parser.add_argument("--spectator", type=Path, default=ROOT / "spectator/build/libs" / SPECTATOR)
     parser.add_argument("--base", type=Path, help="Local copy of the official Ultimate .mrpack")
+    parser.add_argument("--release", action="store_true", help="Generate the GitHub release with Manhunt presets")
     parser.add_argument("--packwiz", type=Path, help="Use a local GitLab fabric/ checkout and export a packwiz copy")
     args = parser.parse_args()
     jar_bytes = args.jar.read_bytes()
@@ -197,6 +233,6 @@ if __name__ == "__main__":
     add_mods(files, metafiles, downloads)
     files.update({f"mods/{JAR}": jar_bytes, f"mods/{SPECTATOR}": spectator_bytes, "icon.png": icon})
     OUT.mkdir(parents=True, exist_ok=True)
-    build_mrpack(files, metafiles, downloads)
-    if args.packwiz:
+    build_mrpack(files, metafiles, downloads, args.release)
+    if args.packwiz and not args.release:
         build_packwiz(manifest, files, metafiles)

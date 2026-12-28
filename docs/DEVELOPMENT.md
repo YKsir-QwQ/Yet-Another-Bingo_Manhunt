@@ -42,4 +42,4 @@ python scripts/verify-release.py
 
 1. 在两个工程各自的 `gradle.properties` 维护版本。更新 [CHANGELOG](../CHANGELOG.md)、`docs/releases/<主版本>.md` 和依赖清单。
 2. 运行回归检查。`verify-release.py` 校验入口、Mixin、图标、模组依赖、版本范围和两个目标的字节码一致性，并输出 SHA-256。
-3. [GitHub Actions](../.github/workflows/build-mod.yml) 在主分支和发布标签上构建两个工程。与主版本相符的 `v*` 标签将两个安装文件放进同一条 Release。整合包的本地导出见[打包说明](MODPACK.md)。
+3. [GitHub Actions](../.github/workflows/build-mod.yml) 在主分支和发布标签上构建两个工程。与主版本相符的 `v*` 标签会执行 `python scripts/pack-manhunt.py --release`，把整合包和两个独立 JAR 放进同一条 Release。复现步骤见[打包说明](MODPACK.md)。
