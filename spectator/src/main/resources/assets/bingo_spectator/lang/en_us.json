@@ -1,0 +1,23 @@
+{
+  "key.bingo_spectator.picker": "Choose spectator target and display",
+  "bingo_spectator.picker": "Choose a player to watch",
+  "bingo_spectator.empty": "No players available to watch",
+  "bingo_spectator.waiting": "Waiting for a player to respawn or come online",
+  "bingo_spectator.denied": "You cannot watch that player right now",
+  "bingo_spectator.mode.status": "Server spectator mode is %s",
+  "bingo_spectator.mode.error": "Could not save spectator mode. Check the server config directory.",
+  "bingo_spectator.mode.normal": "Free flight · Choose a player to move nearby",
+  "bingo_spectator.mode.attached": "Attached · Choose a first-person view",
+  "bingo_spectator.mode.hybrid": "Hybrid · Choose a player, sneak to detach",
+  "bingo_spectator.detach": "Detach",
+  "bingo_spectator.display": "First person · %s",
+  "bingo_spectator.display.clear": "Clear view",
+  "bingo_spectator.display.hands": "Hands only",
+  "bingo_spectator.display.hands_hud": "Hands + HUD",
+  "bingo_spectator.display.all": "Show all",
+  "bingo_spectator.display.hint": "Click to change your local first-person display. The HUD shows the player's hotbar, health, hunger, armor, experience and air. Show all also enables the read-only backpack.",
+  "bingo_spectator.spectator_backpack": "View backpack",
+  "bingo_spectator.backpack.hint": "Attach to a player and select Show all. You can also use your inventory key.",
+  "bingo_spectator.spectator_backpack.title": "%s's backpack",
+  "bingo_spectator.spectator_backpack.readonly": "Read only · Items cannot be moved or taken"
+}

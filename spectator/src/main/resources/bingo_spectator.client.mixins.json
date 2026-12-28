@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "dev.yksir.bingospectator.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "SpectatorInputMixin",
+    "SpectatorRotationMixin",
+    "SpectatorCameraPacketMixin",
+    "SpectatorHandStateMixin",
+    "SpectatorHandExtractionMixin",
+    "SpectatorHandRenderMixin",
+    "SpectatorHudMixin",
+    "SpectatorBackpackKeyMixin",
+    "SpectatorMenuMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

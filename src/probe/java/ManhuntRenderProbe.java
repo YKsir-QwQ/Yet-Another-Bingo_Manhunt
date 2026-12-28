@@ -577,6 +577,12 @@ public final class ManhuntRenderProbe implements ModInitializer {
     public void onInitialize() {
         try {
             loader = getClass().getClassLoader();
+            if (FabricLoader.getInstance().isModLoaded("bingo_spectator")) {
+                Class<?> respawn = type("dev.yksir.bingomanhunt.ManhuntRespawn");
+                if (Arrays.stream(respawn.getDeclaredMethods()).noneMatch(m -> m.getName().contains("bingospectator$observeInstead")))
+                    throw new IllegalStateException("Bingo Spectator did not apply its optional waiting-room hook");
+                System.out.println("MANHUNT_SPECTATOR_ADAPTER_OK");
+            }
             for (String name : List.of("me.jfenn.bingo.common.scoring.ScoredItemCheck", "me.jfenn.bingo.common.state.BingoState", "net.minecraft.server.network.ServerGamePacketListenerImpl", "net.minecraft.server.level.ServerPlayer", "me.jfenn.bingo.common.menu.MenuPageKt", "me.jfenn.bingo.common.menu.TeamsKt", "me.jfenn.bingo.common.menu.CardDifficultyKt",
 
                     "me.jfenn.bingo.common.game.GameService", "me.jfenn.bingo.common.timer.CountdownService",

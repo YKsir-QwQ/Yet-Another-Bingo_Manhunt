@@ -1,0 +1,23 @@
+{
+  "key.bingo_spectator.picker": "选择观战目标与显示内容",
+  "bingo_spectator.picker": "选择观战目标",
+  "bingo_spectator.empty": "暂无可观战的玩家",
+  "bingo_spectator.waiting": "等待可观战的玩家重生或上线",
+  "bingo_spectator.denied": "当前无法观战该玩家",
+  "bingo_spectator.mode.status": "服务器观战模式为 %s",
+  "bingo_spectator.mode.error": "无法保存观战模式，请检查服务端配置目录",
+  "bingo_spectator.mode.normal": "自由观察 · 选择玩家移动到其身边",
+  "bingo_spectator.mode.attached": "附身模式 · 选择玩家切换第一人称视角",
+  "bingo_spectator.mode.hybrid": "混合模式 · 选择玩家附身，按潜行退出",
+  "bingo_spectator.detach": "退出附身",
+  "bingo_spectator.display": "附身显示　%s",
+  "bingo_spectator.display.clear": "纯净视野",
+  "bingo_spectator.display.hands": "仅手臂",
+  "bingo_spectator.display.hands_hud": "手臂和状态栏",
+  "bingo_spectator.display.all": "全部显示",
+  "bingo_spectator.display.hint": "点击切换本机的第一人称显示内容。状态栏包括目标的快捷栏、生命、饥饿、护甲、经验与氧气。选用“全部显示”还能查看只读背包。",
+  "bingo_spectator.spectator_backpack": "目标背包",
+  "bingo_spectator.backpack.hint": "附身并开启“全部显示”后可用，也可按背包键打开。",
+  "bingo_spectator.spectator_backpack.title": "%s 的背包",
+  "bingo_spectator.spectator_backpack.readonly": "只读 · 无法移动或取出物品"
+}

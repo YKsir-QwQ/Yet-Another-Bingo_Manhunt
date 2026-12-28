@@ -1,0 +1,59 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.19.7'
+}
+if (!(minecraft_version in ['26.4', '26.4.1'])) throw new GradleException("Unsupported Minecraft version: $minecraft_version")
+group = 'dev.yksir'
+version = "${mod_version}+mc${minecraft_version}"
+base { archivesName = 'bingo-spectator' }
+repositories { mavenCentral() }
+loom {
+    splitEnvironmentSourceSets()
+    mods { bingo_spectator { sourceSet sourceSets.main; sourceSet sourceSets.client } }
+}
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation 'net.fabricmc:fabric-loader:0.20.1'
+    implementation 'net.fabricmc.fabric-api:fabric-api:' + (minecraft_version == '26.4' ? '0.169.4+26.4' : '0.170.1+26.4.1')
+    testImplementation platform('org.junit:junit-bom:6.0.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.ow2.asm:asm-tree:9.9'
+    testImplementation sourceSets.client.output
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(25)
+    withSourcesJar()
+}
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
+tasks.named('test') {
+    useJUnitPlatform()
+    classpath += sourceSets.client.runtimeClasspath
+}
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand(version: project.version) }
+}
+
+// An opt-in, test-only Fabric entrypoint. Neither it nor its manifest is packaged in the mod.
+def compileSpectatorProbe = tasks.register('compileSpectatorProbe', JavaCompile) {
+    source fileTree('src/probe/java') { include '**/*.java' }
+    classpath = sourceSets.client.runtimeClasspath
+    destinationDirectory = layout.buildDirectory.dir('probe/classes')
+}
+def spectatorProbeJar = tasks.register('spectatorProbeJar', Jar) {
+    from compileSpectatorProbe
+    from 'src/probe/resources'
+    destinationDirectory = layout.buildDirectory.dir('probe')
+    archiveFileName = 'spectator-client-probe.jar'
+}
+if (providers.gradleProperty('spectatorProbe').isPresent()) {
+    tasks.named('runClient') {
+        dependsOn spectatorProbeJar
+        jvmArgs "-Dfabric.addMods=${spectatorProbeJar.get().archiveFile.get().asFile.absolutePath}"
+        jvmArgs '-Dbingo.spectator.probe=true', '-Djava.awt.headless=true'
+    }
+}

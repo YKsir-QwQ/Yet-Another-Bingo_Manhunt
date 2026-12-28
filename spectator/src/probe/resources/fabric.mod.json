@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "bingo_spectator_probe",
+  "name": "Bingo Spectator client test fixture",
+  "version": "1.0",
+  "environment": "client",
+  "depends": {"bingo_spectator": "*"},
+  "entrypoints": {"client": ["SpectatorClientProbe"]}
+}

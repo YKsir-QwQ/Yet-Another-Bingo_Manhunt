@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "bingo_spectator",
+  "version": "${version}",
+  "name": "Bingo Spectator",
+  "icon": "assets/bingo_spectator/icon.png",
+  "authors": ["YKsir-QwQ"],
+  "contributors": ["OpenAI Codex (AI assistant)"],
+  "description": "Independent spectator controls with smooth first-person following and a read-only player HUD.",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.yksir.bingospectator.SpectatorMod"],
+    "client": ["dev.yksir.bingospectator.client.SpectatorClient"]
+  },
+  "mixins": ["bingo_spectator.mixins.json", {"config": "bingo_spectator.client.mixins.json", "environment": "client"}],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": ["26.4", "26.4.1"],
+    "java": ">=25",
+    "fabric-api": ">=0.169.4+26.4"
+  }
+}
