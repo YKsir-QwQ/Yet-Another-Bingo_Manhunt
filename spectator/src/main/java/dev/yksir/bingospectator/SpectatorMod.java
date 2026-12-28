@@ -13,6 +13,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.Permissions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,7 +51,7 @@ public final class SpectatorMod implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> {
             var root = literal("bingospectator").executes(c -> status(c.getSource()));
             root.then(literal("status").executes(c -> status(c.getSource())));
-            var modes = literal("mode").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER));
+            var modes = literal("mode").requires(hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)));
             for (var option : SpectatorMode.values())
                 modes.then(literal(option.id).executes(c -> setMode(c.getSource(), option)));
             root.then(modes);

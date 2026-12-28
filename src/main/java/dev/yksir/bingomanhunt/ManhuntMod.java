@@ -1,6 +1,6 @@
 package dev.yksir.bingomanhunt;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -69,7 +69,8 @@ public final class ManhuntMod implements ModInitializer {
                 c.getSource().sendSuccess(() -> Component.literal("/manhunt lobby | join hunter/prey | difficulty hunter/prey easy/medium/hard/extreme/impossible；在原 Bingo 大厅准备并开始"), false);
                 return 1;
             });
-            root.then(literal("lobby").requires(ManhuntMod::operator).executes(c -> {
+            root.then(literal("lobby").executes(c -> {
+                requireOperator(c.getSource());
                 try {
                     var runtime = requireRuntime();
                     runtime.openOptions(c.getSource().getPlayer());
@@ -78,42 +79,47 @@ public final class ManhuntMod implements ModInitializer {
                 c.getSource().sendSuccess(() -> Component.literal("已打开猎人游戏面板"), true); return 1;
             }));
             for (String mode : List.of("enable", "disable"))
-                root.then(literal(mode).requires(ManhuntMod::operator).executes(c -> {
+                root.then(literal(mode).executes(c -> {
+                    requireOperator(c.getSource());
                     try { requireRuntime().setEnabled(mode.equals("enable")); }
                     catch (IllegalStateException e) { throw error(e.getMessage()); }
                     c.getSource().sendSuccess(() -> Component.literal(mode.equals("enable") ? "已启用猎人游戏" : "已关闭猎人游戏，恢复普通 Bingo 设置"), true);
                     return 1;
                 }));
-            root.then(literal("join").then(argument("role", StringArgumentType.word())
-                    .suggests((c, b) -> { b.suggest("hunter"); b.suggest("prey"); return b.buildFuture(); })
-                    .executes(c -> {
-                        String role = StringArgumentType.getString(c, "role");
-                        if (!List.of("hunter", "prey").contains(role)) throw error("阵营只能是 hunter 或 prey");
-                        try { requireRuntime().join(c.getSource().getPlayerOrException(), role); }
-                        catch (IllegalStateException e) { throw error(e.getMessage()); }
+            var join = literal("join");
+            var difficulties = literal("difficulty");
+            for (String role : List.of("hunter", "prey")) {
+                join.then(literal(role).executes(c -> {
+                    try { requireRuntime().join(c.getSource().getPlayerOrException(), role); }
+                    catch (IllegalStateException e) { throw error(e.getMessage()); }
+                    return 1;
+                }));
+                var team = literal(role);
+                for (String difficulty : List.of("easy", "medium", "hard", "extreme", "impossible")) {
+                    team.then(literal(difficulty).executes(c -> {
+                        requireOperator(c.getSource());
+                        var runtime = requireRuntime();
+                        if (!runtime.enabled() || !BingoBridge.lobby()) throw error("请先在原大厅启用猎人模式，且只能在赛前修改难度");
+                        runtime.setDifficulty(role, difficulty);
+                        c.getSource().sendSuccess(() -> Component.literal("已重新生成双方卡片，" + role + " 难度：" + difficulty), true);
                         return 1;
-                    })));
-            root.then(literal("difficulty").requires(ManhuntMod::operator)
-                    .then(argument("role", StringArgumentType.word()).then(argument("difficulty", StringArgumentType.word())
-                            .suggests((c, b) -> { for (String d : List.of("easy", "medium", "hard", "extreme", "impossible")) b.suggest(d); return b.buildFuture(); })
-                            .executes(c -> {
-                                var runtime = requireRuntime();
-                                if (!runtime.enabled() || !BingoBridge.lobby()) throw error("请先在原大厅启用猎人模式，且只能在赛前修改难度");
-                                String role = StringArgumentType.getString(c, "role"), difficulty = StringArgumentType.getString(c, "difficulty");
-                                if (!List.of("hunter", "prey").contains(role) || !List.of("easy", "medium", "hard", "extreme", "impossible").contains(difficulty)) throw error("无效的阵营或难度");
-                                runtime.setDifficulty(role, difficulty);
-                                c.getSource().sendSuccess(() -> Component.literal("已重新生成双方卡片，" + role + " 难度：" + difficulty), true); return 1;
-                            }))));
+                    }));
+                }
+                difficulties.then(team);
+            }
+            root.then(join).then(difficulties);
             dispatcher.register(root);
         });
     }
-    private static boolean operator(CommandSourceStack source) {
-        return source.getEntity() == null || source.getEntity() instanceof ServerPlayer p && BingoBridge.mayConfigure(p.getUUID());
+    // Bingo host rights depend on the current lobby. 26.4 cannot serialize that predicate into a command tree.
+    private static void requireOperator(CommandSourceStack source) throws CommandSyntaxException {
+        if (source.getEntity() == null || source.getEntity() instanceof ServerPlayer p && BingoBridge.mayConfigure(p.getUUID())) return;
+        throw error("没有权限修改对局设置");
     }
-    private static ManhuntRuntime requireRuntime() throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static ManhuntRuntime requireRuntime() throws CommandSyntaxException {
         var runtime = ManhuntRuntime.current(); if (runtime == null || !BingoBridge.available()) throw error("Bingo 尚未初始化"); return runtime;
     }
-    private static com.mojang.brigadier.exceptions.CommandSyntaxException error(String text) {
+    private static CommandSyntaxException error(String text) {
         return new SimpleCommandExceptionType(Component.literal(text)).create();
     }
 }
