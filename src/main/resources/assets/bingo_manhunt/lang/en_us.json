@@ -179,6 +179,7 @@
   "bingo_manhunt.lobby.one_life": "One life",
   "bingo_manhunt.lobby.respawn": "Unlimited respawns",
   "bingo_manhunt.hunt_rules": "Tracking, seals and shuffling",
+  "bingo_manhunt.lobby.inventory": "Inventory",
   "bingo_manhunt.lobby.special": "Game modes",
   "bingo_manhunt.lobby.board_duration": "Full card · %s",
   "bingo_manhunt.lobby.minutes": "%s min",

@@ -16,11 +16,11 @@ public final class LobbyControls {
 
     static void tile(MenuComponent page, Vector3d position, String icon, IText label, Property<IText> caption,
                      float scale, Property<List<IText>> tooltip, Property<Boolean> active,
-                     IDisplayEntity.Brightness brightness, double width, double height,
+                     String block, IDisplayEntity.Brightness brightness, double width, double height,
                      NativeLobbyUi.Access access, Function1<IPlayerHandle, Unit> click) {
         Function1<IPlayerHandle, Boolean> permission = access == NativeLobbyUi.Access.JOIN ? player -> true : null;
         ButtonKt.registerTileButton(page, position, icon, label, caption, scale, null, tooltip,
-                active, null, brightness, width, height, permission, click);
+                active, block, brightness, width, height, permission, click);
     }
 
     static void number(MenuComponent page, Vector3d position, double width, MutableProperty<Integer> value,

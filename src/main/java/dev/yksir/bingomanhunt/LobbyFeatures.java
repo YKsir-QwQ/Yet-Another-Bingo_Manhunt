@@ -3,6 +3,7 @@ package dev.yksir.bingomanhunt;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import me.jfenn.bingo.common.options.OptionsService;
 import me.jfenn.bingo.generated.StringKey;
 import net.fabricmc.loader.api.FabricLoader;
@@ -55,9 +56,11 @@ public final class LobbyFeatures {
     }
     private static void toggle(Object page, Vector3d position, double width, double height, String key, String setting,
                                BooleanSupplier active, float scale) {
-        NativeLobbyUi.textOnlyButton(page, position, width, height, () -> text(key), active,
-                player -> ManhuntRuntime.current().configure(java.util.Map.of(setting, Boolean.toString(!active.getAsBoolean()))),
-                () -> hint(key), scale);
+        Consumer<Object> click = player -> ManhuntRuntime.current().configure(
+                java.util.Map.of(setting, Boolean.toString(!active.getAsBoolean())));
+        Supplier<Component> label = key.equals("hardcore") ? ManhuntUiText::hardcoreLabel : () -> text(key);
+        if (width < 1.2) NativeLobbyUi.textOnlyButton(page, position, width, height, label, active, click, () -> hint(key), scale);
+        else NativeLobbyUi.toggle(page, position, width, height, label, active, click, () -> hint(key), scale, CONFIGURE);
     }
     private static void locator(Object page, Vector3d position, double width) {
         NativeLobbyUi.textOnlyButton(page, position, width, HEIGHT, () -> text("vanilla_locator_bar"),
@@ -79,17 +82,17 @@ public final class LobbyFeatures {
         NativeLobbyUi.title(page, new Vector3d(origin).add(0, -.5, 0), WIDTH, text("lobby.special"));
         int i = 0;
         for (var mode : HuntCardMode.values()) {
-            NativeLobbyUi.textOnlyButton(page, row(origin, i++, 5), WIDTH, HEIGHT,
-                    () -> Component.translatable(mode.label.getKey()), mode::enabled, player -> mode.toggle(),
-                    () -> List.of(Component.translatable(mode.label.getKey()).withColor(0x55ff55),
-                            Component.translatable(mode.hint.getKey())), .65f, MODE);
+            NativeLobbyUi.toggle(page, row(origin, i++, 5), WIDTH, HEIGHT,
+                    mode::caption, mode::enabled, player -> mode.toggle(),
+                    () -> List.of(mode.caption().withColor(0x55ff55),
+                            Component.translatable(mode.hint.getKey())), .70f, MODE);
         }
-        NativeLobbyUi.textOnlyButton(page, row(origin, 3, 5), WIDTH, HEIGHT, ManhuntUiText::dizzyLabel,
+        NativeLobbyUi.toggle(page, row(origin, 3, 5), WIDTH, HEIGHT, ManhuntUiText::dizzyLabel,
                 () -> ManhuntRuntime.current().data.dizzy, player -> ManhuntRuntime.current().configure(
                         java.util.Map.of("dizzy", Boolean.toString(!ManhuntRuntime.current().data.dizzy))),
-                () -> hint("dizzy"), .65f);
+                () -> hint("dizzy"), .70f, CONFIGURE);
         toggle(page, row(origin, 4, 5), WIDTH, HEIGHT, "hardcore", "hardcore",
-                () -> ManhuntRuntime.current().data.hardcore, .65f);
+                () -> ManhuntRuntime.current().data.hardcore, .70f);
     }
     /** Only native switches that affect play with two independent faction boards. */
     static void world(Object page, Vector3d origin, OptionsService options) {
@@ -109,9 +112,12 @@ public final class LobbyFeatures {
     }
     private static void feature(Object page, Vector3d pos, double width, StringKey key, StringKey tooltip,
                                 BooleanSupplier selected, Consumer<Boolean> change, NativeLobbyUi.Access access) {
-        NativeLobbyUi.textOnlyButton(page, pos, width, HEIGHT, () -> Component.translatable(key.getKey()), selected,
-                player -> change.accept(!selected.getAsBoolean()),
+        Supplier<Component> title = () -> Component.translatable(key.getKey());
+        Consumer<Object> click = player -> change.accept(!selected.getAsBoolean());
+        Supplier<List<Component>> hint =
                 () -> List.of(Component.translatable(key.getKey()).withColor(0x55ff55),
-                        Component.translatable(tooltip == null ? "gamerule.minecraft.keep_inventory" : tooltip.getKey())), width < 1 ? .44f : .60f, access);
+                        Component.translatable(tooltip == null ? "gamerule.minecraft.keep_inventory" : tooltip.getKey()));
+        if (width < 1) NativeLobbyUi.textOnlyButton(page, pos, width, HEIGHT, title, selected, click, hint, .50f, access);
+        else NativeLobbyUi.toggle(page, pos, width, HEIGHT, title, selected, click, hint, .63f, access);
     }
 }

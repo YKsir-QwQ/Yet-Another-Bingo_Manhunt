@@ -28,6 +28,9 @@ public final class ManhuntUiText {
     public static MutableComponent dizzyGlyph() {
         return Component.literal("𖦹").withStyle(style -> style.withFont(ICON_FONT));
     }
+    public static MutableComponent hardcoreLabel() {
+        return Component.literal("☠ ").append(Component.translatable("bingo_manhunt.hardcore"));
+    }
     public static MutableComponent dizzyLabel() {
         return dizzyGlyph().append(Component.literal(" ").withStyle(style -> style.withFont(FontDescription.DEFAULT)))
                 .append(Component.translatable("bingo_manhunt.dizzy_name").withStyle(style -> style.withFont(FontDescription.DEFAULT)));
@@ -43,9 +46,10 @@ public final class ManhuntUiText {
     public static MutableComponent scoreboardMode(Component original, Component normal, boolean dizzy, boolean hardcore, boolean manhunt) {
         int color = hardcore ? 0xff5555 : 0xffff55;
         if (!manhunt) return colored(original, color);
-        if (!dizzy && original.getString().equals(normal.getString()))
-            return Component.translatable("bingo_manhunt.mode").withColor(color);
         MutableComponent result = Component.empty().withColor(color);
+        if (hardcore) result.append(Component.literal("☠ "));
+        if (!dizzy && original.getString().equals(normal.getString()))
+            return result.append(Component.translatable("bingo_manhunt.mode"));
         if (dizzy) {
             result.append(dizzyGlyph().withColor(color));
             if (!original.getString().equals(normal.getString()))

@@ -179,6 +179,7 @@
   "bingo_manhunt.lobby.one_life": "仅一条命",
   "bingo_manhunt.lobby.respawn": "无限重生",
   "bingo_manhunt.hunt_rules": "追踪、封印与洗牌",
+  "bingo_manhunt.lobby.inventory": "持有模式",
   "bingo_manhunt.lobby.special": "特殊玩法",
   "bingo_manhunt.lobby.board_duration": "整盘 · %s",
   "bingo_manhunt.lobby.minutes": "%s 分钟",

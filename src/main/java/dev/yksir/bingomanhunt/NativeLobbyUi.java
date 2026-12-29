@@ -35,18 +35,18 @@ public final class NativeLobbyUi {
     public static void button(Object component, Vector3d position, double width, double height,
                               Supplier<Component> label, BooleanSupplier active, boolean publicButton, Consumer<Object> click,
                               Supplier<java.util.List<Component>> tooltip, float textScale) {
-        tile(component, position, width, height, label, active, publicButton ? Access.JOIN : Access.CONFIGURE, click, tooltip, textScale, null, null);
+        tile(component, position, width, height, label, active, publicButton ? Access.JOIN : Access.CONFIGURE, click, tooltip, textScale, null, null, null);
     }
     private static void tile(Object component, Vector3d position, double width, double height,
                              Supplier<Component> label, BooleanSupplier active, Access access, Consumer<Object> click,
-                             Supplier<java.util.List<Component>> tooltip, float textScale, String icon, IDisplayEntity.Brightness brightness) {
+                             Supplier<java.util.List<Component>> tooltip, float textScale, String icon, String block, IDisplayEntity.Brightness brightness) {
         if (textScale == 0) textScale = LobbyLayout.TEXT_SCALE;
         var page = (MenuComponent) component;
         Property<IText> labelProperty = page.computedProperty(() -> (IText) text(label.get()));
         Property<Boolean> activeProperty = active == null ? new ConstantProperty<>(false) : page.computedProperty(active::getAsBoolean);
         Property<List<IText>> tooltipProperty = page.computedProperty(() -> tooltip.get().stream().map(c -> (IText) text(c)).toList());
         LobbyControls.tile(page, position, icon, (IText) text(label.get()), labelProperty, textScale,
-                tooltipProperty, activeProperty, brightness, width, height, access, player -> {
+                tooltipProperty, activeProperty, block, brightness, width, height, access, player -> {
             try { click.accept(player); }
             catch (RuntimeException e) {
                 ServerPlayer target = player(player);
@@ -63,7 +63,16 @@ public final class NativeLobbyUi {
     }
     static void action(Object page, Vector3d position, double width, double height, String icon,
                        Supplier<Component> label, Access access, Consumer<Object> click, Supplier<List<Component>> tooltip, float scale) {
-        tile(page, position, width, height, label, null, access, click, tooltip, scale, icon, new IDisplayEntity.Brightness(0, 8));
+        tile(page, position, width, height, label, null, access, click, tooltip, scale, icon, null, new IDisplayEntity.Brightness(0, 8));
+    }
+    static void primary(Object page, Vector3d position, double width, String icon, String block,
+                        Supplier<Component> label, Access access, Consumer<Object> click, Supplier<List<Component>> tooltip) {
+        tile(page, position, width, .55, label, null, access, click, tooltip, .93f, icon, block,
+                new IDisplayEntity.Brightness(0, 12));
+    }
+    static void toggle(Object page, Vector3d position, double width, double height, Supplier<Component> label,
+                       BooleanSupplier active, Consumer<Object> click, Supplier<List<Component>> tooltip, float scale, Access access) {
+        tile(page, position, width, height, label, active, access, click, tooltip, scale, null, null, null);
     }
     public static void back(Object page, Vector3d origin, Consumer<Object> click) {
         action(page, new Vector3d(origin).add(-4.1, -2.6, 0), 0.8, 2.4, null,
@@ -86,6 +95,7 @@ public final class NativeLobbyUi {
         ((MenuComponent) page).registerEntity(EntityType.Companion.getTEXT_DISPLAY(), display -> {
             display.setPos(new Vector3d(position)); display.setValue((IText) text(label.get()));
             display.setBillboard(ITextDisplayEntity.Billboard.FIXED); display.setAlignment(ITextDisplayEntity.TextAlignment.CENTER);
+            display.setBrightness(new IDisplayEntity.Brightness(0, 15));
             display.setBackground(0); display.setShadow(true); display.setTransformation(new Matrix4f().scale(scale));
             return kotlin.Unit.INSTANCE;
         });
@@ -124,7 +134,7 @@ public final class NativeLobbyUi {
                                Supplier<Component> label, BooleanSupplier active, Consumer<Object> click,
                                Supplier<List<Component>> tooltip, float textScale, Access access) {
         int start = entityCount(component);
-        tile(component, position, width, height, label, active, access, click, tooltip, textScale, null, null);
+        tile(component, position, width, height, label, active, access, click, tooltip, textScale, null, null, null);
         var entities = (java.util.List<Object>) BingoAccess.field(component, "entities");
         // Pinned Bingo registerTileButton creates interaction, background, two toggle glyphs, then caption.
         if (entities.size() - start != 5) throw new IllegalStateException("Unsupported Bingo text button structure");

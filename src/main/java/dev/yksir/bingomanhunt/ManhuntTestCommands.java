@@ -57,7 +57,7 @@ final class ManhuntTestCommands {
                 case "seal" -> { return reply(source, preview(runtime.data, name)); }
             }
             var d = runtime.data;
-            String modes = runtime.enabled() ? "追猎模式 · 物品占领" + flag(HuntCardMode.INVENTORY.enabled())
+            String modes = runtime.enabled() ? "追猎模式 · 持有模式" + flag(HuntCardMode.INVENTORY.enabled())
                     + "  隐藏任务" + flag(HuntCardMode.HIDDEN.enabled()) + "  消耗" + flag(HuntCardMode.CONSUME.enabled()) : "普通 Bingo";
             return reply(source, (BingoBridge.lobby() ? "大厅" : "非大厅") + " · " + modes
                     + "\n单格" + flag(d.sealSingle) + "  整线" + flag(d.sealLines) + " · " + d.sealSeconds

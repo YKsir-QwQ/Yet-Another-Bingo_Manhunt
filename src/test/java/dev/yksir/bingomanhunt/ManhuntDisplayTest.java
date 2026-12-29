@@ -90,12 +90,21 @@ final class ManhuntDisplayTest {
         assertEquals(15, world.offlineDeathMinutes); assertEquals(15, settings.offlineDeathMinutes);
         assertEquals(600, world.fullSealSeconds); assertEquals(600, settings.fullSealSeconds);
     }
+    @Test void specialModesLeadWithTheirRespectiveIcons() {
+        assertEquals(3, HuntCardMode.values().length);
+        assertTrue(HuntCardMode.INVENTORY.caption().getString().startsWith("🎒 "));
+        assertTrue(HuntCardMode.HIDDEN.caption().getString().startsWith("❓ "));
+        assertTrue(HuntCardMode.CONSUME.caption().getString().startsWith("⬚ "));
+        assertTrue(ManhuntUiText.dizzyLabel().getString().startsWith("𖦹 "));
+        assertTrue(ManhuntUiText.hardcoreLabel().getString().startsWith("☠ "));
+    }
     @Test void hardcoreColorsOnlyTheModeValueRedInBothModes() {
         for (boolean manhunt : List.of(false, true)) {
             var original = Component.literal("? ").withColor(0xffff55).append(Component.literal("☒").withColor(0xffff55));
             var value = ManhuntUiText.scoreboardMode(original, Component.literal("正常模式"), true, true, manhunt);
             visit(value, (style, text) -> { if (!text.isEmpty()) assertEquals(0xff5555, style.getColor().getValue()); return Optional.empty(); });
             assertEquals(manhunt, value.getString().contains("𖦹"));
+            assertEquals(manhunt, value.getString().startsWith("☠ "));
         }
     }
     @Test void shorterColumnsRedistributeTheirRowsWithoutLeavingAnEmptyLastSlot() {

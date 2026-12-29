@@ -122,7 +122,8 @@ public final class ManhuntYaclConfig {
         return toggle(name, true, get, set, allowed);
     }
     private static Option<Boolean> toggle(String name, boolean defaultValue, java.util.function.Supplier<Boolean> get, java.util.function.Consumer<Boolean> set, BooleanSupplier allowed) {
-        return track(Option.<Boolean>createBuilder().name(text(name)).description(OptionDescription.of(text(name + ".hint")))
+        var label = name.equals("hardcore") ? ManhuntUiText.hardcoreLabel() : text(name);
+        return track(Option.<Boolean>createBuilder().name(label).description(OptionDescription.of(text(name + ".hint")))
                 .binding(defaultValue, get, set).controller(BooleanControllerBuilder::create).available(allowed.getAsBoolean()).build(), allowed);
     }
     public static ConfigCategory roleCategory(String role) {

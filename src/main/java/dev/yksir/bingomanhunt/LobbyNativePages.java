@@ -42,7 +42,15 @@ public final class LobbyNativePages {
     private static ManhuntRuntime runtime() { return ManhuntRuntime.current(); }
     private static Component text(String key) { return Component.translatable("bingo_manhunt." + key); }
     private static void action(Object page, Vector3d origin, double x, double y, double width, String key, Consumer<ServerPlayer> click) {
-        NativeLobbyUi.action(page, new Vector3d(origin).add(x, y, 0), width, 0.4, null, () -> text(key), false,
+        NativeLobbyUi.action(page, new Vector3d(origin).add(x, y, 0), width, 0.4, switch (key) {
+            case "lobby.options" -> "⋯";
+            case "lobby.back_to_bingo" -> "⬅";
+            case "hunter_config", "prey_config" -> "⚙";
+            case "reset_items" -> "↻";
+            case "edit_items" -> "✎";
+            case "clear_items" -> "×";
+            default -> null;
+        }, () -> text(key), false,
                 handle -> click.accept(NativeLobbyUi.player(handle)), List::of, NativeLobbyUi.NATIVE_TEXT_SCALE);
     }
 
@@ -54,13 +62,25 @@ public final class LobbyNativePages {
         faction(page, new Vector3d(origin).add(2.65, 0, 0), "prey");
         NativeLobbyUi.title(page, new Vector3d(origin).add(0, -.5, 0), COLUMN, text("mode"));
         TimerKt.registerTimer(page, new Vector3d(origin).add(0, -1.3, 0), COLUMN, options);
-        NativeLobbyUi.action(page, new Vector3d(origin).add(0, -1.95, 0), COLUMN, .55, null,
-                () -> Component.translatable(StringKey.OptionsStart.getKey()).withColor(0xaaff80), NativeLobbyUi.Access.START, player -> {
+        NativeLobbyUi.primary(page, new Vector3d(origin).add(0, -1.95, 0), COLUMN, "▶", "minecraft:green_concrete",
+                () -> Component.translatable(StringKey.OptionsStart.getKey()).withColor(0xffffff), NativeLobbyUi.Access.START, player -> {
                     if (Boolean.TRUE.equals(call(game, "start", false, false)))
                         call(options, "broadcastHotbarMessage", player, page.getText().string(StringKey.CommandStartSuccess));
-                }, () -> List.of(text("mode.description")), .88f);
+                }, LobbyManhuntOption::tooltip);
         action(page, origin, 0, -2.45, COLUMN, "lobby.options", player -> runtime().openOptions(player, "options"));
         action(page, origin, 0, -2.95, COLUMN, "lobby.back_to_bingo", player -> runtime().setEnabled(false));
+    }
+    // Joining through a command doesn't rebuild the native menu. Redraw only when the roster size changes.
+    static void watchCount(MenuComponent page, IntSupplier count) {
+        int[] last = {count.getAsInt()};
+        page.getOnTick().invoke(tracker -> {
+            int next = count.getAsInt();
+            if (next != last[0]) {
+                last[0] = next;
+                page.markDirty();
+            }
+            return kotlin.Unit.INSTANCE;
+        });
     }
     private static void faction(MenuComponent page, Vector3d origin, String role) {
         boolean hunter = role.equals("hunter");
@@ -68,32 +88,38 @@ public final class LobbyNativePages {
         int color = hunter ? 0xff8585 : 0x80caff;
         NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -.5, 0), COLUMN, .3,
                 hunter ? "minecraft:red_concrete" : "minecraft:blue_concrete");
+        IntSupplier size = () -> {
+            Object faction = BingoBridge.available() ? BingoBridge.team(team) : null;
+            return faction == null ? 0 : ((Collection<?>) call(faction, "getPlayers")).size();
+        };
+        watchCount(page, size);
         NativeLobbyUi.label(page, new Vector3d(origin).add(0, -.45, 0),
-                () -> Component.translatable("bingo_manhunt." + role + "_count",
-                        BingoBridge.available() ? BingoBridge.players(team).size() : 0), .7f);
+                () -> Component.translatable("bingo_manhunt." + role + "_count", size.getAsInt()).withColor(color), .81f);
         NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -1.30, 0), COLUMN, .7);
         NativeLobbyUi.label(page, new Vector3d(origin).add(0, -.90, 0), () -> {
             if (hunter) return text("lobby.hunter_goal");
             var data = runtime().data;
             return Component.translatable("bingo_manhunt.lobby.goal", data.preyCards, ManhuntUiText.goalLabel(data.preyGoal));
-        }, .65f);
+        }, .72f);
         NativeLobbyUi.label(page, new Vector3d(origin).add(0, -1.19, 0), () -> {
             var data = runtime().data;
             var difficulty = (hunter ? data.hunterCounts : data.preyCounts) != null ? text("custom")
                     : Component.translatable("bingo.card_difficulty." + (hunter ? data.hunterDifficulty : data.preyDifficulty));
-            return Component.translatable("bingo_manhunt.difficulty", difficulty).withColor(0xcccccc);
-        }, .65f);
-        NativeLobbyUi.action(page, new Vector3d(origin).add(0, -1.95, 0), COLUMN, .55, null,
-                () -> text("join_" + role).copy().withColor(color), true,
-                player -> runtime().join(NativeLobbyUi.player(player), role), () -> roster(team, role, color), .8f);
+            return Component.translatable("bingo_manhunt.difficulty", difficulty).withColor(0xffdc87);
+        }, .72f);
+        NativeLobbyUi.primary(page, new Vector3d(origin).add(0, -1.95, 0), COLUMN,
+                hunter ? "⚔" : "⚑", hunter ? "minecraft:red_concrete" : "minecraft:blue_concrete",
+                () -> text("join_" + role).copy().withColor(0xffffff), NativeLobbyUi.Access.JOIN,
+                player -> runtime().join(NativeLobbyUi.player(player), role), () -> roster(team, role, color));
         action(page, origin, 0, -2.45, COLUMN, role + "_config", player -> runtime().openOptions(player, role));
+        NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -2.95, 0), COLUMN, .4);
         NativeLobbyUi.label(page, new Vector3d(origin).add(0, -2.83, 0), () -> {
             var data = runtime().data;
             boolean oneLife = data.hardcore || !hunter;
             String status = oneLife ? "lobby.one_life" : hunter && data.hunterRespawnNearPrey
                     ? "hunter_near_respawn" : "lobby.respawn";
             return text(status).copy().withColor(color);
-        }, .65f);
+        }, .72f);
     }
 
     private static List<Component> roster(String team, String role, int color) {
@@ -142,16 +168,16 @@ public final class LobbyNativePages {
         private static void duration(Object page, Vector3d position, boolean full) {
             IntSupplier value = () -> full ? runtime().data.fullSealSeconds : runtime().data.sealSeconds;
             String key = full ? "fullSealSeconds" : "sealSeconds";
-            NativeLobbyUi.action(page, position, LobbyFeatures.WIDTH, LobbyFeatures.HEIGHT, null,
+            NativeLobbyUi.action(page, position, LobbyFeatures.WIDTH, LobbyFeatures.HEIGHT, "⇄",
                     () -> Component.translatable(full ? "bingo_manhunt.lobby.board_duration" : "bingo_manhunt.lobby.duration",
                             ManhuntUiText.duration(value.getAsInt())).withColor(0x9ce8ff), false,
                     player -> runtime().configure(Map.of(key, Integer.toString(nextDuration(value.getAsInt())))),
                     () -> List.of(text(full ? "full_seal_seconds" : "seal_seconds"), text("lobby.duration_hint")), .60f);
         }
         private static void rule(Object page, Vector3d position, String key, String hint, Supplier<Component> label, BooleanSupplier active) {
-            NativeLobbyUi.textOnlyButton(page, position, LobbyFeatures.WIDTH, LobbyFeatures.HEIGHT,
+            NativeLobbyUi.toggle(page, position, LobbyFeatures.WIDTH, LobbyFeatures.HEIGHT,
                     label, active, player -> runtime().configure(Map.of(key, Boolean.toString(!active.getAsBoolean()))),
-                    () -> List.of(label.get().copy().withColor(0x55ff55), text(hint + ".hint")), .65f);
+                    () -> List.of(label.get().copy().withColor(0x55ff55), text(hint + ".hint")), .7f, NativeLobbyUi.Access.CONFIGURE);
         }
         private <T> T service(Class<T> type) { return type.cast(NativeLobbyUi.service(this, type.getName())); }
     }

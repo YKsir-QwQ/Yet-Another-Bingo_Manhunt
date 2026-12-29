@@ -2,21 +2,30 @@ package dev.yksir.bingomanhunt;
 
 import java.util.List;
 import me.jfenn.bingo.generated.StringKey;
+import me.jfenn.bingo.common.menu.GameModesKt;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Component;
 import static dev.yksir.bingomanhunt.BingoAccess.call;
 
 /** Bingo's single-card menu cannot update both independent faction cards. */
 enum HuntCardMode {
-    INVENTORY("InventoryMode", StringKey.OptionsModeInventory, StringKey.OptionsModeInventoryTooltip),
-    HIDDEN("HiddenItemsMode", StringKey.OptionsModeHiddenItems, StringKey.OptionsModeHiddenItemsTooltip),
-    CONSUME("ConsumeItemsMode", StringKey.OptionsModeConsumeItems, StringKey.OptionsModeConsumeItemsTooltip);
+    INVENTORY("InventoryMode", GameModesKt.ICON_INVENTORY, "bingo_manhunt.lobby.inventory", StringKey.OptionsModeInventoryTooltip),
+    HIDDEN("HiddenItemsMode", GameModesKt.ICON_HIDDEN, StringKey.OptionsModeHiddenItems.getKey(), StringKey.OptionsModeHiddenItemsTooltip),
+    CONSUME("ConsumeItemsMode", GameModesKt.ICON_CONSUME, StringKey.OptionsModeConsumeItems.getKey(), StringKey.OptionsModeConsumeItemsTooltip);
 
     private final String property;
-    final StringKey label, hint;
+    private final String icon, label;
+    final StringKey hint;
 
-    HuntCardMode(String property, StringKey label, StringKey hint) {
+    HuntCardMode(String property, String icon, String label, StringKey hint) {
+        this.icon = icon;
         this.property = property;
         this.label = label;
         this.hint = hint;
+    }
+
+    MutableComponent caption() {
+        return Component.literal(icon + " ").append(Component.translatable(label));
     }
 
     boolean enabled() {

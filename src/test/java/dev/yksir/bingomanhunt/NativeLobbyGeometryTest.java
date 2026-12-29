@@ -151,6 +151,20 @@ final class NativeLobbyGeometryTest {
         assertEquals("bingo_manhunt.lobby.goal", labelKey(page, 2.65, -.90));
         assertEquals("bingo_manhunt.lobby.hunter_goal", labelKey(page, -2.65, -.90));
     }
+    @Test void joiningOrLeavingRedrawsTheCountsOnlyWhenTheyChange() throws Exception {
+        var home = (MenuComponent) page();
+        int[] players = {0};
+        LobbyNativePages.watchCount(home, () -> players[0]);
+        var dirty = MenuComponent.class.getDeclaredField("isDirty");
+        dirty.setAccessible(true);
+        for (int count : new int[]{0, 1, 2, 2, 1, 0}) {
+            int before = players[0];
+            players[0] = count;
+            dirty.setBoolean(home, false);
+            home.getOnTick().invoke((me.jfenn.bingo.common.menu.MenuInstance) null);
+            assertEquals(count != before, dirty.getBoolean(home));
+        }
+    }
     @Test void manhuntHomeHasSymmetricTeamsAndOnlyNineInteractiveControls() throws Exception {
         var page = (MenuComponent) page();
         var origin = new Vector3d();
@@ -160,8 +174,9 @@ final class NativeLobbyGeometryTest {
         var blocks = entities.stream().filter(e -> e.containsKey("BlockIdentifier") && !"minecraft:air".equals(e.get("BlockIdentifier"))).toList();
         assertEquals(9, entities.stream().filter(e -> e.containsKey("Width")).count(),
                 "Two join, two configure, +/- time, start, options, exit");
-        assertEquals(1, blocks.stream().filter(e -> "minecraft:red_concrete".equals(e.get("BlockIdentifier"))).count());
-        assertEquals(1, blocks.stream().filter(e -> "minecraft:blue_concrete".equals(e.get("BlockIdentifier"))).count());
+        assertEquals(1, blocks.stream().filter(e -> "minecraft:green_concrete".equals(e.get("BlockIdentifier"))).count());
+        assertEquals(2, blocks.stream().filter(e -> "minecraft:red_concrete".equals(e.get("BlockIdentifier"))).count());
+        assertEquals(2, blocks.stream().filter(e -> "minecraft:blue_concrete".equals(e.get("BlockIdentifier"))).count());
         for (var block : blocks) {
             var pos = (Vector3d) block.get("Pos");
             var size = (Matrix4f) block.get("Transformation");
