@@ -45,7 +45,6 @@ public final class LobbyNativePages {
         NativeLobbyUi.action(page, new Vector3d(origin).add(x, y, 0), width, 0.4, null, () -> text(key), false,
                 handle -> click.accept(NativeLobbyUi.player(handle)), List::of, NativeLobbyUi.NATIVE_TEXT_SCALE);
     }
-    private static String configuredGoal(String role) { return role.equals("hunter") ? runtime().data.hunterGoal : runtime().data.preyGoal; }
 
     // Both faction cards share a baseline with the clock and start button.
     // Joining and starting use their own Bingo permissions.
@@ -74,9 +73,9 @@ public final class LobbyNativePages {
                         BingoBridge.available() ? BingoBridge.players(team).size() : 0), .7f);
         NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -1.30, 0), COLUMN, .7);
         NativeLobbyUi.label(page, new Vector3d(origin).add(0, -.90, 0), () -> {
+            if (hunter) return text("lobby.hunter_goal");
             var data = runtime().data;
-            return Component.translatable("bingo_manhunt.lobby.goal", hunter ? data.hunterCards : data.preyCards,
-                    ManhuntUiText.goalLabel(configuredGoal(role)));
+            return Component.translatable("bingo_manhunt.lobby.goal", data.preyCards, ManhuntUiText.goalLabel(data.preyGoal));
         }, .55f);
         NativeLobbyUi.label(page, new Vector3d(origin).add(0, -1.19, 0), () -> {
             var data = runtime().data;
@@ -173,11 +172,7 @@ public final class LobbyNativePages {
                     }, () -> List.of(text("spawn_range"), text("spawn_range.hint")), .55f);
         } else spawn(page, spawn, role, false);
 
-        goalControls(page, new Vector3d(origin).add(1.6, 0, 0), () -> configuredGoal(role), value -> runtime().configure(Map.of(role + "Goal", value)));
-        NativeLobbyUi.title(page, new Vector3d(origin).add(1.6, -2.0, 0), 2.0, text("card_count"));
-        NativeLobbyUi.number(page, new Vector3d(origin).add(1.6, -2.4, 0), 2.0,
-                () -> hunter ? runtime().data.hunterCards : runtime().data.preyCards, 1, () -> Integer.MAX_VALUE,
-                n -> Component.literal(Integer.toString(n)), value -> runtime().configure(Map.of(role + "Cards", Integer.toString(value))));
+        cardRules(page, new Vector3d(origin).add(1.6, 0, 0), hunter);
 
         NativeLobbyUi.title(page, new Vector3d(origin).add(3.5, -0.5, 0), 1.6, text(role + "_difficulty"));
         List<String> names = ManhuntDefaults.DIFFICULTIES;
@@ -220,7 +215,21 @@ public final class LobbyNativePages {
                 () -> Math.max(0, dimensions.indexOf(hunter ? runtime().data.hunterDimension : runtime().data.preyDimension)),
                 index -> runtime().configure(Map.of(role + "Dimension", dimensions.get(index))));
     }
-    private static void goalControls(Object page, Vector3d origin, Supplier<String> goal, Consumer<String> change) {
+    static void cardRules(Object page, Vector3d origin, boolean hunter) {
+        if (hunter) {
+            NativeLobbyUi.title(page, new Vector3d(origin).add(0, -.5, 0), 2, text("lobby.unlimited"));
+            NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -1.55, 0), 2, .95);
+            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -.98, 0),
+                    () -> text("lobby.full_card").copy().withColor(0xffb4a8), .65f);
+            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -1.32, 0), () -> text("lobby.next_card"), .55f);
+            NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -2.6, 0), 2, .95);
+            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -2.03, 0),
+                    () -> text("lobby.full_seal").copy().withColor(0x80caff), .6f);
+            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -2.37, 0), () -> text("lobby.full_duration"), .55f);
+            return;
+        }
+        Supplier<String> goal = () -> runtime().data.preyGoal;
+        Consumer<String> change = value -> runtime().configure(Map.of("preyGoal", value));
         NativeLobbyUi.title(page, new Vector3d(origin).add(0, -0.5, 0), 2.0, text("goal"));
         NativeLobbyUi.number(page, new Vector3d(origin).add(0, -0.9, 0), 2.0,
                 () -> ManhuntGoals.count(goal.get()), 1, () -> ManhuntGoals.kind(goal.get()).equals("items") ? 25 : 12,
@@ -229,6 +238,10 @@ public final class LobbyNativePages {
         NativeLobbyUi.action(page, new Vector3d(origin).add(0, -1.3, 0), 2.0, 0.3, "⇄",
                 () -> text("goal." + ManhuntGoals.kind(goal.get()) + ".name"), false,
                 p -> change.accept(ManhuntGoals.withKind(goal.get(), ManhuntGoals.kind(goal.get()).equals("items") ? "lines" : "items")), List::of, 0.7f);
+        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -2.0, 0), 2, text("card_count"));
+        NativeLobbyUi.number(page, new Vector3d(origin).add(0, -2.4, 0), 2,
+                () -> runtime().data.preyCards, 1, () -> Integer.MAX_VALUE,
+                n -> Component.literal(Integer.toString(n)), value -> runtime().configure(Map.of("preyCards", Integer.toString(value))));
     }
     private static List<Integer> draft(String role) { return runtime().tierDrafts.getOrDefault(role, runtime().counts(role)); }
     private static void tiers(Object page, Vector3d origin, String role) {

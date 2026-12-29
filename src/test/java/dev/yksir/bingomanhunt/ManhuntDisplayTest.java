@@ -33,12 +33,26 @@ final class ManhuntDisplayTest {
         assertTrue(TrackingInfo.describe("Alex", true, true, 13, 0).endsWith("13 方块"));
         assertFalse(TrackingInfo.describe("Alex", true, false, 13, 12).contains("↑"));
     }
-    @Test void optionalRulesAreOffAndDefaultsUseTwoHunterCardsAndFiveMinuteSeals() {
+    @Test void optionalRulesAreOffAndDefaultSealsLastTenMinutes() {
         var saved = new ManhuntRuntime.Saved();
         assertFalse(saved.preyFreeRespawn); assertFalse(saved.hunterRespawnNearPrey); assertFalse(saved.teamTeleport); assertFalse(saved.teamChest);
-        assertEquals(9, saved.teamChestSize); assertEquals(2, saved.hunterCards); assertEquals(1, saved.preyCards); assertEquals(300, saved.sealSeconds);
+        assertEquals(9, saved.teamChestSize); assertEquals(1, saved.preyCards); assertEquals(600, saved.sealSeconds);
         assertFalse(saved.hardcore);
-        assertEquals("items:25", saved.hunterGoal); assertEquals("lines:1", saved.preyGoal);
+        assertEquals("items:25", ManhuntGoals.HUNTER); assertEquals("lines:1", saved.preyGoal);
+    }
+    @Test void migrateOldDefaultOnceWithoutChangingCustomDurations() {
+        var world = new ManhuntRuntime.Saved();
+        var settings = new ManhuntDefaults.Settings();
+        world.loadoutDefaultsVersion = settings.loadoutDefaultsVersion = 3;
+        world.sealSeconds = settings.sealSeconds = 300;
+        world.upgradeDefaultLoadout(); settings.upgradeDefaultLoadout();
+        assertEquals(600, world.sealSeconds); assertEquals(600, settings.sealSeconds);
+        world.sealSeconds = settings.sealSeconds = 300;
+        world.upgradeDefaultLoadout(); settings.upgradeDefaultLoadout();
+        assertEquals(300, world.sealSeconds); assertEquals(300, settings.sealSeconds);
+        var custom = new ManhuntRuntime.Saved();
+        custom.sealSeconds = 135; custom.upgradeDefaultLoadout();
+        assertEquals(135, custom.sealSeconds);
     }
     @Test void hardcoreColorsOnlyTheModeValueRedInBothModes() {
         for (boolean manhunt : List.of(false, true)) {

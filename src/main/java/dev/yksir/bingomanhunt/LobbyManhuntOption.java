@@ -1,5 +1,6 @@
 package dev.yksir.bingomanhunt;
 
+import dev.yksir.bingomanhunt.core.ManhuntMatch;
 import net.minecraft.network.chat.Component;
 import org.joml.Vector3d;
 
@@ -24,7 +25,8 @@ public final class LobbyManhuntOption {
         lines.add(Component.translatable(data != null && !data.hardcore && data.preyFreeRespawn
                 ? "bingo_manhunt.mode.respawn_win_hint" : "bingo_manhunt.mode.win_hint"));
         if (data == null || data.sealSingle || data.sealLines)
-            lines.add(Component.translatable("bingo_manhunt.mode.seal_hint", data == null ? 300 : data.sealSeconds));
+            lines.add(Component.translatable("bingo_manhunt.mode.seal_hint", data == null ? ManhuntMatch.DEFAULT_SEAL_SECONDS : data.sealSeconds));
+        lines.add(Component.translatable("bingo_manhunt.hunter_goal.hint"));
         return lines;
     }
 }

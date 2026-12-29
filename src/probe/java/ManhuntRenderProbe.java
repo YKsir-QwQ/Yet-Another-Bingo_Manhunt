@@ -180,9 +180,9 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
             Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Lines", 2);
             call(service, "setGoal", first, goal);
             if (modern) first = call(state, "getCard", call(first, "getId"));
-            if (!"lines:2".equals(goalValue(first))) throw new IllegalStateException("Hunter goal was not updated");
+            if (!"items:25".equals(goalValue(first))) throw new IllegalStateException("Hunter goal must stay at 25 items");
             if (goalValue(first).equals(goalValue(second))) throw new IllegalStateException("Faction goals were unexpectedly synchronized");
-            if (!"lines:2".equals(saved.getClass().getField("hunterGoal").get(saved)) || !"lines:1".equals(saved.getClass().getField("preyGoal").get(saved))) throw new IllegalStateException("Independent goals were not remembered");
+            if (!"lines:1".equals(saved.getClass().getField("preyGoal").get(saved))) throw new IllegalStateException("Prey goal changed unexpectedly");
             call(service, "setTimeLimit", 30);
             if (!java.time.Duration.ofMinutes(30).equals(call(options, "getTimeLimit"))) throw new IllegalStateException("Time limit blocked");
             Object condition = make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 3);
@@ -640,9 +640,9 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
         }
         // Reopen with the same saved values, first overridden, then available again.
         String rules = """
-                {"enabled":true,"lobby":true,"mayConfigure":true,"hunterGoal":"items:25","preyGoal":"lines:1",
+                {"enabled":true,"lobby":true,"mayConfigure":true,"preyGoal":"lines:1",
                  "hunterDifficulty":"easy","preyDifficulty":"easy","hunterCounts":[0,0,0,0,0],"preyCounts":[0,0,0,0,0],
-                 "hunterItems":[],"preyItems":[],"hunterCards":2,"preyCards":1,"hunterDimension":"minecraft:the_nether",
+                 "hunterItems":[],"preyItems":[],"preyCards":1,"hunterDimension":"minecraft:the_nether",
                  "preyDimension":"minecraft:overworld","hunterRespawnNearPrey":true,"preyFreeRespawn":true,
                  "teamChestSize":18,"sealSeconds":135,"shuffleMinutes":25,"offlineDeathMinutes":5,"compassSlot":9,
                  "hardcore":%b,"spawnRange":"%s","teamChest":%b,"dizzy":%b,"sealSingle":%b,"sealLines":%b}

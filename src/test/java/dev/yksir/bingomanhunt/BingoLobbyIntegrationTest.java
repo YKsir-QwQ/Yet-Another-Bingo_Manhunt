@@ -161,12 +161,12 @@ final class BingoLobbyIntegrationTest {
     @Test void independentGoalsAndTimerAndWinConditionSurviveDifficultyRegeneration() throws Exception {
         hunterMode();
         Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 17);
-        BingoBridge.syncGoal(setGoal(BingoBridge.cards().getFirst(), goal));
+        BingoBridge.syncGoal(setGoal(BingoBridge.cards().get(1), goal));
         call(options, "setTimeLimit", Duration.ofMinutes(30));
         Object condition = make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 3); call(options, "setWinCondition", condition);
         BingoBridge.configureCards();
-        assertEquals("items:17", ManhuntGoals.fromNative(call(call(BingoBridge.cards().getFirst(), "getOptions"), "getGoal")));
-        assertEquals("lines:1", ManhuntGoals.fromNative(call(call(BingoBridge.cards().get(1), "getOptions"), "getGoal")));
+        assertEquals("items:25", ManhuntGoals.fromNative(call(call(BingoBridge.cards().getFirst(), "getOptions"), "getGoal")));
+        assertEquals("items:17", ManhuntGoals.fromNative(call(call(BingoBridge.cards().get(1), "getOptions"), "getGoal")));
         assertEquals(Duration.ofMinutes(30), call(options, "getTimeLimit")); assertSame(condition, call(options, "getWinCondition"));
         assertEquals("FirstWin", call(options, "getEndGameWhen").getClass().getSimpleName());
     }
@@ -241,21 +241,42 @@ final class BingoLobbyIntegrationTest {
         assertTrue(runtime.registerDeath(hunter));
         assertEquals(ManhuntRuntime.RoundStatus.ELIMINATED, runtime.roundStatus(hunter));
     }
-    @Test void huntersAdvanceToTheirSecondIndependentCardAndKeepPreySealsButNeverWin() throws Exception {
+    @Test void hunterCardsCycleWithoutLimitAndSealThePreyCardExactlyOncePerBoard() throws Exception {
         var runtime = hunterMode();
         call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
         Object hunter = BingoBridge.team(BingoBridge.HUNTERS), prey = BingoBridge.activeCard(BingoBridge.PREY);
-        Object first = BingoBridge.activeCard(BingoBridge.HUNTERS); BingoBridge.beforeObjectives(first);
-        for (int i = 0; i < 5; i++) runtime.match.hunterCapture(i);
-        assertTrue(BingoBridge.factionCardCompleted(hunter, first, true, null)); BingoBridge.advanceFactionCards();
-        Object second = BingoBridge.activeCard(BingoBridge.HUNTERS);
-        assertNotEquals(call(first, "getId"), call(second, "getId")); assertSame(prey, BingoBridge.activeCard(BingoBridge.PREY));
-        assertEquals(1, call(hunter, "countCards")); assertFalse((boolean) call(hunter, "isFinished"));
-        assertFalse(runtime.match.completed(ManhuntMatch.Role.HUNTER, 0)); assertEquals(6000, runtime.match.remainingTicks(0));
-        for (int i = 0; i < 5; i++) runtime.match.hunterCapture(i);
-        assertTrue(BingoBridge.factionCardCompleted(hunter, second, true, null)); BingoBridge.advanceFactionCards();
-        assertSame(second, BingoBridge.activeCard(BingoBridge.HUNTERS)); assertEquals(2, call(hunter, "countCards"));
-        assertFalse((boolean) call(hunter, "isFinished")); assertEquals(ManhuntMatch.Winner.NONE, runtime.match.winner());
+        runtime.match.configureSeals(15, false, false);
+        assertTrue(runtime.match.preyCapture(0));
+        for (int round = 1; round <= 4; round++) {
+            Object card = BingoBridge.activeCard(BingoBridge.HUNTERS);
+            assertSame(card, BingoBridge.cards().getFirst());
+            assertEquals("items:25", ManhuntGoals.fromNative(call(call(card, "getOptions"), "getGoal")));
+            BingoBridge.beforeObjectives(card);
+            for (int i = 0; i < 24; i++) assertTrue(runtime.match.hunterCapture(i));
+            assertTrue(BingoBridge.factionCardCompleted(hunter, card, true, null));
+            BingoBridge.advanceFactionCards();
+            assertSame(card, BingoBridge.activeCard(BingoBridge.HUNTERS));
+            if (round == 1) assertFalse(runtime.match.sealed(0));
+            assertTrue(runtime.match.hunterCapture(24));
+            assertTrue(BingoBridge.factionCardCompleted(hunter, card, true, null));
+            for (int i = 0; i < 25; i++) assertEquals(12000, runtime.match.remainingTicks(i));
+            runtime.match.tick();
+            assertTrue(BingoBridge.factionCardCompleted(hunter, card, true, null));
+            BingoBridge.advanceFactionCards();
+            Object next = BingoBridge.activeCard(BingoBridge.HUNTERS);
+            assertNotEquals(call(card, "getId"), call(next, "getId"));
+            assertTrue(BingoBridge.factionCardCompleted(hunter, card, true, null));
+            BingoBridge.advanceFactionCards();
+            assertSame(next, BingoBridge.activeCard(BingoBridge.HUNTERS));
+            assertSame(prey, BingoBridge.activeCard(BingoBridge.PREY));
+            assertEquals(round, call(hunter, "countCards"));
+            assertFalse((boolean) call(hunter, "isFinished"));
+            assertEquals(0, runtime.match.items(ManhuntMatch.Role.HUNTER));
+            assertTrue(runtime.match.completed(ManhuntMatch.Role.PREY, 0));
+            assertFalse(runtime.match.effective(0));
+            assertEquals(11999, runtime.match.remainingTicks(0));
+            assertEquals(ManhuntMatch.Winner.NONE, runtime.match.winner());
+        }
     }
     @Test void preyMultipleCardsAdvanceSeparatelyAndOnlyFinalCardDelegatesVictoryToBingo() throws Exception {
         var runtime = hunterMode(); runtime.data.preyCards = 2; BingoBridge.useFactionCards();
@@ -296,13 +317,13 @@ final class BingoLobbyIntegrationTest {
         runtime.data.preyFreeRespawn = true; runtime.data.hunterRespawnNearPrey = true;
         runtime.data.teamTeleport = true; runtime.data.teamChest = true; runtime.data.teamChestSize = 18;
         runtime.data.offlineDeathMinutes = 7;
-        runtime.data.hunterCards = 4; runtime.data.preyCards = 3; BingoBridge.useFactionCards();
+        runtime.data.preyCards = 3; BingoBridge.useFactionCards();
         runtime.data.chestContents.put("prey", List.of("match-only-inventory"));
         runtime.data.participants.add(UUID.randomUUID());
         runtime.data.hunterCounts = List.of(1, 2, 3, 4, 15); runtime.data.preyCounts = List.of(5, 5, 5, 5, 5);
         call(options, "setTimeLimit", Duration.ofMinutes(42)); call(options, "setNightVision", true);
         Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 18);
-        BingoBridge.syncGoal(setGoal(BingoBridge.cards().getFirst(), goal));
+        BingoBridge.syncGoal(setGoal(BingoBridge.cards().get(1), goal));
         enableMode(BingoBridge.cards().getFirst(), "ConsumeItemsMode");
         runtime.rememberRules();
         call(state, "reset"); call(options, "setTimeLimit", (Object) null); call(options, "setNightVision", false);
@@ -310,14 +331,14 @@ final class BingoLobbyIntegrationTest {
         BingoBridge.restoreRulesAfterReset(); BingoBridge.cardsReset();
         assertEquals(Duration.ofMinutes(42), call(options, "getTimeLimit")); assertEquals(true, call(options, "isNightVision"));
         assertEquals(true, call(call(BingoBridge.cards().getFirst(), "getOptions"), "isConsumeItemsMode"));
-        assertEquals(18, call(call(call(BingoBridge.cards().getFirst(), "getOptions"), "getGoal"), "getItems"));
+        assertEquals(18, call(call(call(BingoBridge.cards().get(1), "getOptions"), "getGoal"), "getItems"));
         var nextWorld = new ManhuntRuntime.Saved(); ManhuntRules.load().apply(nextWorld);
         assertFalse(nextWorld.enabled); assertNull(nextWorld.snapshot); assertNull(nextWorld.game); assertNull(nextWorld.hunters);
         assertTrue(nextWorld.dizzy); assertEquals(3, nextWorld.shuffleMinutes); assertEquals("500", nextWorld.spawnRange);
         assertTrue(nextWorld.preyFreeRespawn); assertTrue(nextWorld.hunterRespawnNearPrey);
         assertTrue(nextWorld.teamTeleport); assertTrue(nextWorld.teamChest); assertEquals(18, nextWorld.teamChestSize);
         assertEquals(7, nextWorld.offlineDeathMinutes);
-        assertEquals(4, nextWorld.hunterCards); assertEquals(3, nextWorld.preyCards);
+        assertEquals(3, nextWorld.preyCards);
         assertTrue(nextWorld.chestContents.isEmpty()); assertTrue(nextWorld.participants.isEmpty());
         assertFalse(java.nio.file.Files.readString(ManhuntRules.file).contains("match-only-inventory"));
         assertEquals(runtime.data.hunterCounts, nextWorld.hunterCounts); assertEquals(runtime.data.preyCounts, nextWorld.preyCounts);
@@ -590,15 +611,17 @@ final class BingoLobbyIntegrationTest {
         assertFalse(runtime.registerDeath(prey)); assertFalse(runtime.eliminated(prey));
         beginHardcore(runtime); assertTrue(runtime.registerDeath(prey)); assertTrue(runtime.eliminated(prey));
     }
-    @Test void eachFactionGoalChangesIndependentlyAndIsRemembered() throws Exception {
+    @Test void preyGoalIsRememberedWhileHunterGoalStaysFixed() throws Exception {
         var runtime = hunterMode();
         assertEquals("items:25", ManhuntGoals.fromNative(call(call(BingoBridge.activeCard(BingoBridge.HUNTERS), "getOptions"), "getGoal")));
         assertEquals("lines:1", ManhuntGoals.fromNative(call(call(BingoBridge.activeCard(BingoBridge.PREY), "getOptions"), "getGoal")));
         BingoBridge.syncGoal(setGoal(BingoBridge.activeCard(BingoBridge.PREY), ManhuntGoals.nativeGoal("lines:3")));
-        assertEquals("items:25", runtime.data.hunterGoal); assertEquals("lines:3", runtime.data.preyGoal);
-        runtime.data.hunterGoal = "items:18"; BingoBridge.configureCards(); runtime.rememberRules();
+        assertEquals("lines:3", runtime.data.preyGoal);
+        BingoBridge.syncGoal(setGoal(BingoBridge.activeCard(BingoBridge.HUNTERS), ManhuntGoals.nativeGoal("items:18")));
+        assertEquals("items:25", ManhuntGoals.fromNative(call(call(BingoBridge.activeCard(BingoBridge.HUNTERS), "getOptions"), "getGoal")));
+        BingoBridge.configureCards(); runtime.rememberRules();
         var saved = new ManhuntRuntime.Saved(); ManhuntRules.load().apply(saved);
-        assertEquals("items:18", saved.hunterGoal); assertEquals("lines:3", saved.preyGoal);
+        assertEquals("lines:3", saved.preyGoal);
     }
     @Test void stoppedCallbackDoesNotRecreateABingoSaveDeletedByUpstream() throws Exception {
         var runtime = hunterMode(); runtime.save();
@@ -610,14 +633,14 @@ final class BingoLobbyIntegrationTest {
     @Test void rerollRefreshesBothIndependentDifficultiesWithoutChangingTargetOrTimer() throws Exception {
         var runtime = hunterMode(); runtime.data.hunterDifficulty = "hard"; runtime.data.preyDifficulty = "easy";
         Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 13);
-        BingoBridge.syncGoal(setGoal(BingoBridge.cards().getFirst(), goal));
+        BingoBridge.syncGoal(setGoal(BingoBridge.cards().get(1), goal));
         call(options, "setTimeLimit", Duration.ofMinutes(45));
         var old = BingoBridge.cards().stream().map(card -> call(card, "getId")).toList();
         assertTrue(BingoBridge.rerollFromLobby());
         for (int i = 0; i < 2; i++) {
             Object card = BingoBridge.cards().get(i); assertNotEquals(old.get(i), call(card, "getId"));
             assertTrue((boolean) call(card, "isInitialized"));
-            assertEquals(i == 0 ? "items:13" : "lines:1", ManhuntGoals.fromNative(call(call(card, "getOptions"), "getGoal")));
+            assertEquals(i == 0 ? "items:25" : "items:13", ManhuntGoals.fromNative(call(call(card, "getOptions"), "getGoal")));
         }
         assertEquals(dev.yksir.bingomanhunt.core.BingoDifficulty.preset("hard"), call(call(BingoBridge.cards().get(0), "getOptions"), "getItemDistribution"));
         assertEquals(dev.yksir.bingomanhunt.core.BingoDifficulty.preset("easy"), call(call(BingoBridge.cards().get(1), "getOptions"), "getItemDistribution"));

@@ -189,7 +189,7 @@ public final class BingoBridge {
             List<Object> previous = BingoCards.options(options);
             Object hunterOptions = previous.isEmpty() ? newOptions(runtime.data.hunterDifficulty, runtime.data.hunterCounts) : copyCardOptions(previous.getFirst());
             Object preyOptions = previous.isEmpty() ? newOptions(runtime.data.preyDifficulty, runtime.data.preyCounts) : copyCardOptions(previous.get(Math.min(1, previous.size() - 1)));
-            hunterOptions = BingoCards.factionOptions(hunterOptions, 0, ManhuntGoals.nativeGoal(runtime.data.hunterGoal), runtime.counts("hunter"));
+            hunterOptions = BingoCards.factionOptions(hunterOptions, 0, ManhuntGoals.nativeGoal(ManhuntGoals.HUNTER), runtime.counts("hunter"));
             preyOptions = BingoCards.factionOptions(preyOptions, 1, ManhuntGoals.nativeGoal(runtime.data.preyGoal), runtime.counts("prey"));
             // Start with one independent card per faction; native multi-card play may append cards.
             var cardOptions = new ArrayList<>(List.of(hunterOptions, preyOptions));
@@ -285,7 +285,7 @@ public final class BingoBridge {
         var role = role(changedCard);
         if (role == null) return;
         var data = ManhuntRuntime.current().data;
-        if (role == Role.HUNTER) data.hunterGoal = ManhuntGoals.fromNative(goal); else data.preyGoal = ManhuntGoals.fromNative(goal);
+        if (role == Role.PREY) data.preyGoal = ManhuntGoals.fromNative(goal);
         applyFactionGoals();
     }
     public static void applyFactionGoals() {
@@ -293,7 +293,7 @@ public final class BingoBridge {
         var data = ManhuntRuntime.current().data;
         for (Object card : cards()) {
             Role role = role(card); if (role == null) continue;
-            Object goal = ManhuntGoals.nativeGoal(role == Role.HUNTER ? data.hunterGoal : data.preyGoal);
+            Object goal = ManhuntGoals.nativeGoal(role == Role.HUNTER ? ManhuntGoals.HUNTER : data.preyGoal);
             Object current = call(card, "getOptions");
             if (goal.equals(call(current, "getGoal"))) continue;
             Object updated = BingoCards.withGoal(current, goal);
@@ -302,7 +302,7 @@ public final class BingoBridge {
         if (BingoCards.MODERN) return;
         List<Object> options = BingoCards.options(field(checker, "options"));
         if (options.size() >= 2) {
-            call(options.get(0), "setGoal", ManhuntGoals.nativeGoal(data.hunterGoal));
+            call(options.get(0), "setGoal", ManhuntGoals.nativeGoal(ManhuntGoals.HUNTER));
             call(options.get(1), "setGoal", ManhuntGoals.nativeGoal(data.preyGoal));
         }
     }
@@ -502,19 +502,23 @@ public final class BingoBridge {
         return !deathVictory && match() != null && teamId(team).equals(HUNTERS);
     }
     public static boolean factionCardCompleted(Object team, Object card, boolean winner, Object stalemate) {
-        if (deathVictory || match() == null) return false;
+        if (deathVictory) return false;
+        var active = match();
+        if (active == null) return false;
         String faction = teamId(team);
         boolean hunter = HUNTERS.equals(faction);
         if (!hunter && !PREY.equals(faction)) return false;
         Object condition = call(field(checker, "options"), "getWinCondition");
         String kind = condition.getClass().getSimpleName();
         int completed = (int) call(team, "countCards");
-        int quota = hunter ? ManhuntRuntime.current().data.hunterCards : kind.equals("Cards") ? (int) call(condition, "getCards") : 1;
+        int quota = kind.equals("Cards") ? (int) call(condition, "getCards") : 1;
         List<Object> history = list(team, "getCompletedCards");
         UUID cardId = (UUID) call(card, "getId");
+        // A stale callback must not seal again or advance the replacement card.
+        if (hunter && (!winner || !cardId.equals(call(team, "getCardId"))
+                || active.items(Role.HUNTER) != ManhuntMatch.SIZE)) return true;
         boolean recorded = history.stream().anyMatch(record -> cardId.equals(call(call(record, "getCard"), "getId")));
         if (!hunter && (!winner || (!kind.equals("Infinite") && completed + (recorded ? 0 : 1) >= quota))) return false;
-        if (!winner) return hunter;
         if (!recorded) {
             Object snapshot = call(card, BingoCards.MODERN ? "clone" : "copy");
             call(field(checker, "objectiveManager"), "init", snapshot);
@@ -523,9 +527,11 @@ public final class BingoBridge {
                     boolean.class, type("me.jfenn.bingo.common.scoring.StalemateReason"), type("me.jfenn.bingo.common.team.TeamScore")},
                     snapshot, now, true, stalemate, call(team, "getScore"));
             history.add(record);
+            // The hunter card is checked first. Seal before the prey card scores this tick.
+            if (hunter) active.sealPreyBoard();
             ManhuntRuntime.current().save();
         }
-        if (!hunter || (int) call(team, "countCards") < quota) pendingFactionCards.put(faction, cardId);
+        pendingFactionCards.put(faction, cardId);
         return true;
     }
     public static void advanceFactionCards() {

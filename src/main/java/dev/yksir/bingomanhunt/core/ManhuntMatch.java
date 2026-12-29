@@ -5,7 +5,8 @@ import java.util.*;
 /** Server-owned rules. No Minecraft classes: the same rules run in regression tests. */
 public final class ManhuntMatch {
     public static final int SIZE = 25;
-    public static final int DEFAULT_SEAL_SECONDS = 300;
+    public static final int DEFAULT_SEAL_SECONDS = 600;
+    public static final int FULL_BOARD_SEAL_SECONDS = 600;
     public static final long SEAL_TICKS = DEFAULT_SEAL_SECONDS * 20;
     public static final long SHUFFLE_TICKS = 10 * 60 * 20;
     public static long shuffleIntervalTicks(int minutes) {
@@ -111,6 +112,10 @@ public final class ManhuntMatch {
                 for (int i : line) sealedUntil[i] = Math.max(sealedUntil[i], ticks + sealTicks);
         }
         return true;
+    }
+    /** Applied once, when the completed hunter card is recorded. Independent of single/line rules. */
+    public void sealPreyBoard() {
+        for (int i = 0; i < SIZE; i++) sealTeamSlot(Role.PREY, i, FULL_BOARD_SEAL_SECONDS);
     }
     public boolean preyCapture(int slot) {
         check(slot);

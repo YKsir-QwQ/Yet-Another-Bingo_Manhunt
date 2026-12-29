@@ -50,10 +50,10 @@ public final class ManhuntRuntime {
         UUID participantsGame;
         boolean participantsLocked;
         Set<UUID> participants = new HashSet<>();
-        public int hunterCards = 2, preyCards = 1;
-        public String hunterGoal = ManhuntGoals.HUNTER, preyGoal = ManhuntGoals.PREY;
+        public int preyCards = 1;
+        public String preyGoal = ManhuntGoals.PREY;
         public int shuffleMinutes = 10;
-        public int sealSeconds = 300, compassSlot = 9;
+        public int sealSeconds = ManhuntMatch.DEFAULT_SEAL_SECONDS, compassSlot = 9;
         public boolean sealSingle = true, sealLines = true;
         public String spawnRange = "200_400";
         public String hunterDifficulty = "easy", preyDifficulty = "easy";
@@ -68,11 +68,16 @@ public final class ManhuntRuntime {
         Set<UUID> kitGranted = new HashSet<>();
         Set<UUID> hunters, prey;
         ManhuntMatch.Snapshot snapshot;
+        public int sealDefaultsVersion;
         void upgradeDefaultLoadout() {
+            if (sealDefaultsVersion < 1) {
+                if (sealSeconds == 300) sealSeconds = ManhuntMatch.DEFAULT_SEAL_SECONDS;
+                sealDefaultsVersion = 1;
+            }
             if (loadoutDefaultsVersion >= 3) return;
             if (hunterItems == null || (loadoutDefaultsVersion < 1 && hunterItems.isEmpty())) hunterItems = new ArrayList<>(ManhuntLoadout.DEFAULT_HUNTER_ITEMS);
             preyItems = new ArrayList<>(ManhuntLoadout.upgradePreyDefaults(preyItems, loadoutDefaultsVersion));
-            if (sealSeconds == 120) sealSeconds = 300;
+            if (sealSeconds == 120) sealSeconds = ManhuntMatch.DEFAULT_SEAL_SECONDS;
             loadoutDefaultsVersion = 3;
         }
     }
@@ -82,8 +87,8 @@ public final class ManhuntRuntime {
                        long[] seals, boolean[] completed, boolean openSelector, boolean openOptions, String configTab,
                        String hunterDimension, String preyDimension, List<String> hunterItems, List<String> preyItems, List<String> dimensions, List<Integer> hunterCounts, List<Integer> preyCounts, boolean dizzy, int shuffleMinutes,
                        int sealSeconds, boolean sealSingle, boolean sealLines, int compassSlot, String spawnRange, int preyCompletedCount, int preyLineCount, boolean preyFreeRespawn, boolean hunterRespawnNearPrey,
-                       boolean teamTeleport, List<Target> teammates, long[] hunterSeals, int hunterCards, int preyCards,
-                       boolean teamChest, int teamChestSize, boolean chestAvailable, String hunterGoal, String preyGoal,
+                       boolean teamTeleport, List<Target> teammates, long[] hunterSeals, int preyCards,
+                       boolean teamChest, int teamChestSize, boolean chestAvailable, String preyGoal,
                        Map<String, long[]> teamSeals, boolean hardcore, int offlineDeathMinutes, int teamTeleportCooldownSeconds) {}
     public final MinecraftServer server;
     public Saved data;
@@ -114,9 +119,10 @@ public final class ManhuntRuntime {
         data.hardcore = ManhuntDefaults.get().hardcore;
         data.offlineDeathMinutes = ManhuntDefaults.get().offlineDeathMinutes;
         data.teamChest = ManhuntDefaults.get().teamChest; data.teamChestSize = ManhuntDefaults.get().teamChestSize;
-        data.hunterCards = ManhuntDefaults.get().hunterCards; data.preyCards = ManhuntDefaults.get().preyCards;
-        data.hunterGoal = ManhuntDefaults.get().hunterGoal; data.preyGoal = ManhuntDefaults.get().preyGoal;
+        data.preyCards = ManhuntDefaults.get().preyCards;
+        data.preyGoal = ManhuntDefaults.get().preyGoal;
         data.shuffleMinutes = ManhuntDefaults.get().shuffleMinutes;
+        data.sealDefaultsVersion = ManhuntDefaults.get().sealDefaultsVersion;
         data.sealSeconds = ManhuntDefaults.get().sealSeconds; data.compassSlot = ManhuntDefaults.get().compassSlot;
         data.sealSingle = ManhuntDefaults.get().sealSingle; data.sealLines = ManhuntDefaults.get().sealLines;
         data.spawnRange = ManhuntDefaults.get().spawnRange;
@@ -129,7 +135,7 @@ public final class ManhuntRuntime {
                 data = Objects.requireNonNull(GSON.fromJson(reader, Saved.class));
                 if (data.schema != 1) throw new IOException("Unsupported Manhunt save version");
                 if (data.shuffleMinutes < 1 || data.shuffleMinutes > 1440) data.shuffleMinutes = 10;
-                if (data.sealSeconds < 1 || data.sealSeconds > 3600) data.sealSeconds = 300;
+                if (data.sealSeconds < 1 || data.sealSeconds > 3600) data.sealSeconds = ManhuntMatch.DEFAULT_SEAL_SECONDS;
                 if (data.compassSlot < 1 || data.compassSlot > 9) data.compassSlot = 9;
                 if (data.spawnRange == null || java.util.Arrays.stream(dev.yksir.bingomanhunt.core.SpawnRing.Preset.values()).noneMatch(p -> p.id.equals(data.spawnRange))) data.spawnRange = "200_400";
             } catch (IOException | RuntimeException e) { throw new IllegalStateException("Cannot read " + path, e); }
@@ -140,7 +146,7 @@ public final class ManhuntRuntime {
         if (data.chestContents == null) data.chestContents = new HashMap<>();
         if (data.teamSeals == null) data.teamSeals = new HashMap<>();
         if (data.teamTeleportReadyAt == null) data.teamTeleportReadyAt = new HashMap<>();
-        data.hunterCards = Math.max(1, data.hunterCards); data.preyCards = Math.max(1, data.preyCards);
+        data.preyCards = Math.max(1, data.preyCards);
     }
     public static void start(MinecraftServer server) { current = new ManhuntRuntime(server); }
     // Bingo deletes disposable saves during SERVER_STOPPED. Writing here would recreate their directory.
@@ -200,13 +206,13 @@ public final class ManhuntRuntime {
         for (var entry : changes.entrySet()) {
             if (entry.getKey().equals("offlineDeathMinutes")) {
                 dev.yksir.bingomanhunt.core.OfflineDeathClock.limit(Integer.parseInt(entry.getValue()));
-            } else if (Set.of("hunterGoal", "preyGoal").contains(entry.getKey())) {
+            } else if (entry.getKey().equals("preyGoal")) {
                 ManhuntGoals.validate(entry.getValue());
             } else if (entry.getKey().equals("teamChestSize")) {
                 if (!Set.of(9, 18, 27).contains(Integer.parseInt(entry.getValue()))) throw new IllegalArgumentException("团队宝箱只能使用 9、18 或 27 格");
             } else if (entry.getKey().equals("spawnRange")) {
                 dev.yksir.bingomanhunt.core.SpawnRing.Preset.from(entry.getValue());
-            } else if (Set.of("hunterCards", "preyCards").contains(entry.getKey())) {
+            } else if (entry.getKey().equals("preyCards")) {
                 if (Integer.parseInt(entry.getValue()) < 1) throw new IllegalArgumentException("棋盘数量至少为 1");
             } else if (entry.getKey().equals("shuffleMinutes")) {
                 ManhuntMatch.shuffleIntervalTicks(Integer.parseInt(entry.getValue()));
@@ -257,9 +263,7 @@ public final class ManhuntRuntime {
         if (changes.containsKey("offlineDeathMinutes")) data.offlineDeathMinutes = Integer.parseInt(changes.get("offlineDeathMinutes"));
         if (changes.containsKey("teamChest")) data.teamChest = Boolean.parseBoolean(changes.get("teamChest"));
         if (changes.containsKey("teamChestSize")) data.teamChestSize = Integer.parseInt(changes.get("teamChestSize"));
-        if (changes.containsKey("hunterCards")) data.hunterCards = Integer.parseInt(changes.get("hunterCards"));
         if (changes.containsKey("preyCards")) data.preyCards = Integer.parseInt(changes.get("preyCards"));
-        if (changes.containsKey("hunterGoal")) data.hunterGoal = ManhuntGoals.validate(changes.get("hunterGoal"));
         if (changes.containsKey("preyGoal")) data.preyGoal = ManhuntGoals.validate(changes.get("preyGoal"));
         if (changes.containsKey("shuffleMinutes")) data.shuffleMinutes = Integer.parseInt(changes.get("shuffleMinutes"));
         if (changes.containsKey("sealSeconds")) data.sealSeconds = Integer.parseInt(changes.get("sealSeconds"));
@@ -390,6 +394,7 @@ public final class ManhuntRuntime {
                 && hunters.equals(data.hunters) && prey.equals(data.prey)) match.restore(data.snapshot);
         data.game = BingoBridge.gameId(); data.hunters = hunters; data.prey = prey; ending = false;
         BingoBridge.assignCards();
+        BingoBridge.applyFactionGoals();
     }
     public void died(ServerPlayer player) {
         if (!BingoBridge.phase().equals("PLAYING") || (!enabled() && !data.hardcore)) return;
@@ -648,8 +653,8 @@ public final class ManhuntRuntime {
                 data.preyDifficulty, role, tracking, targets, seals, completed, openSelector, openOptions, configTab,
                 data.hunterDimension, data.preyDimension, data.hunterItems, data.preyItems, ManhuntSpawns.dimensions(), counts("hunter"), counts("prey"), data.dizzy, data.shuffleMinutes,
                 data.sealSeconds, data.sealSingle, data.sealLines, data.compassSlot, data.spawnRange, preyCompletedCount, preyLineCount, data.preyFreeRespawn, data.hunterRespawnNearPrey,
-                data.teamTeleport, teammates, hunterSeals, data.hunterCards, data.preyCards, data.teamChest, data.teamChestSize, chests.available(player),
-                data.hunterGoal, data.preyGoal, active && !enabled() ? teamSeals.view() : Map.of(), data.hardcore, data.offlineDeathMinutes,
+                data.teamTeleport, teammates, hunterSeals, data.preyCards, data.teamChest, data.teamChestSize, chests.available(player),
+                data.preyGoal, active && !enabled() ? teamSeals.view() : Map.of(), data.hardcore, data.offlineDeathMinutes,
                 showTeleport ? teamTeleportCooldownFor(player.getUUID()) : 0))));
     }
     public boolean locatorBarEnabled() {

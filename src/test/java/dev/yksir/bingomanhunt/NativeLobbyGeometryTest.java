@@ -150,7 +150,7 @@ final class NativeLobbyGeometryTest {
             assertEquals("bingo_manhunt.lobby.one_life", labelKey(page, x, -2.83));
         call(field(service, "options"), "setWinCondition", singleton("me.jfenn.bingo.api.options.BingoWinCondition$Infinite"));
         assertEquals("bingo_manhunt.lobby.goal", labelKey(page, 2.65, -.90));
-        assertEquals("bingo_manhunt.lobby.goal", labelKey(page, -2.65, -.90));
+        assertEquals("bingo_manhunt.lobby.hunter_goal", labelKey(page, -2.65, -.90));
     }
     @Test void manhuntHomeHasSymmetricTeamsAndOnlyNineInteractiveControls() throws Exception {
         var page = (MenuComponent) page();
@@ -199,6 +199,32 @@ final class NativeLobbyGeometryTest {
     }
     private static long buttons(Object page) throws Exception {
         return entities(page).stream().filter(e -> e.containsKey("Width")).count();
+    }
+    @Test void huntersHaveFixedRulesAndOnlyPreyCanChangeTargetsAndCardCount() throws Exception {
+        var hunters = page();
+        LobbyNativePages.cardRules(hunters, new Vector3d(), true);
+        assertEquals(0, buttons(hunters));
+        assertEquals("bingo_manhunt.lobby.full_card", labelKey(hunters, 0, -.98));
+        assertEquals("bingo_manhunt.lobby.next_card", labelKey(hunters, 0, -1.32));
+        assertEquals("bingo_manhunt.lobby.full_seal", labelKey(hunters, 0, -2.03));
+        assertEquals("bingo_manhunt.lobby.full_duration", labelKey(hunters, 0, -2.37));
+        var prey = page();
+        LobbyNativePages.cardRules(prey, new Vector3d(), false);
+        assertEquals(5, buttons(prey));
+    }
+    @Test void fullCardHintStaysVisibleWhenOptionalSealsAreDisabled() {
+        var settings = ManhuntRuntime.current().data;
+        settings.sealLines = settings.sealSingle = false;
+        var full = Component.translatable("bingo_manhunt.hunter_goal.hint");
+        settings.sealSeconds = 135;
+        var optional = Component.translatable("bingo_manhunt.mode.seal_hint", 135);
+        var hints = LobbyManhuntOption.tooltip();
+        assertTrue(hints.contains(full));
+        assertFalse(hints.contains(optional));
+        settings.sealSingle = true;
+        hints = LobbyManhuntOption.tooltip();
+        assertTrue(hints.contains(full));
+        assertTrue(hints.contains(optional));
     }
     @Test void conditionalSettingsRemoveHiddenInteractionEntities() throws Exception {
         var center = new Vector3d();
