@@ -52,7 +52,7 @@ public final class BingoBridge {
     public static void requireLobby() {
         if (!available()) throw new IllegalStateException("Bingo 尚未初始化");
         if (!(boolean) call(state(), "isLobbyMode")) throw new IllegalStateException("请先通过原 Bingo 入口进入大厅");
-        if (!phase().equals("PREGAME")) throw new IllegalStateException("猎人游戏选项只能在赛前修改");
+        if (!phase().equals("PREGAME")) throw new IllegalStateException("猎人模式选项只能在赛前修改");
     }
     public static boolean mayConfigure(UUID player) { return hasPermission(player, "getOptions", "getCONFIGURE_GAME"); }
     public static boolean mayJoin(UUID player) { return hasPermission(player, "getTeamJoin", "getCOMMAND_JOIN"); }
@@ -89,7 +89,7 @@ public final class BingoBridge {
     /** Joins through Bingo's service on the server thread, without dispatching an asynchronous command. */
     public static void join(UUID uuid, String id) {
         requireLobby();
-        if (!Set.of(HUNTERS, PREY).contains(id)) throw new IllegalArgumentException("无效的猎人游戏阵营");
+        if (!Set.of(HUNTERS, PREY).contains(id)) throw new IllegalArgumentException("无效的猎人模式阵营");
         Object handle = call(field(checker, "playerManager"), "getPlayer", uuid);
         if (handle == null) throw new IllegalStateException("玩家不在当前 Bingo 服务器中");
         Object service = teamService();
@@ -125,7 +125,7 @@ public final class BingoBridge {
         if (hunters == 0 || prey == 0) return "猎人和猎物阵营都至少需要一名玩家（猎人：" + hunters + "，猎物：" + prey + "）";
         for (Object t : teams())
             if (!List.of(HUNTERS, PREY).contains(teamId(t)) && !((Collection<?>) call(t, "getPlayers")).isEmpty())
-                return "猎人游戏仅支持红队（猎人）和蓝队（猎物），请重新选择阵营";
+                return "猎人模式仅支持红队（猎人）和蓝队（猎物），请重新选择阵营";
         return null;
     }
     public static String snapshotOptions() {
@@ -236,7 +236,7 @@ public final class BingoBridge {
     public static String validateStart() {
         var runtime = ManhuntRuntime.current();
         if (runtime == null || !runtime.enabled()) return null;
-        if (!preparingRound() || !(boolean) call(state(), "isLobbyMode")) return "请在 Bingo 大厅中开始猎人游戏";
+        if (!preparingRound() || !(boolean) call(state(), "isLobbyMode")) return "请在 Bingo 大厅中开始猎人模式";
         String error = rosterError();
         if (error != null) return error;
         String settingsError = runtime.validateRoleSettings();
@@ -381,12 +381,17 @@ public final class BingoBridge {
         blocked.clear();
         List<Object> entries = list(card, "getEntries");
         Map<Object, Object> objectives = map(card, "getObjectives");
-        for (int i = 0; i < 25; i++) {
+        String faction = role == Role.HUNTER ? HUNTERS : PREY;
+        boolean[] inventory = (boolean) call(call(card, "getOptions"), "isInventoryMode") ? new boolean[ManhuntMatch.SIZE] : null;
+        for (int i = 0; i < ManhuntMatch.SIZE; i++) {
             Object objective = objectives.get(call(entries.get(i), "getObjectiveId"));
-            if ((boolean) call(objective, "hasTeamAchieved", role == Role.HUNTER ? HUNTERS : PREY)) {
+            boolean achieved = (boolean) call(objective, "hasTeamAchieved", faction);
+            if (inventory != null) inventory[i] = achieved;
+            else if (achieved) {
                 if (role == Role.HUNTER) match.hunterCapture(i); else match.preyCapture(i);
             }
         }
+        if (inventory != null) match.syncInventory(role, inventory);
     }
     public static Role role(Object card) {
         if (!available() || cards().size() < 2) return null;
@@ -445,6 +450,7 @@ public final class BingoBridge {
         if (finishingTimeout || !ManhuntSpawns.active() || !available() || !phase().equals("PLAYING")
                 || !reason.getClass().getSimpleName().equals("Timer") || call(state(), "getEndedAt") != null) return false;
         var runtime = ManhuntRuntime.current(); runtime.ensureMatch();
+        if (runtime.settleHardcoreAllOut()) return true;
         runtime.match.timeout(preyHasWon()); runtime.save();
         finishingTimeout = true;
         try {
@@ -466,7 +472,9 @@ public final class BingoBridge {
     }
     public static void finishHardcoreAllOut() {
         var runtime = ManhuntRuntime.current();
-        Object leader = call(singleton("me.jfenn.bingo.common.scoring.ScoreService"), "getLeadingByItems", state(), false);
+        // In a hunt the last prey death always settles the round, even when no hunter is alive.
+        Object leader = runtime.enabled() ? team(HUNTERS)
+                : call(singleton("me.jfenn.bingo.common.scoring.ScoreService"), "getLeadingByItems", state(), false);
         runtime.data.hardcoreAllOutWinner = leader == null ? null : teamId(leader);
         if (leader != null) call(leader, "setState", construct("me.jfenn.bingo.common.team.TeamState$Finished", new Class<?>[]{java.time.Instant.class}, java.time.Instant.now()));
         // Use a native non-forfeit ending; do not award a fake completed card or advance a faction board.
@@ -478,6 +486,7 @@ public final class BingoBridge {
     }
     public static Component hardcoreAllOutMessage() {
         var runtime = ManhuntRuntime.current();
+        if (runtime.enabled()) return Component.translatable("bingo_manhunt.hardcore.all_out.hunters");
         String id = runtime.data.hardcoreAllOutWinner;
         return id == null ? Component.translatable("bingo_manhunt.hardcore.all_out.draw")
                 : Component.translatable("bingo_manhunt.hardcore.all_out.win", teamName(team(id)));

@@ -18,7 +18,7 @@ import me.jfenn.bingo.platform.text.IText;
 public final class NativeLobbyUi {
     public static final float NATIVE_TEXT_SCALE = 0.7f;
     private static final String MENU = "me.jfenn.bingo.common.menu.";
-    enum Access { CONFIGURE, START, JOIN, PREVIEW, ELYTRA, NIGHT_VISION, PVP }
+    enum Access { CONFIGURE, START, JOIN, MODE, PREVIEW, ELYTRA, NIGHT_VISION, PVP }
     private NativeLobbyUi() {}
     public static Object text(Component component) {
         return BingoAccess.construct("me.jfenn.bingo.impl.TextImpl", new Class<?>[]{MutableComponent.class}, component.copy());
@@ -50,7 +50,7 @@ public final class NativeLobbyUi {
             try { click.accept(player); }
             catch (RuntimeException e) {
                 ServerPlayer target = player(player);
-                if (target != null) target.sendSystemMessage(Component.literal("无法修改猎人游戏选项：" + e.getMessage()));
+                if (target != null) target.sendSystemMessage(Component.literal("无法修改猎人模式选项：" + e.getMessage()));
                 ManhuntMod.LOG.error("Manhunt lobby option failed", e);
             }
             return kotlin.Unit.INSTANCE;

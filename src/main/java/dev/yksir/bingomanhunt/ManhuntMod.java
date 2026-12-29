@@ -76,14 +76,14 @@ public final class ManhuntMod implements ModInitializer {
                     runtime.openOptions(c.getSource().getPlayer());
                 }
                 catch (IllegalStateException e) { throw error(e.getMessage()); }
-                c.getSource().sendSuccess(() -> Component.literal("已打开猎人游戏面板"), true); return 1;
+                c.getSource().sendSuccess(() -> Component.literal("已打开猎人模式面板"), true); return 1;
             }));
             for (String mode : List.of("enable", "disable"))
                 root.then(literal(mode).executes(c -> {
                     requireOperator(c.getSource());
                     try { requireRuntime().setEnabled(mode.equals("enable")); }
                     catch (IllegalStateException e) { throw error(e.getMessage()); }
-                    c.getSource().sendSuccess(() -> Component.literal(mode.equals("enable") ? "已启用猎人游戏" : "已关闭猎人游戏，恢复普通 Bingo 设置"), true);
+                    c.getSource().sendSuccess(() -> Component.literal(mode.equals("enable") ? "已启用猎人模式" : "已关闭猎人模式，恢复普通 Bingo 设置"), true);
                     return 1;
                 }));
             var join = literal("join");

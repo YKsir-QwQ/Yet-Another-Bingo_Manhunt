@@ -27,15 +27,16 @@ final class ManhuntRules {
             data.hunterDimension = settings.hunterDimension; data.preyDimension = settings.preyDimension;
             data.hunterItems = new ArrayList<>(settings.hunterItems); data.preyItems = new ArrayList<>(settings.preyItems);
             data.dizzy = settings.dizzy; data.shuffleMinutes = settings.shuffleMinutes;
-            data.preyFreeRespawn = settings.preyFreeRespawn;
             data.hunterRespawnNearPrey = settings.hunterRespawnNearPrey;
             data.teamTeleport = settings.teamTeleport;
             data.hardcore = settings.hardcore;
             data.offlineDeathMinutes = settings.offlineDeathMinutes;
+            data.offlineDefaultsVersion = settings.offlineDefaultsVersion;
             data.teamChest = settings.teamChest; data.teamChestSize = settings.teamChestSize;
             data.preyCards = settings.preyCards;
             data.preyGoal = settings.preyGoal;
             data.sealDefaultsVersion = settings.sealDefaultsVersion;
+            data.fullSealSeconds = settings.fullSealSeconds;
             data.sealSeconds = settings.sealSeconds; data.sealSingle = settings.sealSingle; data.sealLines = settings.sealLines;
             data.compassSlot = settings.compassSlot; data.spawnRange = settings.spawnRange;
             data.hunterCounts = hunterCounts == null ? null : new ArrayList<>(hunterCounts);

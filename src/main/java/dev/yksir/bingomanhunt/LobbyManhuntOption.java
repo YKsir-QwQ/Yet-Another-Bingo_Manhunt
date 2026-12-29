@@ -22,8 +22,7 @@ public final class LobbyManhuntOption {
         var lines = new java.util.ArrayList<Component>();
         lines.add(Component.translatable("bingo_manhunt.mode").withColor(0x55ff55));
         lines.add(Component.translatable("bingo_manhunt.mode.description"));
-        lines.add(Component.translatable(data != null && !data.hardcore && data.preyFreeRespawn
-                ? "bingo_manhunt.mode.respawn_win_hint" : "bingo_manhunt.mode.win_hint"));
+        lines.add(Component.translatable("bingo_manhunt.mode.win_hint"));
         if (data == null || data.sealSingle || data.sealLines)
             lines.add(Component.translatable("bingo_manhunt.mode.seal_hint", data == null ? ManhuntMatch.DEFAULT_SEAL_SECONDS : data.sealSeconds));
         lines.add(Component.translatable("bingo_manhunt.hunter_goal.hint"));

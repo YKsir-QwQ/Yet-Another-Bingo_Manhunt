@@ -5,11 +5,15 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class OfflineDeathClockTest {
-    @Test void fiveMinuteDeadlineExpiresExactlyOnceAndNeverBeforeTheDeadline() {
-        UUID player = UUID.randomUUID(); Map<UUID, Long> ticks = new HashMap<>(Map.of(player, 5998L));
-        assertTrue(OfflineDeathClock.tick(ticks, Set.of(player), Set.of(), Set.of(), 5).isEmpty());
-        assertEquals(Set.of(player), OfflineDeathClock.tick(ticks, Set.of(player), Set.of(), Set.of(), 5));
-        assertTrue(OfflineDeathClock.tick(ticks, Set.of(player), Set.of(), Set.of(), 5).isEmpty());
+    @Test void fifteenMinuteDefaultAndExplicitFiveMinutesExpireExactlyOnce() {
+        assertEquals(18_000, OfflineDeathClock.limit(OfflineDeathClock.DEFAULT_MINUTES));
+        for (int minutes : List.of(OfflineDeathClock.DEFAULT_MINUTES, 5)) {
+            UUID player = UUID.randomUUID();
+            Map<UUID, Long> ticks = new HashMap<>(Map.of(player, minutes * 1200L - 2));
+            assertTrue(OfflineDeathClock.tick(ticks, Set.of(player), Set.of(), Set.of(), minutes).isEmpty());
+            assertEquals(Set.of(player), OfflineDeathClock.tick(ticks, Set.of(player), Set.of(), Set.of(), minutes));
+            assertTrue(OfflineDeathClock.tick(ticks, Set.of(player), Set.of(), Set.of(), minutes).isEmpty());
+        }
     }
     @Test void reconnectResetsGraceAndExcludesNonparticipantsAndEliminatedPlayers() {
         UUID player = UUID.randomUUID(), outsider = UUID.randomUUID(), dead = UUID.randomUUID();

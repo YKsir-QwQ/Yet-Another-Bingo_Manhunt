@@ -19,8 +19,7 @@ public final class ManhuntOpeningText {
                 String role = hunter ? "hunter" : "prey";
                 player.sendTitle((IText) NativeLobbyUi.text(Component.translatable("bingo_manhunt.start." + role + ".title")
                                 .withColor(hunter ? 0xff5555 : 0x5555ff)),
-                        (IText) NativeLobbyUi.text(Component.translatable(hunter && runtime.data.preyFreeRespawn
-                                ? "bingo_manhunt.start.hunter.respawn_subtitle" : "bingo_manhunt.start." + role + ".subtitle")));
+                        (IText) NativeLobbyUi.text(Component.translatable("bingo_manhunt.start." + role + ".subtitle")));
                 return;
             }
         }

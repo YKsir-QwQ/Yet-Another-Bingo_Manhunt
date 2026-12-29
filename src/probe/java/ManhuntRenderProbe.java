@@ -87,6 +87,7 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
             Object team = uninitialized("me.jfenn.bingo.common.team.BingoTeam"); field(team, "id", "bingo_red");
             Object preyTeam = uninitialized("me.jfenn.bingo.common.team.BingoTeam"); field(preyTeam, "id", "bingo_blue");
             Object views = uninitialized("me.jfenn.bingo.common.map.CardViewService");
+            checkCardNames(views, data, team, preyTeam);
             if (!Boolean.TRUE.equals(call(views, "isViewingCard", hunter, preyTeam))) throw new IllegalStateException("Hunter cannot inspect prey card");
             Object messages = uninitialized("me.jfenn.bingo.common.scoring.GameMessageService");
             Object message = uninitialized("me.jfenn.bingo.common.scoring.GameMessage$ItemScored"); field(message, "team", "bingo_red");
@@ -122,6 +123,28 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
             System.out.println("MANHUNT_OPENING_TEXT_OK hunter and prey, starting and countdown release");
             System.out.println("MANHUNT_REAL_PRIVACY_OK cards, preview, notifications, history, sounds, eliminated prey");
         } finally { current.set(null, previous); }
+    }
+    private static void checkCardNames(Object views, Object data, Object hunters, Object prey) throws Exception {
+        Object items = uninitialized("me.jfenn.bingo.common.map.MapItemService");
+        var itemHooks = Arrays.stream(items.getClass().getDeclaredMethods()).filter(m ->
+                m.getName().contains("manhunt$mapTeam") || m.getName().contains("manhunt$mementoTeam")).toList();
+        if (itemHooks.size() != 2) throw new IllegalStateException("Missing map name hooks");
+        Object original = make("me.jfenn.bingo.impl.TextImpl",
+                type("net.minecraft.network.chat.Component").getMethod("literal", String.class).invoke(null, "Original"));
+        for (var hook : itemHooks) hook.setAccessible(true);
+        for (Object team : List.of(hunters, prey)) {
+            String key = team == hunters ? "bingo_manhunt.hunter" : "bingo_manhunt.prey";
+            List<Object> names = new ArrayList<>();
+            for (boolean compact : List.of(false, true)) names.add(call(views, "getMapName", team, compact));
+            for (var hook : itemHooks) names.add(hook.invoke(items, original, team));
+            for (Object name : names) if (!key.equals(call(call(call(name, "getValue"), "getContents"), "getKey")))
+                throw new IllegalStateException("Unexpected faction title " + name);
+        }
+        data.getClass().getField("enabled").set(data, false);
+        for (var hook : itemHooks) if (hook.invoke(items, original, hunters) != original)
+            throw new IllegalStateException("Normal Bingo map title was changed");
+        data.getClass().getField("enabled").set(data, true);
+        System.out.println("MANHUNT_CARD_NAMES_OK HUD, Y screen, map and memento");
     }
     public record SettingsFixture(Object state, Object options) {}
     // Bingo 2 can recreate goals and win conditions without implementing value equality.
@@ -626,14 +649,24 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
         if (expected == null ? option != null : option == null || !expected.equals(call(option, "pendingValue")))
             throw new AssertionError("Expected " + name + " = " + expected + " in " + options.keySet());
     }
+    static void configDefault(Map<String, Object> options, String name, int expected) throws Exception {
+        Object option = options.get(name);
+        if (option == null || !Integer.valueOf(expected).equals(call(call(option, "binding"), "defaultValue")))
+            throw new AssertionError("Expected " + name + " to reset to " + expected);
+    }
     static void configPages() throws Exception {
         Class<?> config = type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig");
         Method category = config.getMethod("category"), role = config.getMethod("roleCategory", String.class);
         setViewJson("null");
-        configOptions(category.invoke(null), "defaults");
+        var defaults = configOptions(category.invoke(null), "defaults");
+        configDefault(defaults, "offline_death_minutes", 15);
+        configDefault(defaults, "full_seal_seconds", 600);
         setViewJson("{\"enabled\":false,\"teamChestSize\":18,\"offlineDeathMinutes\":5}");
         var ordinary = configOptions(category.invoke(null), "current_world");
         configValue(ordinary, "team_chest_size", null);
+        configValue(ordinary, "offline_death_minutes", 5);
+        configDefault(ordinary, "offline_death_minutes", 15);
+        configValue(ordinary, "full_seal_seconds", null);
         for (String name : List.of("team_tp", "team_chest")) {
             if (!Boolean.FALSE.equals(call(call(ordinary.get(name), "binding"), "defaultValue")))
                 throw new AssertionError("Team feature reset must default off: " + name);
@@ -643,8 +676,8 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
                 {"enabled":true,"lobby":true,"mayConfigure":true,"preyGoal":"lines:1",
                  "hunterDifficulty":"easy","preyDifficulty":"easy","hunterCounts":[0,0,0,0,0],"preyCounts":[0,0,0,0,0],
                  "hunterItems":[],"preyItems":[],"preyCards":1,"hunterDimension":"minecraft:the_nether",
-                 "preyDimension":"minecraft:overworld","hunterRespawnNearPrey":true,"preyFreeRespawn":true,
-                 "teamChestSize":18,"sealSeconds":135,"shuffleMinutes":25,"offlineDeathMinutes":5,"compassSlot":9,
+                 "preyDimension":"minecraft:overworld","hunterRespawnNearPrey":true,
+                 "teamChestSize":18,"sealSeconds":135,"fullSealSeconds":421,"shuffleMinutes":25,"offlineDeathMinutes":7,"compassSlot":9,
                  "hardcore":%b,"spawnRange":"%s","teamChest":%b,"dizzy":%b,"sealSingle":%b,"sealLines":%b}
                 """;
         for (int scenario = 0; scenario < 3; scenario++) {
@@ -654,10 +687,14 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
             configValue(world, "team_chest_size", hidden ? null : 18);
             configValue(world, "shuffle_interval", hidden ? null : 25);
             configValue(world, "seal_seconds", hidden ? null : 135);
+            if (!hidden) configDefault(world, "seal_seconds", 600);
+            configValue(world, "full_seal_seconds", 421);
+            configDefault(world, "full_seal_seconds", 600);
+            configValue(world, "offline_death_minutes", 7);
+            configDefault(world, "offline_death_minutes", 15);
             var hunters = configOptions(role.invoke(null, "hunter"), "hunter_config");
             var prey = configOptions(role.invoke(null, "prey"), "prey_config");
             configValue(hunters, "hunter_near_respawn", hidden ? null : true);
-            configValue(prey, "prey_free_respawn", hidden ? null : true);
             configValue(hunters, "spawn_dimension", hidden ? null : "minecraft:the_nether");
             configValue(prey, "spawn_dimension", "minecraft:overworld");
         }

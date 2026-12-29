@@ -20,6 +20,10 @@ public final class ManhuntMatch {
     private final Set<UUID> dead = new HashSet<>();
     private final boolean[] hunterCompleted = new boolean[SIZE];
     private final boolean[] preyCompleted = new boolean[SIZE];
+    // Inventory mode only. Each bit is a position on this board. A one-bit claim is a
+    // tile, a five-bit claim is a line. They follow the objectives through a shuffle.
+    private Set<Integer> inventoryClaims;
+    private static final List<int[]> LINES = lineSlots();
     private final long[] sealedUntil = new long[SIZE];
     private final long[] hunterSealedUntil = new long[SIZE];
     private final Map<UUID, UUID> targets = new HashMap<>();
@@ -27,9 +31,12 @@ public final class ManhuntMatch {
     private Winner winner = Winner.NONE;
     private boolean timedOut;
     private long sealTicks = SEAL_TICKS;
+    private int fullSealSeconds = FULL_BOARD_SEAL_SECONDS;
     private boolean singleSeals = true, lineSeals = true;
-    private boolean preyFreeRespawn;
-    public void configurePreyRespawn(boolean enabled) { preyFreeRespawn = enabled; }
+    public void configureFullSeal(int seconds) {
+        if (seconds < 1 || seconds > 3600) throw new IllegalArgumentException("整盘封印时长必须为 1–3600 秒");
+        fullSealSeconds = seconds;
+    }
     public void configureSeals(int seconds, boolean single, boolean lines) {
         if (seconds < 1 || seconds > 3600) throw new IllegalArgumentException("封印时长必须为 1–3600 秒");
         sealTicks = seconds * 20L; singleSeals = single; lineSeals = lines;
@@ -60,19 +67,20 @@ public final class ManhuntMatch {
         check(slot);
         (role == Role.HUNTER ? hunterCompleted : preyCompleted)[slot] = false;
         (role == Role.PREY ? sealedUntil : hunterSealedUntil)[slot] = 0;
+        if (role == Role.HUNTER && inventoryClaims != null)
+            inventoryClaims.removeIf(mask -> (mask & (1 << slot)) != 0);
     }
     public long ticks() { return ticks; }
     public void tick() {
         if (winner != Winner.NONE) return;
-        var expired = new boolean[SIZE];
-        for (int i = 0; i < SIZE; i++) expired[i] = hunterSealedUntil[i] == ticks + 1;
         ticks++;
-        if (lineSeals) for (int[] line : lineSlots())
-            if (Arrays.stream(line).anyMatch(i -> expired[i]) && Arrays.stream(line).allMatch(i -> effective(Role.HUNTER, i)))
+        // In inventory mode, check expired seals only after Bingo recounts held items.
+        if (lineSeals && inventoryClaims == null) for (int[] line : LINES)
+            if (Arrays.stream(line).anyMatch(i -> hunterSealedUntil[i] == ticks) && Arrays.stream(line).allMatch(i -> effective(Role.HUNTER, i)))
                 for (int i : line) sealedUntil[i] = Math.max(sealedUntil[i], ticks + sealTicks);
     }
     public boolean die(UUID player) {
-        if (preyFreeRespawn || winner != Winner.NONE || !prey.contains(player) || !dead.add(player)) return false;
+        if (winner != Winner.NONE || !prey.contains(player) || !dead.add(player)) return false;
         targets.values().removeIf(player::equals);
         if (dead.containsAll(prey)) winner = Winner.HUNTERS;
         return true;
@@ -100,6 +108,35 @@ public final class ManhuntMatch {
     public boolean completed(Role role, int slot) {
         check(slot); return (role == Role.HUNTER ? hunterCompleted : preyCompleted)[slot];
     }
+    /** Apply a single Bingo inventory check atomically. Swapping two items must not
+     * transiently complete a line. Losing possession does not undo a seal already paid out. */
+    public void syncInventory(Role role, boolean[] achieved) {
+        if (achieved.length != SIZE) throw new IllegalArgumentException("Expected 25 inventory results");
+        if (winner != Winner.NONE) return;
+        if (role == Role.HUNTER && inventoryClaims == null) {
+            inventoryClaims = new HashSet<>();
+            // A save predating claim history may already contain completed objectives.
+            applyInventorySeals(false);
+        }
+        boolean[] completed = role == Role.HUNTER ? hunterCompleted : preyCompleted;
+        for (int i = 0; i < SIZE; i++) if (!sealed(role, i)) completed[i] = achieved[i];
+        if (role == Role.HUNTER) applyInventorySeals(true);
+    }
+    private void applyInventorySeals(boolean issue) {
+        int held = 0;
+        // Legacy saves include completed tasks temporarily disabled by a team teleport.
+        for (int i = 0; i < SIZE; i++) if (hunterCompleted[i] && (!issue || !sealed(Role.HUNTER, i))) {
+            held |= 1 << i;
+            if (singleSeals && inventoryClaims.add(1 << i) && issue)
+                sealedUntil[i] = Math.max(sealedUntil[i], ticks + sealTicks);
+        }
+        if (lineSeals) for (int[] line : LINES) {
+            int mask = 0;
+            for (int i : line) mask |= 1 << i;
+            if ((held & mask) == mask && inventoryClaims.add(mask) && issue)
+                for (int i : line) sealedUntil[i] = Math.max(sealedUntil[i], ticks + sealTicks);
+        }
+    }
     /** Each hunter tile seals once, by index, even when the two cards contain different tasks. */
     public boolean hunterCapture(int slot) {
         check(slot);
@@ -107,7 +144,7 @@ public final class ManhuntMatch {
         hunterCompleted[slot] = true;
         if (singleSeals) sealedUntil[slot] = Math.max(sealedUntil[slot], ticks + sealTicks);
         // A new hunter line seals every matching prey slot, including earlier completed tiles.
-        if (lineSeals) for (int[] line : lineSlots()) {
+        if (lineSeals) for (int[] line : LINES) {
             if (Arrays.stream(line).anyMatch(i -> i == slot) && Arrays.stream(line).allMatch(i -> effective(Role.HUNTER, i)))
                 for (int i : line) sealedUntil[i] = Math.max(sealedUntil[i], ticks + sealTicks);
         }
@@ -115,7 +152,7 @@ public final class ManhuntMatch {
     }
     /** Applied once, when the completed hunter card is recorded. Independent of single/line rules. */
     public void sealPreyBoard() {
-        for (int i = 0; i < SIZE; i++) sealTeamSlot(Role.PREY, i, FULL_BOARD_SEAL_SECONDS);
+        for (int i = 0; i < SIZE; i++) sealTeamSlot(Role.PREY, i, fullSealSeconds);
     }
     public boolean preyCapture(int slot) {
         check(slot);
@@ -131,9 +168,9 @@ public final class ManhuntMatch {
         return count;
     }
     public int lines() {
-        return (int) lineSlots().stream().filter(line -> Arrays.stream(line).allMatch(this::effective)).count();
+        return (int) LINES.stream().filter(line -> Arrays.stream(line).allMatch(this::effective)).count();
     }
-    public int hunterLines() { return (int) lineSlots().stream().filter(line -> Arrays.stream(line).allMatch(i -> effective(Role.HUNTER, i))).count(); }
+    public int hunterLines() { return (int) LINES.stream().filter(line -> Arrays.stream(line).allMatch(i -> effective(Role.HUNTER, i))).count(); }
     /** newToOld[i] identifies the objective moved into slot i. Seals belong to prey objectives. */
     public void permute(int[] hunterNewToOld, int[] preyNewToOld) {
         validatePermutation(hunterNewToOld); validatePermutation(preyNewToOld);
@@ -146,8 +183,19 @@ public final class ManhuntMatch {
             sealedUntil[i] = oldSeals[preyNewToOld[i]];
             hunterSealedUntil[i] = oldHunterSeals[hunterNewToOld[i]];
         }
+        if (inventoryClaims != null) {
+            var moved = new HashSet<Integer>();
+            for (int mask : inventoryClaims) {
+                int next = 0;
+                for (int i = 0; i < SIZE; i++) if ((mask & (1 << hunterNewToOld[i])) != 0) next |= 1 << i;
+                moved.add(next);
+            }
+            inventoryClaims = moved;
+            applyInventorySeals(true);
+            return;
+        }
         // A line formed by the new positions has the same sealing effect as a captured line.
-        if (lineSeals) for (int[] line : lineSlots())
+        if (lineSeals) for (int[] line : LINES)
             if (Arrays.stream(line).allMatch(i -> effective(Role.HUNTER, i))
                     && Arrays.stream(line).anyMatch(i -> !oldHunters[i] || ticks < oldHunterSeals[i]))
                 for (int i : line) sealedUntil[i] = Math.max(sealedUntil[i], ticks + sealTicks);
@@ -183,10 +231,12 @@ public final class ManhuntMatch {
         if (winner == Winner.NONE && lines() >= requiredLines) winner = Winner.PREY;
     }
     public record Snapshot(long ticks, Set<UUID> dead, boolean[] hunters, boolean[] prey,
-                           long[] sealedUntil, Map<UUID, UUID> targets, Winner winner, boolean timedOut, long[] hunterSealedUntil) {}
+                           long[] sealedUntil, Map<UUID, UUID> targets, Winner winner, boolean timedOut,
+                           long[] hunterSealedUntil, Set<Integer> inventoryClaims) {}
     public Snapshot snapshot() {
         return new Snapshot(ticks, Set.copyOf(dead), hunterCompleted.clone(), preyCompleted.clone(),
-                sealedUntil.clone(), Map.copyOf(targets), winner, timedOut, hunterSealedUntil.clone());
+                sealedUntil.clone(), Map.copyOf(targets), winner, timedOut, hunterSealedUntil.clone(),
+                inventoryClaims == null ? null : Set.copyOf(inventoryClaims));
     }
     public void restore(Snapshot saved) {
         if (saved.ticks < 0 || saved.hunters.length != SIZE || saved.prey.length != SIZE || saved.sealedUntil.length != SIZE
@@ -194,6 +244,7 @@ public final class ManhuntMatch {
         ticks = saved.ticks; dead.clear(); dead.addAll(saved.dead);
         System.arraycopy(saved.hunters, 0, hunterCompleted, 0, SIZE);
         System.arraycopy(saved.prey, 0, preyCompleted, 0, SIZE);
+        inventoryClaims = saved.inventoryClaims == null ? null : new HashSet<>(saved.inventoryClaims);
         System.arraycopy(saved.sealedUntil, 0, sealedUntil, 0, SIZE);
         Arrays.fill(hunterSealedUntil, 0);
         if (saved.hunterSealedUntil != null) {

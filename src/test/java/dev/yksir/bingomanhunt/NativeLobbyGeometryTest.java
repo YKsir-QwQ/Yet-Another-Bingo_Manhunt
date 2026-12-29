@@ -141,9 +141,8 @@ final class NativeLobbyGeometryTest {
         assertEquals("bingo_manhunt.lobby.respawn", labelKey(page, -2.65, -2.83));
         assertEquals("bingo_manhunt.lobby.one_life", labelKey(page, 2.65, -2.83));
         var settings = ManhuntRuntime.current().data;
-        settings.preyFreeRespawn = true;
         settings.hunterRespawnNearPrey = true;
-        assertEquals("bingo_manhunt.lobby.respawn", labelKey(page, 2.65, -2.83));
+        assertEquals("bingo_manhunt.lobby.one_life", labelKey(page, 2.65, -2.83));
         assertEquals("bingo_manhunt.hunter_near_respawn", labelKey(page, -2.65, -2.83));
         settings.hardcore = true;
         for (double x : new double[]{-2.65, 2.65})
@@ -207,7 +206,9 @@ final class NativeLobbyGeometryTest {
         assertEquals("bingo_manhunt.lobby.full_card", labelKey(hunters, 0, -.98));
         assertEquals("bingo_manhunt.lobby.next_card", labelKey(hunters, 0, -1.32));
         assertEquals("bingo_manhunt.lobby.full_seal", labelKey(hunters, 0, -2.03));
-        assertEquals("bingo_manhunt.lobby.full_duration", labelKey(hunters, 0, -2.37));
+        assertEquals("bingo_manhunt.lobby.minutes", labelKey(hunters, 0, -2.37));
+        ManhuntRuntime.current().data.fullSealSeconds = 421;
+        assertEquals("bingo_manhunt.lobby.seconds", labelKey(hunters, 0, -2.37));
         var prey = page();
         LobbyNativePages.cardRules(prey, new Vector3d(), false);
         assertEquals(5, buttons(prey));
@@ -226,16 +227,27 @@ final class NativeLobbyGeometryTest {
         assertTrue(hints.contains(full));
         assertTrue(hints.contains(optional));
     }
+    @Test void bothLobbyDurationsCyclePresetsWithoutRoundingCustomSettings() {
+        int seconds = 600;
+        for (int expected : new int[]{900, 1200, 300, 600}) {
+            seconds = LobbyNativePages.MatchOptions.nextDuration(seconds);
+            assertEquals(expected, seconds);
+        }
+        assertEquals(600, LobbyNativePages.MatchOptions.nextDuration(421));
+        assertEquals(300, LobbyNativePages.MatchOptions.nextDuration(1755));
+        assertEquals(Component.translatable("bingo_manhunt.lobby.seconds", 421), ManhuntUiText.duration(421));
+        assertEquals(Component.translatable("bingo_manhunt.lobby.minutes", 10), ManhuntUiText.duration(600));
+    }
     @Test void conditionalSettingsRemoveHiddenInteractionEntities() throws Exception {
         var center = new Vector3d();
         for (boolean enabled : List.of(true, false)) {
             var rules = page();
             LobbyNativePages.MatchOptions.rules(rules, center, enabled);
-            assertEquals(enabled ? 6 : 4, buttons(rules));
+            assertEquals(enabled ? 4 : 3, buttons(rules));
             for (boolean hunter : List.of(true, false)) {
                 var life = page();
                 LobbyNativePages.lives(life, center, hunter, enabled);
-                assertEquals(enabled ? 0 : 1, buttons(life));
+                assertEquals(enabled || !hunter ? 0 : 1, buttons(life));
             }
             var spawn = page();
             LobbyNativePages.spawn(spawn, center, "hunter", enabled);
@@ -249,11 +261,15 @@ final class NativeLobbyGeometryTest {
             var ordinary = page();
             LobbyFeatures.extras(ordinary, new Vector3d(), 2, hook);
             checkRows(ordinary, installed ? 5 : 4);
-            var hunt = page();
-            LobbyFeatures.tools(hunt, new Vector3d(3.1, 0, 0), hook);
-            LobbyFeatures.world(hunt, new Vector3d(.4, 0, 0), optionsService());
-            LobbyNativePages.MatchOptions.rules(hunt, new Vector3d(-2.3, 0, 0), true);
-            checkRows(hunt, installed ? 16 : 15);
+            for (boolean enabled : List.of(true, false)) {
+                var hunt = page();
+                NativeLobbyUi.back(hunt, new Vector3d(), p -> {});
+                LobbyFeatures.special(hunt, new Vector3d(-2.65, 0, 0));
+                LobbyNativePages.MatchOptions.rules(hunt, new Vector3d(-.6, 0, 0), enabled);
+                LobbyFeatures.world(hunt, new Vector3d(1.45, 0, 0), optionsService());
+                LobbyFeatures.tools(hunt, new Vector3d(3.5, 0, 0), hook);
+                checkRows(hunt, 18 + (enabled ? 1 : 0) + (installed ? 1 : 0));
+            }
         }
     }
     private static void checkRows(Object page, int count) throws Exception {

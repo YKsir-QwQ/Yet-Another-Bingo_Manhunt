@@ -26,6 +26,7 @@
     "EliminationMixin",
     "ObserverRespawnMixin",
     "CardViewPrivacyMixin",
+    "MapItemNameMixin",
     "GameMessagePrivacyMixin",
     "ScoreNotificationPrivacyMixin",
     "ManhuntScoreboardMixin",

@@ -1,10 +1,22 @@
 package dev.yksir.bingomanhunt;
 
 import java.util.UUID;
+import me.jfenn.bingo.common.team.BingoTeam;
+import me.jfenn.bingo.platform.text.IText;
+import net.minecraft.network.chat.Component;
 
 /** Applied before Bingo creates history and card packets. */
 public final class BingoPrivacy {
     private BingoPrivacy() {}
+    /** Only card labels change. Keep native team IDs, roster names and scoreboard colours. */
+    public static IText cardName(BingoTeam team, IText original) {
+        if (team == null || !ManhuntSpawns.active()) return original;
+        return switch (team.getId()) {
+            case BingoBridge.HUNTERS -> (IText) NativeLobbyUi.text(Component.translatable("bingo_manhunt.hunter"));
+            case BingoBridge.PREY -> (IText) NativeLobbyUi.text(Component.translatable("bingo_manhunt.prey"));
+            default -> original;
+        };
+    }
     public static boolean prey(UUID player) {
         var runtime = ManhuntRuntime.current();
         return runtime != null && runtime.enabled() && (

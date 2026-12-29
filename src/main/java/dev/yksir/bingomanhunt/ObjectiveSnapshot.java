@@ -20,7 +20,7 @@ final class ObjectiveSnapshot {
     private final String team;
     private final Set<UUID> players;
     private final Map<String, Map<Object, Object>> values = new HashMap<>();
-    private final Set<Object> once = new HashSet<>();
+    private final Set<Object> once, seen;
 
     ObjectiveSnapshot(Object objective, String team) {
         this.team = team;
@@ -32,22 +32,32 @@ final class ObjectiveSnapshot {
             });
             values.put(getter, selected);
         }
-        for (Object key : onceAchieved(objective)) if (matchesTeam(key)) once.add(key);
+        once = snapshotTeams(objective, "getTeamsOnceAchieved");
+        // Hidden objectives are revealed on partial progress, before scoring.
+        seen = snapshotTeams(objective, "getTeamsSeen");
     }
     private boolean matchesTeam(Object key) { return team == null || team.equals(teamKeyId(key)); }
     private boolean matches(String getter, Object key) {
         return team == null || (getter.startsWith("getPlayers") ? players.contains(key) : matchesTeam(key));
     }
+    private Set<Object> snapshotTeams(Object objective, String getter) {
+        var selected = new HashSet<Object>();
+        for (Object key : (Set<?>) call(objective, getter)) if (matchesTeam(key)) selected.add(key);
+        return selected;
+    }
     @SuppressWarnings("unchecked")
-    private static Set<Object> onceAchieved(Object objective) { return (Set<Object>) call(objective, "getTeamsOnceAchieved"); }
+    private void restoreTeams(Object objective, String getter, Set<Object> selected) {
+        var current = (Set<Object>) call(objective, getter);
+        current.removeIf(this::matchesTeam);
+        current.addAll(selected);
+    }
     void restore(Object objective) {
         values.forEach((getter, old) -> {
             var current = map(objective, getter);
             current.keySet().removeIf(key -> matches(getter, key));
             current.putAll(old);
         });
-        var current = onceAchieved(objective);
-        current.removeIf(this::matchesTeam);
-        current.addAll(once);
+        restoreTeams(objective, "getTeamsOnceAchieved", once);
+        restoreTeams(objective, "getTeamsSeen", seen);
     }
 }

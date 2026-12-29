@@ -2,6 +2,7 @@ package dev.yksir.bingomanhunt;
 
 import com.google.gson.*;
 import dev.yksir.bingomanhunt.core.ManhuntMatch;
+import dev.yksir.bingomanhunt.core.OfflineDeathClock;
 import java.io.*;
 import java.nio.file.*;
 import java.util.List;
@@ -13,17 +14,18 @@ public final class ManhuntDefaults {
     public static final class Settings {
         public String hunterDifficulty = "easy", preyDifficulty = "easy";
         public boolean dizzy;
-        public boolean preyFreeRespawn;
         public boolean hunterRespawnNearPrey;
         public boolean teamTeleport;
         public boolean hardcore;
-        public int offlineDeathMinutes = 5;
+        public int offlineDeathMinutes = OfflineDeathClock.DEFAULT_MINUTES;
+        public int offlineDefaultsVersion;
         public boolean teamChest;
         public int teamChestSize = 9;
         public int preyCards = 1;
         public String preyGoal = ManhuntGoals.PREY;
         public int shuffleMinutes = 10;
         public int sealSeconds = ManhuntMatch.DEFAULT_SEAL_SECONDS, compassSlot = 9;
+        public int fullSealSeconds = ManhuntMatch.FULL_BOARD_SEAL_SECONDS;
         public boolean sealSingle = true, sealLines = true;
         public String spawnRange = "200_400";
         public String hunterDimension = "minecraft:overworld", preyDimension = "minecraft:overworld";
@@ -31,6 +33,9 @@ public final class ManhuntDefaults {
         public int loadoutDefaultsVersion;
         public int sealDefaultsVersion;
         void upgradeDefaultLoadout() {
+            offlineDeathMinutes = OfflineDeathClock.savedMinutes(offlineDeathMinutes, offlineDefaultsVersion < 1);
+            offlineDefaultsVersion = 1;
+            if (fullSealSeconds < 1 || fullSealSeconds > 3600) fullSealSeconds = ManhuntMatch.FULL_BOARD_SEAL_SECONDS;
             if (sealDefaultsVersion < 1) {
                 if (sealSeconds == 300) sealSeconds = ManhuntMatch.DEFAULT_SEAL_SECONDS;
                 sealDefaultsVersion = 1;

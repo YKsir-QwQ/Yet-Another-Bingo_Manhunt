@@ -5,6 +5,7 @@ import dev.isxander.yacl3.api.controller.*;
 import com.google.gson.Gson;
 import dev.yksir.bingomanhunt.*;
 import dev.yksir.bingomanhunt.core.ManhuntMatch;
+import dev.yksir.bingomanhunt.core.OfflineDeathClock;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.loader.api.FabricLoader;
@@ -50,7 +51,7 @@ public final class ManhuntYaclConfig {
                 .controller(BooleanControllerBuilder::create).available(canConfigure()).build(), ManhuntYaclConfig::canConfigure));
         current.option(toggle("team_tp", false, () -> view() != null && view().teamTeleport(), value -> ManhuntClient.configure("teamTeleport", value.toString()), ManhuntYaclConfig::canConfigure));
         current.option(toggle("hardcore", false, () -> view() != null && view().hardcore(), value -> ManhuntClient.configure("hardcore", value.toString()), ManhuntYaclConfig::canConfigure));
-        current.option(integer("offline_death_minutes", 5, () -> view() == null ? 5 : view().offlineDeathMinutes(),
+        current.option(integer("offline_death_minutes", OfflineDeathClock.DEFAULT_MINUTES, () -> view() == null ? OfflineDeathClock.DEFAULT_MINUTES : view().offlineDeathMinutes(),
                 value -> ManhuntClient.configure("offlineDeathMinutes", value.toString()), 1440, ManhuntYaclConfig::canConfigure));
         current.option(toggle("team_chest", false, () -> view() != null && view().teamChest(), value -> ManhuntClient.configure("teamChest", value.toString()), ManhuntYaclConfig::canConfigure));
         if (view().teamChest()) {
@@ -76,6 +77,9 @@ public final class ManhuntYaclConfig {
         if (view().sealSingle() || view().sealLines())
             hunt.option(integer("seal_seconds", ManhuntMatch.DEFAULT_SEAL_SECONDS, () -> view() == null ? ManhuntMatch.DEFAULT_SEAL_SECONDS : view().sealSeconds(),
                     value -> ManhuntClient.configure("sealSeconds", value.toString()), 3600, ManhuntYaclConfig::canEdit));
+        hunt.option(integer("full_seal_seconds", ManhuntMatch.FULL_BOARD_SEAL_SECONDS,
+                () -> view() == null ? ManhuntMatch.FULL_BOARD_SEAL_SECONDS : view().fullSealSeconds(),
+                value -> ManhuntClient.configure("fullSealSeconds", value.toString()), 3600, ManhuntYaclConfig::canEdit));
         hunt.option(integer("compass_slot", 9, () -> view() == null ? 9 : view().compassSlot(), value -> ManhuntClient.configure("compassSlot", value.toString()), 9, ManhuntYaclConfig::canEdit));
         hunt.option(spawnRange(() -> view() == null ? "200_400" : view().spawnRange(), value -> ManhuntClient.configure("spawnRange", value), ManhuntYaclConfig::canEdit));
         return hunt.build();
@@ -83,6 +87,8 @@ public final class ManhuntYaclConfig {
     private static OptionGroup defaults() {
         var rules = ManhuntDefaults.get();
         var group = OptionGroup.createBuilder().name(text("defaults")).collapsed(false).description(OptionDescription.of(text("defaults_hint")));
+        group.option(integer("offline_death_minutes", OfflineDeathClock.DEFAULT_MINUTES, () -> rules.offlineDeathMinutes,
+                value -> { rules.offlineDeathMinutes = value; ManhuntDefaults.save(); }, 1440, () -> true));
         group.option(Option.<Boolean>createBuilder().name(ManhuntUiText.dizzyLabel())
                 .description(OptionDescription.of(text("dizzy.hint")))
                 .binding(false, () -> rules.dizzy, value -> { rules.dizzy = value; ManhuntDefaults.save(); })
@@ -93,6 +99,8 @@ public final class ManhuntYaclConfig {
         group.option(toggle("seal_lines", () -> rules.sealLines, value -> { rules.sealLines = value; ManhuntDefaults.save(); }, () -> true));
         if (rules.sealSingle || rules.sealLines)
             group.option(integer("seal_seconds", ManhuntMatch.DEFAULT_SEAL_SECONDS, () -> rules.sealSeconds, value -> { rules.sealSeconds = value; ManhuntDefaults.save(); }, 3600, () -> true));
+        group.option(integer("full_seal_seconds", ManhuntMatch.FULL_BOARD_SEAL_SECONDS, () -> rules.fullSealSeconds,
+                value -> { rules.fullSealSeconds = value; ManhuntDefaults.save(); }, 3600, () -> true));
         group.option(integer("compass_slot", 9, () -> rules.compassSlot, value -> { rules.compassSlot = value; ManhuntDefaults.save(); }, 9, () -> true));
         group.option(spawnRange(() -> rules.spawnRange, value -> { rules.spawnRange = value; ManhuntDefaults.save(); }, () -> true));
         return group.build();
@@ -131,11 +139,11 @@ public final class ManhuntYaclConfig {
                             value -> ManhuntClient.configure("preyCards", value.toString()))
                     .controller(option -> IntegerFieldControllerBuilder.create(option).min(1).max(Integer.MAX_VALUE))
                     .available(canEdit()).build(), ManhuntYaclConfig::canEdit));
+        } else if (view() == null || !view().hardcore()) {
+            current.option(toggle("hunter_near_respawn", false,
+                    () -> view() != null && view().hunterRespawnNearPrey(),
+                    value -> ManhuntClient.configure("hunterRespawnNearPrey", value.toString()), ManhuntYaclConfig::canEdit));
         }
-        if (view() == null || !view().hardcore())
-            current.option(toggle(hunter ? "hunter_near_respawn" : "prey_free_respawn", false,
-                    () -> view() != null && (hunter ? view().hunterRespawnNearPrey() : view().preyFreeRespawn()),
-                    value -> ManhuntClient.configure(hunter ? "hunterRespawnNearPrey" : "preyFreeRespawn", value.toString()), ManhuntYaclConfig::canEdit));
         current.option(track(Option.<String>createBuilder().name(text(role + "_difficulty"))
                 .description(OptionDescription.of(text("difficulty_hint")))
                 .binding("easy", () -> view() == null ? "easy" : hunter ? view().hunterDifficulty() : view().preyDifficulty(), value -> ManhuntClient.configure(role, value))

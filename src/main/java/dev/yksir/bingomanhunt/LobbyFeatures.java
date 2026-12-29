@@ -14,7 +14,7 @@ import static dev.yksir.bingomanhunt.NativeLobbyUi.Access.*;
 /** Independent columns of the hunt settings, plus the add-on area of the ordinary features page. */
 public final class LobbyFeatures {
     private LobbyFeatures() {}
-    static final double HEIGHT = .3, WIDTH = 2.5;
+    static final double HEIGHT = .3, WIDTH = 1.95;
     static Vector3d row(Vector3d origin, int index, int rows) {
         // All columns start beneath their titles and finish flush with the back button.
         return new Vector3d(origin).add(0, -.9 - index * 1.7 / (rows - 1), 0);
@@ -75,6 +75,22 @@ public final class LobbyFeatures {
         locator(page, row(origin, 2, rows), WIDTH);
         if (open != null) observerButton(page, row(origin, 3, rows), WIDTH, open);
     }
+    static void special(Object page, Vector3d origin) {
+        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -.5, 0), WIDTH, text("lobby.special"));
+        int i = 0;
+        for (var mode : HuntCardMode.values()) {
+            NativeLobbyUi.textOnlyButton(page, row(origin, i++, 5), WIDTH, HEIGHT,
+                    () -> Component.translatable(mode.label.getKey()), mode::enabled, player -> mode.toggle(),
+                    () -> List.of(Component.translatable(mode.label.getKey()).withColor(0x55ff55),
+                            Component.translatable(mode.hint.getKey())), .55f, MODE);
+        }
+        NativeLobbyUi.textOnlyButton(page, row(origin, 3, 5), WIDTH, HEIGHT, ManhuntUiText::dizzyLabel,
+                () -> ManhuntRuntime.current().data.dizzy, player -> ManhuntRuntime.current().configure(
+                        java.util.Map.of("dizzy", Boolean.toString(!ManhuntRuntime.current().data.dizzy))),
+                () -> hint("dizzy"), .55f);
+        toggle(page, row(origin, 4, 5), WIDTH, HEIGHT, "hardcore", "hardcore",
+                () -> ManhuntRuntime.current().data.hardcore, .55f);
+    }
     /** Only native switches that affect play with two independent faction boards. */
     static void world(Object page, Vector3d origin, OptionsService options) {
         NativeLobbyUi.title(page, new Vector3d(origin).add(0, -.5, 0), WIDTH, text("lobby.world"));
@@ -86,9 +102,9 @@ public final class LobbyFeatures {
                 options::isElytra, options::toggleElytra, ELYTRA);
         feature(page, row(origin, 3, 5), WIDTH, StringKey.OptionsUnlockRecipes, StringKey.OptionsUnlockRecipesTooltip,
                 options::isUnlockRecipes, options::toggleUnlockRecipes, CONFIGURE);
-        feature(page, row(origin, 4, 5).add(-.65, 0, 0), 1.2, StringKey.OptionsNightVisShort, StringKey.OptionsNightVisTooltip,
+        feature(page, row(origin, 4, 5).add(-.5125, 0, 0), .925, StringKey.OptionsNightVisShort, StringKey.OptionsNightVisTooltip,
                 options::isNightVision, options::toggleNightVision, NIGHT_VISION);
-        feature(page, row(origin, 4, 5).add(.65, 0, 0), 1.2, StringKey.OptionsAllowPvpShort, StringKey.OptionsAllowPvpTooltip,
+        feature(page, row(origin, 4, 5).add(.5125, 0, 0), .925, StringKey.OptionsAllowPvpShort, StringKey.OptionsAllowPvpTooltip,
                 options::isPvpEnabled, options::togglePvp, PVP);
     }
     private static void feature(Object page, Vector3d pos, double width, StringKey key, StringKey tooltip,
@@ -96,6 +112,6 @@ public final class LobbyFeatures {
         NativeLobbyUi.textOnlyButton(page, pos, width, HEIGHT, () -> Component.translatable(key.getKey()), selected,
                 player -> change.accept(!selected.getAsBoolean()),
                 () -> List.of(Component.translatable(key.getKey()).withColor(0x55ff55),
-                        Component.translatable(tooltip == null ? "gamerule.minecraft.keep_inventory" : tooltip.getKey())), .55f, access);
+                        Component.translatable(tooltip == null ? "gamerule.minecraft.keep_inventory" : tooltip.getKey())), width < 1 ? .44f : .52f, access);
     }
 }

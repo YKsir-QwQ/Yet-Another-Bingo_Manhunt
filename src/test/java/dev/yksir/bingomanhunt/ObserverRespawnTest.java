@@ -65,11 +65,9 @@ final class ObserverRespawnTest {
         assertEquals(ACTIVE, ManhuntRespawn.respawnStatus(runtime, hunter));
     }
 
-    @Test void respawnablePlayersNeverBecomeObservers() {
-        runtime.match.configurePreyRespawn(true);
-        assertFalse(runtime.registerDeath(prey));
+    @Test void huntersCanRespawnNormallyOutsideHardcore() {
         assertFalse(runtime.registerDeath(hunter));
-        assertEquals(ACTIVE, ManhuntRespawn.respawnStatus(runtime, prey));
+        assertEquals(ManhuntMatch.Winner.NONE, runtime.match.winner());
         assertEquals(ACTIVE, ManhuntRespawn.respawnStatus(runtime, hunter));
     }
 }

@@ -39,7 +39,7 @@ public final class ManhuntMatchTest {
         test("hunter row refreshes seals of all its cells", () -> { var m = match(); for (int i = 0; i < 4; i++) m.hunterCapture(i); advance(m, 11999); m.hunterCapture(4); for (int i = 0; i < 5; i++) check(m.remainingTicks(i) == 12000, "line seal refresh"); check(!m.sealed(5), "outside line"); });
         test("hunter column seals matching prey column", () -> { var m = match(); for (int i : new int[]{1,6,11,16}) m.hunterCapture(i); advance(m, 12000); m.hunterCapture(21); for (int i : new int[]{1,6,11,16,21}) check(m.sealed(i), "column"); });
         test("hunter diagonals refresh overlapping center", () -> { var m = match(); for (int i : new int[]{0,6,18,24,4,8,16,20}) m.hunterCapture(i); advance(m, 12000); m.hunterCapture(12); check(m.hunterLines() == 2, "two new lines"); for (int i : new int[]{0,6,12,18,24,4,8,16,20}) check(m.remainingTicks(i) == 12000, "diagonal seal"); });
-        test("full board seal has a fixed duration and respects longer seals", () -> {
+        test("full board seal defaults to ten minutes and respects longer seals", () -> {
             var m = match(); m.configureSeals(15, false, false);
             m.preyCapture(1); m.sealTeamSlot(Role.PREY, 0, 900); m.sealPreyBoard();
             var resumed = match(); resumed.restore(m.snapshot()); advance(resumed, 11999);
@@ -47,6 +47,17 @@ public final class ManhuntMatchTest {
             check(!resumed.effective(1) && !resumed.preyCapture(2), "blocked");
             resumed.tick();
             check(resumed.effective(1) && resumed.preyCapture(2) && resumed.remainingTicks(0) == 6000, "progress and longer seal");
+        });
+        test("custom full-board seals are independent of single and line switches", () -> {
+            for (int seconds : new int[]{1, 300, 421, 600, 900, 1200, 3600}) {
+                var m = match(); m.configureSeals(42, false, false); m.configureFullSeal(seconds);
+                m.sealPreyBoard();
+                for (int i = 0; i < SIZE; i++) check(m.remainingTicks(i) == seconds * 20L, "wrong full seal duration");
+            }
+            for (int bad : new int[]{0, 3601}) {
+                try { match().configureFullSeal(bad); throw new AssertionError("out of range"); }
+                catch (IllegalArgumentException expected) {}
+            }
         });
         test("same hunter capture cannot refresh indefinitely", () -> { var m = match(); m.hunterCapture(0); advance(m, 20); check(!m.hunterCapture(0) && m.remainingTicks(0) == 11980, "one event per tile"); });
         test("sealed row cannot win until expiry", () -> { var m = match(); for (int i = 0; i < 5; i++) m.preyCapture(i); m.hunterCapture(2); m.checkBingo(1); check(m.winner() == Winner.NONE, "premature win"); advance(m, 12000); m.checkBingo(1); check(m.winner() == Winner.PREY, "old line reactivates"); });

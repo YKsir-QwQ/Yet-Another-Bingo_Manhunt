@@ -8,16 +8,15 @@ import static dev.yksir.bingomanhunt.core.ManhuntMatch.*;
 final class TeamActionsTest {
     final UUID h1 = UUID.randomUUID(), h2 = UUID.randomUUID(), p1 = UUID.randomUUID(), p2 = UUID.randomUUID();
     ManhuntMatch match() { return new ManhuntMatch(Set.of(h1, h2), Set.of(p1, p2)); }
-    @Test void freeRespawnKeepsPreyInGameAndHuntersCanWinOnlyAtTimeout() {
-        var match = match(); match.configurePreyRespawn(true); match.select(h1, p1);
-        for (int i = 0; i < 3; i++) { assertFalse(match.die(p1)); assertFalse(match.die(p2)); }
-        assertEquals(Set.of(p1, p2), match.livingPrey()); assertTrue(match.eliminated().isEmpty());
-        assertEquals(p1, match.target(h1)); assertEquals(Winner.NONE, match.winner());
-        match.timeout(false); assertEquals(Winner.HUNTERS, match.winner()); assertTrue(match.timedOut());
-        var normal = match(); normal.die(p1); normal.die(p2); assertEquals(Winner.HUNTERS, normal.winner());
+    @Test void preyDeathEliminatesOnceAndClearsTheHunterTarget() {
+        var match = match(); match.select(h1, p1);
+        assertTrue(match.die(p1)); assertFalse(match.die(p1));
+        assertNull(match.target(h1));
+        assertEquals(Set.of(p2), match.livingPrey());
+        assertTrue(match.die(p2)); assertEquals(Winner.HUNTERS, match.winner());
     }
-    @Test void freeRespawnStillAllowsPreyBingoVictory() {
-        var match = match(); match.configurePreyRespawn(true); match.die(p1);
+    @Test void survivingPreyCanStillWinByBingo() {
+        var match = match(); match.die(p1);
         for (int i = 0; i < 5; i++) match.preyCapture(i);
         match.checkBingo(1); assertEquals(Winner.PREY, match.winner());
     }

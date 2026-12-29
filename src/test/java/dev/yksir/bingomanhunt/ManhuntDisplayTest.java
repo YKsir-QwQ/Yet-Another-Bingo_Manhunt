@@ -35,8 +35,9 @@ final class ManhuntDisplayTest {
     }
     @Test void optionalRulesAreOffAndDefaultSealsLastTenMinutes() {
         var saved = new ManhuntRuntime.Saved();
-        assertFalse(saved.preyFreeRespawn); assertFalse(saved.hunterRespawnNearPrey); assertFalse(saved.teamTeleport); assertFalse(saved.teamChest);
+        assertFalse(saved.hunterRespawnNearPrey); assertFalse(saved.teamTeleport); assertFalse(saved.teamChest);
         assertEquals(9, saved.teamChestSize); assertEquals(1, saved.preyCards); assertEquals(600, saved.sealSeconds);
+        assertEquals(600, saved.fullSealSeconds); assertEquals(15, saved.offlineDeathMinutes);
         assertFalse(saved.hardcore);
         assertEquals("items:25", ManhuntGoals.HUNTER); assertEquals("lines:1", saved.preyGoal);
     }
@@ -53,6 +54,35 @@ final class ManhuntDisplayTest {
         var custom = new ManhuntRuntime.Saved();
         custom.sealSeconds = 135; custom.upgradeDefaultLoadout();
         assertEquals(135, custom.sealSeconds);
+    }
+    @Test void oldTimeoutIsMigratedOnceWithoutChangingEitherSealOrLaterChoices() {
+        var world = new ManhuntRuntime.Saved();
+        var settings = new ManhuntDefaults.Settings();
+        world.loadoutDefaultsVersion = settings.loadoutDefaultsVersion = 3;
+        world.sealDefaultsVersion = settings.sealDefaultsVersion = 1;
+        world.offlineDeathMinutes = settings.offlineDeathMinutes = 5;
+        world.sealSeconds = settings.sealSeconds = 300;
+        world.fullSealSeconds = settings.fullSealSeconds = 135;
+        world.upgradeDefaultLoadout(); settings.upgradeDefaultLoadout();
+        assertEquals(15, world.offlineDeathMinutes); assertEquals(15, settings.offlineDeathMinutes);
+        assertEquals(300, world.sealSeconds); assertEquals(300, settings.sealSeconds);
+        assertEquals(135, world.fullSealSeconds); assertEquals(135, settings.fullSealSeconds);
+        world.offlineDeathMinutes = settings.offlineDeathMinutes = 5;
+        world.upgradeDefaultLoadout(); settings.upgradeDefaultLoadout();
+        assertEquals(5, world.offlineDeathMinutes); assertEquals(5, settings.offlineDeathMinutes);
+        var custom = new ManhuntRuntime.Saved();
+        custom.offlineDeathMinutes = 7;
+        custom.upgradeDefaultLoadout();
+        assertEquals(7, custom.offlineDeathMinutes);
+    }
+    @Test void outOfRangeStoredTimeoutAndFullSealUseTheirOwnDefaults() {
+        var world = new ManhuntRuntime.Saved();
+        var settings = new ManhuntDefaults.Settings();
+        world.offlineDeathMinutes = 0; settings.offlineDeathMinutes = 1441;
+        world.fullSealSeconds = 3601; settings.fullSealSeconds = 0;
+        world.upgradeDefaultLoadout(); settings.upgradeDefaultLoadout();
+        assertEquals(15, world.offlineDeathMinutes); assertEquals(15, settings.offlineDeathMinutes);
+        assertEquals(600, world.fullSealSeconds); assertEquals(600, settings.fullSealSeconds);
     }
     @Test void hardcoreColorsOnlyTheModeValueRedInBothModes() {
         for (boolean manhunt : List.of(false, true)) {

@@ -4,7 +4,12 @@ import java.util.*;
 
 /** Advances only while the match runs. Pauses, lobbies and server shutdown do not consume grace time. */
 public final class OfflineDeathClock {
+    public static final int DEFAULT_MINUTES = 15;
     private OfflineDeathClock() {}
+    public static int savedMinutes(int minutes, boolean legacy) {
+        if (minutes < 1 || minutes > 1440 || (legacy && minutes == 5)) return DEFAULT_MINUTES;
+        return minutes;
+    }
     public static long limit(int minutes) {
         if (minutes < 1 || minutes > 1440) throw new IllegalArgumentException("离线死亡时间必须为 1–1440 分钟");
         return minutes * 1200L;

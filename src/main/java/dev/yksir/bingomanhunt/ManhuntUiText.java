@@ -13,6 +13,10 @@ public final class ManhuntUiText {
     private static final FontDescription.Resource ICON_FONT = new FontDescription.Resource(
             Identifier.fromNamespaceAndPath("bingo_manhunt", "icons"));
     private ManhuntUiText() {}
+    static Component duration(int seconds) {
+        return seconds % 60 == 0 ? Component.translatable("bingo_manhunt.lobby.minutes", seconds / 60)
+                : Component.translatable("bingo_manhunt.lobby.seconds", seconds);
+    }
     public static Component dimension(String id) {
         return switch (id) {
             case "minecraft:overworld", "Overworld" -> Component.translatable("bingo_manhunt.dimension.overworld");

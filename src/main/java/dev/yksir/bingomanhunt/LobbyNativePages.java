@@ -48,7 +48,7 @@ public final class LobbyNativePages {
 
     // Both faction cards share a baseline with the clock and start button.
     // Joining and starting use their own Bingo permissions.
-    private static final double COLUMN = LobbyFeatures.WIDTH;
+    private static final double COLUMN = 2.5;
     static void root(MenuComponent page, Vector3d origin, OptionsService options, Object game) {
         faction(page, new Vector3d(origin).add(-2.65, 0, 0), "hunter");
         faction(page, new Vector3d(origin).add(2.65, 0, 0), "prey");
@@ -89,7 +89,7 @@ public final class LobbyNativePages {
         action(page, origin, 0, -2.45, COLUMN, role + "_config", player -> runtime().openOptions(player, role));
         NativeLobbyUi.label(page, new Vector3d(origin).add(0, -2.83, 0), () -> {
             var data = runtime().data;
-            boolean oneLife = data.hardcore || (!hunter && !data.preyFreeRespawn);
+            boolean oneLife = data.hardcore || !hunter;
             String status = oneLife ? "lobby.one_life" : hunter && data.hunterRespawnNearPrey
                     ? "hunter_near_respawn" : "lobby.respawn";
             return text(status).copy().withColor(color);
@@ -111,38 +111,47 @@ public final class LobbyNativePages {
         return tooltip;
     }
 
-    /** Match-wide rules only. Bingo's native mode toggles act on a single active card. */
+    /** Shared controls for both faction cards. */
     public static final class MatchOptions extends MenuComponent {
         MatchOptions(MenuComponent parent, Vector3d origin, OptionsService options, BingoState state) {
             super(parent.getKoinScope());
             NativeLobbyUi.back(this, origin, player -> runtime().openOptions(NativeLobbyUi.player(player)));
-            var rules = new Vector3d(origin).add(-2.3, 0, 0);
-            NativeLobbyUi.title(this, new Vector3d(rules).add(0, -.5, 0), COLUMN, text("lobby.rules"));
+            LobbyFeatures.special(this, new Vector3d(origin).add(-2.65, 0, 0));
+            var rules = new Vector3d(origin).add(-.6, 0, 0);
+            NativeLobbyUi.title(this, new Vector3d(rules).add(0, -.5, 0), LobbyFeatures.WIDTH, text("lobby.rules"));
             NativeLobbyUi.variants(this, () -> runtime().data.sealSingle || runtime().data.sealLines,
                     page -> rules(page, rules, true), page -> rules(page, rules, false));
-            LobbyFeatures.world(this, new Vector3d(origin).add(.4, 0, 0), options);
-            var tools = new Vector3d(origin).add(3.1, 0, 0);
+            LobbyFeatures.world(this, new Vector3d(origin).add(1.45, 0, 0), options);
+            var tools = new Vector3d(origin).add(3.5, 0, 0);
             LobbyFeatures.tools(this, tools, LobbyFeatures.observerSettings());
-            CardRerollKt.registerCardReroll(this, LobbyFeatures.row(tools, 4, 5), COLUMN, LobbyFeatures.HEIGHT,
+            CardRerollKt.registerCardReroll(this, LobbyFeatures.row(tools, 4, 5), LobbyFeatures.WIDTH, LobbyFeatures.HEIGHT,
                     state, service(BingoConfig.class), options, service(CardService.class),
                     service(IPlayerManager.class), service(IEntityManager.class));
         }
         static void rules(Object page, Vector3d origin, boolean seals) {
-            int rows = seals ? 5 : 4;
-            rule(page, LobbyFeatures.row(origin, 0, rows), "dizzy", "dizzy", ManhuntUiText::dizzyLabel, () -> runtime().data.dizzy);
-            rule(page, LobbyFeatures.row(origin, 1, rows), "hardcore", "hardcore", () -> text("hardcore"), () -> runtime().data.hardcore);
-            rule(page, LobbyFeatures.row(origin, 2, rows), "sealSingle", "seal_single", () -> text("lobby.tile"), () -> runtime().data.sealSingle);
-            rule(page, LobbyFeatures.row(origin, 3, rows), "sealLines", "seal_lines", () -> text("lobby.line"), () -> runtime().data.sealLines);
-            if (seals) NativeLobbyUi.number(page, LobbyFeatures.row(origin, 4, rows), COLUMN,
-                    () -> runtime().data.sealSeconds, 1, () -> 3600,
-                    n -> Component.translatable("bingo_manhunt.lobby.duration", n),
-                    n -> runtime().configure(Map.of("sealSeconds", Integer.toString(n))));
+            int rows = seals ? 4 : 3;
+            rule(page, LobbyFeatures.row(origin, 0, rows), "sealSingle", "seal_single", () -> text("lobby.tile"), () -> runtime().data.sealSingle);
+            rule(page, LobbyFeatures.row(origin, 1, rows), "sealLines", "seal_lines", () -> text("lobby.line"), () -> runtime().data.sealLines);
+            if (seals) duration(page, LobbyFeatures.row(origin, 2, rows), false);
+            duration(page, LobbyFeatures.row(origin, rows - 1, rows), true);
+        }
+        static int nextDuration(int seconds) {
+            for (int preset : new int[]{300, 600, 900, 1200}) if (seconds < preset) return preset;
+            return 300;
+        }
+        private static void duration(Object page, Vector3d position, boolean full) {
+            IntSupplier value = () -> full ? runtime().data.fullSealSeconds : runtime().data.sealSeconds;
+            String key = full ? "fullSealSeconds" : "sealSeconds";
+            NativeLobbyUi.action(page, position, LobbyFeatures.WIDTH, LobbyFeatures.HEIGHT, null,
+                    () -> Component.translatable(full ? "bingo_manhunt.lobby.board_duration" : "bingo_manhunt.lobby.duration",
+                            ManhuntUiText.duration(value.getAsInt())).withColor(0x9ce8ff), false,
+                    player -> runtime().configure(Map.of(key, Integer.toString(nextDuration(value.getAsInt())))),
+                    () -> List.of(text(full ? "full_seal_seconds" : "seal_seconds"), text("lobby.duration_hint")), .52f);
         }
         private static void rule(Object page, Vector3d position, String key, String hint, Supplier<Component> label, BooleanSupplier active) {
-            NativeLobbyUi.textOnlyButton(page, position, COLUMN, LobbyFeatures.HEIGHT,
+            NativeLobbyUi.textOnlyButton(page, position, LobbyFeatures.WIDTH, LobbyFeatures.HEIGHT,
                     label, active, player -> runtime().configure(Map.of(key, Boolean.toString(!active.getAsBoolean()))),
-                    () -> List.of(label.get().copy().withColor(key.equals("hardcore") ? 0xff5555 : 0x55ff55),
-                            text(hint + ".hint")), .60f);
+                    () -> List.of(label.get().copy().withColor(0x55ff55), text(hint + ".hint")), .55f);
         }
         private <T> T service(Class<T> type) { return type.cast(NativeLobbyUi.service(this, type.getName())); }
     }
@@ -186,16 +195,16 @@ public final class LobbyNativePages {
         action(page, origin, 3.5, -0.9 - names.size() * 0.4 - 0.1, 1.6, "custom", p -> runtime().beginTiers(p, role));
     }
     static void lives(Object page, Vector3d bottom, boolean hunter, boolean hardcore) {
-        if (hardcore) {
+        if (hardcore || !hunter) {
             NativeLobbyUi.panel(page, bottom, 2, .4);
             NativeLobbyUi.label(page, new Vector3d(bottom).add(0, .11, 0),
-                    () -> text("lobby.hardcore_life").copy().withColor(0xffb4a8), .6f);
+                    () -> text(hardcore ? "lobby.hardcore_life" : "lobby.one_life").copy().withColor(0xffb4a8), .6f);
             return;
         }
-        String key = hunter ? "hunter_near_respawn" : "prey_free_respawn";
-        BooleanSupplier enabled = () -> hunter ? runtime().data.hunterRespawnNearPrey : runtime().data.preyFreeRespawn;
+        String key = "hunter_near_respawn";
+        BooleanSupplier enabled = () -> runtime().data.hunterRespawnNearPrey;
         NativeLobbyUi.textOnlyButton(page, bottom, 2, .4, () -> text(key), enabled,
-                p -> runtime().configure(Map.of(hunter ? "hunterRespawnNearPrey" : "preyFreeRespawn",
+                p -> runtime().configure(Map.of("hunterRespawnNearPrey",
                         Boolean.toString(!enabled.getAsBoolean()))),
                 () -> List.of(text(key).copy().withColor(0x55ff55), text(key + ".hint")), .58f);
     }
@@ -225,7 +234,7 @@ public final class LobbyNativePages {
             NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -2.6, 0), 2, .95);
             NativeLobbyUi.label(page, new Vector3d(origin).add(0, -2.03, 0),
                     () -> text("lobby.full_seal").copy().withColor(0x80caff), .6f);
-            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -2.37, 0), () -> text("lobby.full_duration"), .55f);
+            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -2.37, 0), () -> ManhuntUiText.duration(runtime().data.fullSealSeconds), .55f);
             return;
         }
         Supplier<String> goal = () -> runtime().data.preyGoal;

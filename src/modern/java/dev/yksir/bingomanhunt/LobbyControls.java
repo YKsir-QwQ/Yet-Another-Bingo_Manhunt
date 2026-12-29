@@ -22,6 +22,7 @@ public final class LobbyControls {
         var permission = switch (access) {
             case JOIN -> permissions.getTeamJoin();
             case START -> permissions.getGameStart();
+            case MODE -> permissions.getOptionsMode();
             case PREVIEW -> permissions.getOptionsPreviewCard();
             case ELYTRA -> permissions.getOptionsElytra();
             case NIGHT_VISION -> permissions.getOptionsNightVision();

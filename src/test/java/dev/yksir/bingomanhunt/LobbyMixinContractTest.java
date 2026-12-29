@@ -19,7 +19,14 @@ final class LobbyMixinContractTest {
                         "registerSpawnDistance", "registerStalemateBehavior", "registerEndGameWhen").contains(call.name));
             if (instruction instanceof LdcInsnNode literal && literal.cst instanceof String key) keys.add(key);
         }
-        assertTrue(keys.containsAll(List.of("hardcore", "dizzy", "sealSingle", "sealLines", "sealSeconds")));
+        assertTrue(keys.containsAll(List.of("sealSingle", "sealLines", "sealSeconds", "fullSealSeconds")));
+        ClassNode modes = read("dev/yksir/bingomanhunt/LobbyFeatures");
+        for (MethodNode method : modes.methods) if (method.name.startsWith("special") || method.name.startsWith("lambda$special"))
+            for (AbstractInsnNode instruction : method.instructions)
+                if (instruction instanceof LdcInsnNode literal && literal.cst instanceof String key) keys.add(key);
+        assertTrue(keys.containsAll(List.of("lobby.special", "hardcore", "dizzy")));
+        assertEquals(List.of("INVENTORY", "HIDDEN", "CONSUME"),
+                java.util.Arrays.stream(HuntCardMode.values()).map(Enum::name).toList());
     }
     @Test void goalEntriesRouteDirectlyToFactionConfiguration() throws IOException {
         ClassNode entry = read("dev/yksir/bingomanhunt/LobbyNativePages");

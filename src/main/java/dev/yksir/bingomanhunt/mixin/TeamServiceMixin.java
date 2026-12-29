@@ -10,7 +10,7 @@ public abstract class TeamServiceMixin {
     private void manhunt$fixedFaction(@Coerce Object player, @Coerce Object team, CallbackInfo ci) {
         if (BingoBridge.match() != null) { ci.cancel(); return; }
         if (ManhuntSpawns.active() && !java.util.Set.of(BingoBridge.HUNTERS, BingoBridge.PREY).contains(BingoBridge.teamId(team))) {
-            BingoAccess.call(player, "sendMessage", NativeLobbyUi.text(Component.literal("猎人游戏仅有猎人与猎物两队，请在大厅选项上选择阵营")));
+            BingoAccess.call(player, "sendMessage", NativeLobbyUi.text(Component.literal("猎人模式仅有猎人与猎物两队，请在大厅选项上选择阵营")));
             ci.cancel();
         }
     }
