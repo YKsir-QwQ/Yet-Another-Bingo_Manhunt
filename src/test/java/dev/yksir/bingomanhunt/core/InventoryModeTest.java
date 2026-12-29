@@ -114,11 +114,32 @@ final class InventoryModeTest {
         order[4] = 5;
         order[5] = 4;
         match.permute(order, identity());
+        match.syncInventory(HUNTER, held(0, 1, 2, 3, 4));
         for (int i = 0; i < 5; i++) assertEquals(40, match.remainingTicks(i));
         advance(match, 40);
         match.permute(order, identity());
+        match.syncInventory(HUNTER, held(0, 1, 2, 3, 5));
         match.permute(order, identity());
+        match.syncInventory(HUNTER, held(0, 1, 2, 3, 4));
         for (int i = 0; i < 5; i++) assertFalse(match.sealed(i));
+    }
+
+    @Test void simultaneousShuffleAndUnlockCannotSealWithAnItemDroppedWhileLocked() {
+        var match = match();
+        match.configureSeals(2, false, true);
+        match.syncInventory(HUNTER, held(0, 1, 2, 3, 5));
+        match.sealTeamSlot(HUNTER, 5, 1);
+        match.syncInventory(HUNTER, held(0, 1, 2, 3));
+        advance(match, 20);
+        int[] order = identity();
+        order[4] = 5;
+        order[5] = 4;
+        match.permute(order, identity());
+        match.syncInventory(HUNTER, held(0, 1, 2, 3));
+        assertEquals(0, match.hunterLines());
+        for (int i = 0; i < 5; i++) assertFalse(match.sealed(i));
+        match.syncInventory(HUNTER, held(0, 1, 2, 3, 4));
+        for (int i = 0; i < 5; i++) assertEquals(40, match.remainingTicks(i));
     }
 
     @Test void savesWithoutClaimHistoryDoNotAwardOldCompletionsAgain() {

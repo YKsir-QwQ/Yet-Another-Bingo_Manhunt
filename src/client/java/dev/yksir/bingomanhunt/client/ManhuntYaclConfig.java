@@ -85,24 +85,25 @@ public final class ManhuntYaclConfig {
         return hunt.build();
     }
     private static OptionGroup defaults() {
-        var rules = ManhuntDefaults.get();
+        var editor = ManhuntDefaults.newWorldEditor();
+        var rules = editor.values();
         var group = OptionGroup.createBuilder().name(text("defaults")).collapsed(false).description(OptionDescription.of(text("defaults_hint")));
         group.option(integer("offline_death_minutes", OfflineDeathClock.DEFAULT_MINUTES, () -> rules.offlineDeathMinutes,
-                value -> { rules.offlineDeathMinutes = value; ManhuntDefaults.save(); }, 1440, () -> true));
+                value -> editor.update(s -> s.offlineDeathMinutes = value), 1440, () -> true));
         group.option(Option.<Boolean>createBuilder().name(ManhuntUiText.dizzyLabel())
                 .description(OptionDescription.of(text("dizzy.hint")))
-                .binding(false, () -> rules.dizzy, value -> { rules.dizzy = value; ManhuntDefaults.save(); })
+                .binding(false, () -> rules.dizzy, value -> editor.update(s -> s.dizzy = value))
                 .controller(BooleanControllerBuilder::create).build());
         if (rules.dizzy)
-            group.option(integer("shuffle_interval", 10, () -> rules.shuffleMinutes, value -> { rules.shuffleMinutes = value; ManhuntDefaults.save(); }, 1440, () -> true));
-        group.option(toggle("seal_single", () -> rules.sealSingle, value -> { rules.sealSingle = value; ManhuntDefaults.save(); }, () -> true));
-        group.option(toggle("seal_lines", () -> rules.sealLines, value -> { rules.sealLines = value; ManhuntDefaults.save(); }, () -> true));
+            group.option(integer("shuffle_interval", 10, () -> rules.shuffleMinutes, value -> editor.update(s -> s.shuffleMinutes = value), 1440, () -> true));
+        group.option(toggle("seal_single", () -> rules.sealSingle, value -> editor.update(s -> s.sealSingle = value), () -> true));
+        group.option(toggle("seal_lines", () -> rules.sealLines, value -> editor.update(s -> s.sealLines = value), () -> true));
         if (rules.sealSingle || rules.sealLines)
-            group.option(integer("seal_seconds", ManhuntMatch.DEFAULT_SEAL_SECONDS, () -> rules.sealSeconds, value -> { rules.sealSeconds = value; ManhuntDefaults.save(); }, 3600, () -> true));
+            group.option(integer("seal_seconds", ManhuntMatch.DEFAULT_SEAL_SECONDS, () -> rules.sealSeconds, value -> editor.update(s -> s.sealSeconds = value), 3600, () -> true));
         group.option(integer("full_seal_seconds", ManhuntMatch.FULL_BOARD_SEAL_SECONDS, () -> rules.fullSealSeconds,
-                value -> { rules.fullSealSeconds = value; ManhuntDefaults.save(); }, 3600, () -> true));
-        group.option(integer("compass_slot", 9, () -> rules.compassSlot, value -> { rules.compassSlot = value; ManhuntDefaults.save(); }, 9, () -> true));
-        group.option(spawnRange(() -> rules.spawnRange, value -> { rules.spawnRange = value; ManhuntDefaults.save(); }, () -> true));
+                value -> editor.update(s -> s.fullSealSeconds = value), 3600, () -> true));
+        group.option(integer("compass_slot", 9, () -> rules.compassSlot, value -> editor.update(s -> s.compassSlot = value), 9, () -> true));
+        group.option(spawnRange(() -> rules.spawnRange, value -> editor.update(s -> s.spawnRange = value), () -> true));
         return group.build();
     }
     private static ManhuntRuntime.View view() { return ManhuntClient.view; }

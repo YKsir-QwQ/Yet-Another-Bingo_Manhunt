@@ -158,6 +158,16 @@ public final class ManhuntRuntime {
     // Bingo deletes disposable saves during SERVER_STOPPED. Writing here would recreate their directory.
     public static void stop() { current = null; ManhuntRespawn.clear(); BingoBridge.detach(); }
     public boolean isParticipant(UUID player) { return data.participants != null && data.participants.contains(player); }
+    /** Both modes can settle a hardcore round, even when no ManhuntMatch is created. */
+    void resetRoundState() {
+        ending = false;
+        data.hardcoreAllOut = false;
+        data.hardcoreAllOutWinner = null;
+        data.eliminatedPlayers.clear();
+        data.offlineTicks.clear();
+        data.pendingOfflineDeaths.clear();
+        data.participantNames.clear();
+    }
     public boolean enabled() { return data.enabled; }
     public void enable() {
         BingoBridge.requireLobby();
@@ -208,7 +218,7 @@ public final class ManhuntRuntime {
     }
     public void configure(Map<String, String> changes) {
         BingoBridge.requireLobby();
-        if (!enabled() && !changes.containsKey("enabled") && !Set.of("offlineDeathMinutes", "hardcore", "teamTeleport", "teamChest", "teamChestSize").containsAll(changes.keySet())) throw new IllegalStateException("请先在大厅选择猎人模式");
+        if (!enabled() && !changes.containsKey("enabled") && !Set.of("offlineDeathMinutes", "hardcore", "teamTeleport", "teamChest", "teamChestSize").containsAll(changes.keySet())) throw new IllegalStateException("请先在大厅选择追猎模式");
         for (var entry : changes.entrySet()) {
             if (entry.getKey().equals("offlineDeathMinutes")) {
                 OfflineDeathClock.limit(Integer.parseInt(entry.getValue()));
@@ -234,7 +244,7 @@ public final class ManhuntRuntime {
             } else if (Set.of("hardcore", "dizzy", "enabled", "sealSingle", "sealLines", "hunterRespawnNearPrey", "teamTeleport", "teamChest").contains(entry.getKey())) {
                 if (!Set.of("true", "false").contains(entry.getValue())) throw new IllegalArgumentException("无效的开关设置");
             } else if (!Set.of("hunter", "prey").contains(entry.getKey()) || !ManhuntDefaults.DIFFICULTIES.contains(entry.getValue()))
-                throw new IllegalArgumentException("无效的猎人模式难度设置");
+                throw new IllegalArgumentException("无效的追猎模式难度设置");
         }
         String hunter = changes.getOrDefault("hunter", data.hunterDifficulty), prey = changes.getOrDefault("prey", data.preyDifficulty);
         boolean regenerate = changes.keySet().stream().anyMatch(Set.of("hunter", "prey", "hunterCounts", "preyCounts")::contains);
@@ -561,7 +571,7 @@ public final class ManhuntRuntime {
             ManhuntMod.LOG.debug("Rejected malformed Manhunt request from {}", player.getUUID());
             if (e instanceof TeamTeleportCooldown cooldown) player.sendOverlayMessage(Component.translatable("bingo_manhunt.team_tp.cooldown", cooldown.seconds));
             else if (action.equals("team_tp")) player.sendOverlayMessage(Component.literal("无法选择目标：" + e.getMessage()));
-            else player.sendSystemMessage(Component.literal("无法修改猎人模式选项：" + e.getMessage()));
+            else player.sendSystemMessage(Component.literal("无法修改追猎模式选项：" + e.getMessage()));
         }
     }
     public void join(ServerPlayer player, String role) {

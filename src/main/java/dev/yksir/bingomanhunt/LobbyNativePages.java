@@ -76,13 +76,13 @@ public final class LobbyNativePages {
             if (hunter) return text("lobby.hunter_goal");
             var data = runtime().data;
             return Component.translatable("bingo_manhunt.lobby.goal", data.preyCards, ManhuntUiText.goalLabel(data.preyGoal));
-        }, .55f);
+        }, .65f);
         NativeLobbyUi.label(page, new Vector3d(origin).add(0, -1.19, 0), () -> {
             var data = runtime().data;
             var difficulty = (hunter ? data.hunterCounts : data.preyCounts) != null ? text("custom")
                     : Component.translatable("bingo.card_difficulty." + (hunter ? data.hunterDifficulty : data.preyDifficulty));
             return Component.translatable("bingo_manhunt.difficulty", difficulty).withColor(0xcccccc);
-        }, .55f);
+        }, .65f);
         NativeLobbyUi.action(page, new Vector3d(origin).add(0, -1.95, 0), COLUMN, .55, null,
                 () -> text("join_" + role).copy().withColor(color), true,
                 player -> runtime().join(NativeLobbyUi.player(player), role), () -> roster(team, role, color), .8f);
@@ -93,7 +93,7 @@ public final class LobbyNativePages {
             String status = oneLife ? "lobby.one_life" : hunter && data.hunterRespawnNearPrey
                     ? "hunter_near_respawn" : "lobby.respawn";
             return text(status).copy().withColor(color);
-        }, .55f);
+        }, .65f);
     }
 
     private static List<Component> roster(String team, String role, int color) {
@@ -146,12 +146,12 @@ public final class LobbyNativePages {
                     () -> Component.translatable(full ? "bingo_manhunt.lobby.board_duration" : "bingo_manhunt.lobby.duration",
                             ManhuntUiText.duration(value.getAsInt())).withColor(0x9ce8ff), false,
                     player -> runtime().configure(Map.of(key, Integer.toString(nextDuration(value.getAsInt())))),
-                    () -> List.of(text(full ? "full_seal_seconds" : "seal_seconds"), text("lobby.duration_hint")), .52f);
+                    () -> List.of(text(full ? "full_seal_seconds" : "seal_seconds"), text("lobby.duration_hint")), .60f);
         }
         private static void rule(Object page, Vector3d position, String key, String hint, Supplier<Component> label, BooleanSupplier active) {
             NativeLobbyUi.textOnlyButton(page, position, LobbyFeatures.WIDTH, LobbyFeatures.HEIGHT,
                     label, active, player -> runtime().configure(Map.of(key, Boolean.toString(!active.getAsBoolean()))),
-                    () -> List.of(label.get().copy().withColor(0x55ff55), text(hint + ".hint")), .55f);
+                    () -> List.of(label.get().copy().withColor(0x55ff55), text(hint + ".hint")), .65f);
         }
         private <T> T service(Class<T> type) { return type.cast(NativeLobbyUi.service(this, type.getName())); }
     }
@@ -178,7 +178,7 @@ public final class LobbyNativePages {
                         var presets = SpawnRing.Preset.values();
                         int next = (SpawnRing.Preset.from(runtime().data.spawnRange).ordinal() + 1) % presets.length;
                         runtime().configure(Map.of("spawnRange", presets[next].id));
-                    }, () -> List.of(text("spawn_range"), text("spawn_range.hint")), .55f);
+                    }, () -> List.of(text("spawn_range"), text("spawn_range.hint")), .65f);
         } else spawn(page, spawn, role, false);
 
         cardRules(page, new Vector3d(origin).add(1.6, 0, 0), hunter);
@@ -214,7 +214,7 @@ public final class LobbyNativePages {
             NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -2.0, 0), 2, 1.4);
             NativeLobbyUi.label(page, new Vector3d(origin).add(0, -1.2, 0),
                     () -> ManhuntUiText.dimension(runtime().data.preyDimension).copy().withColor(0x80caff), .7f);
-            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -1.63, 0), () -> text("lobby.follow_prey"), .55f);
+            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -1.63, 0), () -> text("lobby.follow_prey"), .65f);
             return;
         }
         boolean hunter = role.equals("hunter");
@@ -230,11 +230,11 @@ public final class LobbyNativePages {
             NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -1.55, 0), 2, .95);
             NativeLobbyUi.label(page, new Vector3d(origin).add(0, -.98, 0),
                     () -> text("lobby.full_card").copy().withColor(0xffb4a8), .65f);
-            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -1.32, 0), () -> text("lobby.next_card"), .55f);
+            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -1.32, 0), () -> text("lobby.next_card"), .65f);
             NativeLobbyUi.panel(page, new Vector3d(origin).add(0, -2.6, 0), 2, .95);
             NativeLobbyUi.label(page, new Vector3d(origin).add(0, -2.03, 0),
                     () -> text("lobby.full_seal").copy().withColor(0x80caff), .6f);
-            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -2.37, 0), () -> ManhuntUiText.duration(runtime().data.fullSealSeconds), .55f);
+            NativeLobbyUi.label(page, new Vector3d(origin).add(0, -2.37, 0), () -> ManhuntUiText.duration(runtime().data.fullSealSeconds), .65f);
             return;
         }
         Supplier<String> goal = () -> runtime().data.preyGoal;

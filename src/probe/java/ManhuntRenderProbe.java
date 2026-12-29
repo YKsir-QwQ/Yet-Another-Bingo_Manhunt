@@ -612,6 +612,8 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
                 .invoke(null, selection.getField(mode).get(null), commands.getMethod("createValidationContext").invoke(null));
         Object report = call(call(tree, "suggestionBox"), "dumpReport");
         var paths = new ArrayList<>(List.of("manhunt lobby", "manhunt join hunter", "manhunt difficulty prey impossible"));
+        paths.addAll(List.of("manhunt test status", "manhunt test panel options",
+                "manhunt test mode hidden on", "manhunt test seal full"));
         if (FabricLoader.getInstance().isModLoaded("bingo_spectator"))
             paths.addAll(List.of("bingospectator mode", "bingospectator watch player"));
         for (String path : paths) {

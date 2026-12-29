@@ -63,11 +63,14 @@ final class ManhuntRules {
         }
     }
     static void save(ManhuntRuntime.Saved data) {
+        save(capture(data));
+    }
+    static void save(Profile profile) {
         Path file = file();
         try {
             Files.createDirectories(file.toAbsolutePath().getParent());
             Path temp = file.resolveSibling(file.getFileName() + ".tmp");
-            Files.writeString(temp, GSON.toJson(capture(data)));
+            Files.writeString(temp, GSON.toJson(profile));
             try { Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
             catch (AtomicMoveNotSupportedException e) { Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING); }
         } catch (IOException e) { throw new UncheckedIOException("Cannot remember Manhunt rules", e); }

@@ -6,7 +6,7 @@ import java.util.function.Supplier;
 
 /** Local transform for the Manhunt pages, applied before Bingo's world rotation. */
 public final class LobbyLayout {
-    public static final float SCALE = 0.84f;
+    public static final float SCALE = 0.96f;
     public static final float TEXT_SCALE = 0.48f, MODE_TEXT_SCALE = 0.64f;
     private static final ThreadLocal<Boolean> INITIALIZING = new ThreadLocal<>();
     private LobbyLayout() {}

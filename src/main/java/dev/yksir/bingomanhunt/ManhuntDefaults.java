@@ -6,6 +6,7 @@ import dev.yksir.bingomanhunt.core.OfflineDeathClock;
 import java.io.*;
 import java.nio.file.*;
 import java.util.List;
+import java.util.function.Consumer;
 import net.fabricmc.loader.api.FabricLoader;
 
 /** Process-level defaults. Existing worlds retain their own saved settings. */
@@ -52,6 +53,28 @@ public final class ManhuntDefaults {
     private static Settings settings = new Settings();
     private ManhuntDefaults() {}
     public static Settings get() { return settings; }
+    public static Editor newWorldEditor() { return new Editor(settings, ManhuntDefaults::save); }
+    /** A remembered lobby takes precedence over the base settings when a new world starts. */
+    public static final class Editor {
+        private final Settings defaults;
+        private final Runnable saveDefaults;
+        private final ManhuntRules.Profile remembered;
+        Editor(Settings defaults, Runnable saveDefaults) {
+            this.defaults = defaults;
+            this.saveDefaults = saveDefaults;
+            this.remembered = ManhuntRules.load();
+        }
+        public Settings values() { return remembered == null ? defaults : remembered.settings(); }
+        public void update(Consumer<Settings> change) {
+            // Apply just the edited option, keeping kits, custom tiers and Bingo's native options.
+            change.accept(defaults);
+            saveDefaults.run();
+            if (remembered != null) {
+                change.accept(remembered.settings());
+                ManhuntRules.save(remembered);
+            }
+        }
+    }
     public static String next(String difficulty) {
         return DIFFICULTIES.get((DIFFICULTIES.indexOf(difficulty) + 1) % DIFFICULTIES.size());
     }

@@ -82,14 +82,14 @@ public final class LobbyFeatures {
             NativeLobbyUi.textOnlyButton(page, row(origin, i++, 5), WIDTH, HEIGHT,
                     () -> Component.translatable(mode.label.getKey()), mode::enabled, player -> mode.toggle(),
                     () -> List.of(Component.translatable(mode.label.getKey()).withColor(0x55ff55),
-                            Component.translatable(mode.hint.getKey())), .55f, MODE);
+                            Component.translatable(mode.hint.getKey())), .65f, MODE);
         }
         NativeLobbyUi.textOnlyButton(page, row(origin, 3, 5), WIDTH, HEIGHT, ManhuntUiText::dizzyLabel,
                 () -> ManhuntRuntime.current().data.dizzy, player -> ManhuntRuntime.current().configure(
                         java.util.Map.of("dizzy", Boolean.toString(!ManhuntRuntime.current().data.dizzy))),
-                () -> hint("dizzy"), .55f);
+                () -> hint("dizzy"), .65f);
         toggle(page, row(origin, 4, 5), WIDTH, HEIGHT, "hardcore", "hardcore",
-                () -> ManhuntRuntime.current().data.hardcore, .55f);
+                () -> ManhuntRuntime.current().data.hardcore, .65f);
     }
     /** Only native switches that affect play with two independent faction boards. */
     static void world(Object page, Vector3d origin, OptionsService options) {
@@ -112,6 +112,6 @@ public final class LobbyFeatures {
         NativeLobbyUi.textOnlyButton(page, pos, width, HEIGHT, () -> Component.translatable(key.getKey()), selected,
                 player -> change.accept(!selected.getAsBoolean()),
                 () -> List.of(Component.translatable(key.getKey()).withColor(0x55ff55),
-                        Component.translatable(tooltip == null ? "gamerule.minecraft.keep_inventory" : tooltip.getKey())), width < 1 ? .44f : .52f, access);
+                        Component.translatable(tooltip == null ? "gamerule.minecraft.keep_inventory" : tooltip.getKey())), width < 1 ? .44f : .60f, access);
     }
 }

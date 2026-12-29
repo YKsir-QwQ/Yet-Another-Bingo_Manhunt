@@ -43,6 +43,8 @@ public final class ManhuntUiText {
     public static MutableComponent scoreboardMode(Component original, Component normal, boolean dizzy, boolean hardcore, boolean manhunt) {
         int color = hardcore ? 0xff5555 : 0xffff55;
         if (!manhunt) return colored(original, color);
+        if (!dizzy && original.getString().equals(normal.getString()))
+            return Component.translatable("bingo_manhunt.mode").withColor(color);
         MutableComponent result = Component.empty().withColor(color);
         if (dizzy) {
             result.append(dizzyGlyph().withColor(color));

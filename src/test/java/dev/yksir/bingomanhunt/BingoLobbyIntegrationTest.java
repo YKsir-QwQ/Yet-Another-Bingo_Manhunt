@@ -377,6 +377,13 @@ final class BingoLobbyIntegrationTest {
         }
         assertEquals(11999, runtime.match.remainingTicks(0));
     }
+    @Test void explicitOffDisablesAModeEvenOnMismatchedCards() throws Exception {
+        hunterMode();
+        enableMode(BingoBridge.cards().get(1), "InventoryMode");
+        assertFalse(HuntCardMode.INVENTORY.enabled());
+        HuntCardMode.INVENTORY.set(false);
+        for (var card : BingoBridge.cards()) assertEquals(false, call(call(card, "getOptions"), "isInventoryMode"));
+    }
     @Test void cardModesAndFiltersSurviveRerollAndDifficultyChanges() throws Exception {
         var runtime = hunterMode();
         String oldFilter = call(call(BingoBridge.cards().getFirst(), "getOptions"), "getItemFilter").toString();
@@ -422,6 +429,49 @@ final class BingoLobbyIntegrationTest {
         runtime.data = nextWorld; runtime.data.enabled = true; runtime.restoreRules(); BingoBridge.configureCards();
         assertEquals(Duration.ofMinutes(42), call(options, "getTimeLimit"));
         assertEquals(List.of(1, 2, 3, 4, 15), call(call(BingoBridge.cards().getFirst(), "getOptions"), "getItemDistribution"));
+    }
+    @Test void mainMenuEditsApplyToNewWorldsWithoutReplacingOtherRememberedSettings() {
+        var defaults = new ManhuntDefaults.Settings();
+        defaults.upgradeDefaultLoadout();
+        var previousWorld = new ManhuntRuntime.Saved();
+        previousWorld.upgradeDefaultLoadout();
+        previousWorld.offlineDeathMinutes = 9;
+        previousWorld.sealSeconds = 777;
+        previousWorld.fullSealSeconds = 421;
+        previousWorld.hunterCounts = List.of(1, 2, 3, 4, 15);
+        previousWorld.hunterItems = List.of("minecraft:bread 9");
+        previousWorld.rulesOptions = BingoBridge.snapshotOptions();
+        previousWorld.locatorBar = false;
+        ManhuntRules.save(previousWorld);
+        var writes = new ArrayList<Integer>();
+        var editor = new ManhuntDefaults.Editor(defaults, () -> writes.add(defaults.offlineDeathMinutes));
+        assertEquals(9, editor.values().offlineDeathMinutes);
+        assertEquals(421, editor.values().fullSealSeconds);
+        editor.update(s -> s.offlineDeathMinutes = 5);
+        editor.update(s -> s.fullSealSeconds = 901);
+        assertEquals(List.of(5, 5), writes);
+        assertEquals(901, defaults.fullSealSeconds);
+        assertEquals(ManhuntMatch.DEFAULT_SEAL_SECONDS, defaults.sealSeconds);
+        var next = new ManhuntRuntime.Saved();
+        ManhuntRules.load().apply(next);
+        next.upgradeDefaultLoadout();
+        assertEquals(5, next.offlineDeathMinutes);
+        assertEquals(901, next.fullSealSeconds);
+        assertEquals(777, next.sealSeconds);
+        assertEquals(previousWorld.hunterCounts, next.hunterCounts);
+        assertEquals(previousWorld.hunterItems, next.hunterItems);
+        assertEquals(previousWorld.rulesOptions, next.rulesOptions);
+        assertEquals(previousWorld.locatorBar, next.locatorBar);
+        assertEquals(421, previousWorld.fullSealSeconds);
+    }
+    @Test void mainMenuBeforeFirstLobbyUpdatesOnlyBaseSettings() {
+        var defaults = new ManhuntDefaults.Settings();
+        defaults.upgradeDefaultLoadout();
+        var editor = new ManhuntDefaults.Editor(defaults, () -> {});
+        assertSame(defaults, editor.values());
+        editor.update(s -> s.sealSeconds = 300);
+        assertEquals(300, defaults.sealSeconds);
+        assertFalse(java.nio.file.Files.exists(ManhuntRules.file));
     }
     @Test void rememberedRulesMigrateTheOldTimeoutOnceAndAllowAnExplicitFiveMinutesLater() throws Exception {
         java.nio.file.Files.writeString(ManhuntRules.file, """
@@ -682,14 +732,24 @@ final class BingoLobbyIntegrationTest {
         assertEquals(ManhuntMatch.Winner.HUNTERS, runtime.match.winner());
         assertEquals(1, game.endReasons.size());
     }
-    @Test void allOutTiesEndAsDrawAndNextRoundsClearTheResult() throws Exception {
+    @Test void consecutiveNormalHardcoreRoundsCanEachSettleOnce() throws Exception {
         var runtime = normalSharedCard(); beginHardcore(runtime); scores(6, 6);
         runtime.data.eliminatedPlayers.addAll(runtime.data.participants);
         assertTrue(runtime.settleHardcoreAllOut()); assertNull(runtime.data.hardcoreAllOutWinner);
         assertTrue(BingoBridge.teams().stream().noneMatch(team -> (boolean) call(team, "isFinished")));
         assertEquals(1, game.endReasons.size()); assertTrue(BingoBridge.hardcoreAllOut());
-        runtime.data.participantsGame = UUID.randomUUID(); BingoBridge.rememberParticipants();
+        call(state, "setGameId", UUID.randomUUID());
+        call(state, "setEndedAt", (Object) null);
+        beginHardcore(runtime);
         assertFalse(runtime.data.hardcoreAllOut); assertNull(runtime.data.hardcoreAllOutWinner);
+        assertTrue(runtime.data.eliminatedPlayers.isEmpty());
+        assertFalse(runtime.settleHardcoreAllOut());
+        scores(4, 9);
+        for (UUID id : runtime.data.participants) assertTrue(runtime.registerDeath(id));
+        assertTrue(runtime.settleHardcoreAllOut());
+        assertEquals(BingoBridge.PREY, runtime.data.hardcoreAllOutWinner);
+        assertFalse(runtime.settleHardcoreAllOut());
+        assertEquals(2, game.endReasons.size());
     }
     @Test void allOutSettlementRequiresHardcoreAndANonemptyRoster() throws Exception {
         var runtime = normalSharedCard(); beginHardcore(runtime);

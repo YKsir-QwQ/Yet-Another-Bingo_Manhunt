@@ -10,6 +10,12 @@ final class ManhuntDisplayTest {
     private static void visit(Component component, FormattedText.StyledContentConsumer<Object> consumer) {
         BingoAccess.call(component, BingoCards.MODERN ? "visitUnbounded" : "visit", consumer, Style.EMPTY);
     }
+    @Test void standardModeLabelIsReplacedOnlyInManhunt() {
+        var normal = Component.literal("Standard");
+        assertEquals(Component.translatable("bingo_manhunt.mode").getString(),
+                ManhuntUiText.scoreboardMode(normal, normal, false).getString());
+        assertEquals("Standard", ManhuntUiText.scoreboardMode(normal, normal, false, true, false).getString());
+    }
     @Test void dizzyUsesYellowIconsWithOtherModesAndKeepsDefaultFontForTheSuffix() {
         var original = Component.literal("? ☒");
         var combined = ManhuntUiText.scoreboardMode(original, Component.literal("正常模式"), true);

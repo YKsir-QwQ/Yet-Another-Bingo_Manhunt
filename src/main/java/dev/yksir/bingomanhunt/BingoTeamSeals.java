@@ -12,7 +12,6 @@ public final class BingoTeamSeals {
         if (!BingoBridge.gameId().equals(runtime.data.utilityGame)) {
             runtime.data.utilityGame = BingoBridge.gameId(); runtime.data.utilityTicks = 0; runtime.data.teamSeals.clear(); frozen.clear();
             runtime.data.teamTeleportReadyAt.clear();
-            runtime.data.eliminatedPlayers.clear();
         }
     }
     public void tick() {

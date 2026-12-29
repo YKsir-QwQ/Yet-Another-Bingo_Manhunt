@@ -26,11 +26,14 @@ enum HuntCardMode {
     }
 
     void toggle() {
+        set(!enabled());
+    }
+
+    void set(boolean next) {
         BingoBridge.requireLobby();
         if (!ManhuntSpawns.active()) return;
         var cards = List.copyOf(BingoBridge.cards());
-        if (cards.size() != 2) throw new IllegalStateException("猎人模式需要两张独立棋盘");
-        boolean next = !enabled();
+        if (cards.size() != 2) throw new IllegalStateException("追猎模式需要两张独立棋盘");
         for (Object card : cards) {
             Object options = call(card, "getOptions");
             if (BingoCards.MODERN) {

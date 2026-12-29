@@ -52,7 +52,7 @@ public final class BingoBridge {
     public static void requireLobby() {
         if (!available()) throw new IllegalStateException("Bingo 尚未初始化");
         if (!(boolean) call(state(), "isLobbyMode")) throw new IllegalStateException("请先通过原 Bingo 入口进入大厅");
-        if (!phase().equals("PREGAME")) throw new IllegalStateException("猎人模式选项只能在赛前修改");
+        if (!phase().equals("PREGAME")) throw new IllegalStateException("追猎模式选项只能在赛前修改");
     }
     public static boolean mayConfigure(UUID player) { return hasPermission(player, "getOptions", "getCONFIGURE_GAME"); }
     public static boolean mayJoin(UUID player) { return hasPermission(player, "getTeamJoin", "getCOMMAND_JOIN"); }
@@ -76,10 +76,7 @@ public final class BingoBridge {
     }
     public static void rememberParticipants() {
         var runtime = ManhuntRuntime.current(); if (runtime == null || !available()) return;
-        if (!gameId().equals(runtime.data.participantsGame)) {
-            runtime.data.hardcoreAllOut = false; runtime.data.hardcoreAllOutWinner = null;
-            runtime.data.offlineTicks.clear(); runtime.data.pendingOfflineDeaths.clear(); runtime.data.participantNames.clear();
-        }
+        if (!gameId().equals(runtime.data.participantsGame)) runtime.resetRoundState();
         Set<UUID> participants = new HashSet<>();
         for (Object team : teams()) participants.addAll(players(teamId(team)));
         participants.removeAll((Set<?>) call(state(), "getPlayersSpectatingIds"));
@@ -89,7 +86,7 @@ public final class BingoBridge {
     /** Joins through Bingo's service on the server thread, without dispatching an asynchronous command. */
     public static void join(UUID uuid, String id) {
         requireLobby();
-        if (!Set.of(HUNTERS, PREY).contains(id)) throw new IllegalArgumentException("无效的猎人模式阵营");
+        if (!Set.of(HUNTERS, PREY).contains(id)) throw new IllegalArgumentException("无效的追猎模式阵营");
         Object handle = call(field(checker, "playerManager"), "getPlayer", uuid);
         if (handle == null) throw new IllegalStateException("玩家不在当前 Bingo 服务器中");
         Object service = teamService();
@@ -125,7 +122,7 @@ public final class BingoBridge {
         if (hunters == 0 || prey == 0) return "猎人和猎物阵营都至少需要一名玩家（猎人：" + hunters + "，猎物：" + prey + "）";
         for (Object t : teams())
             if (!List.of(HUNTERS, PREY).contains(teamId(t)) && !((Collection<?>) call(t, "getPlayers")).isEmpty())
-                return "猎人模式仅支持红队（猎人）和蓝队（猎物），请重新选择阵营";
+                return "追猎模式仅支持红队（猎人）和蓝队（猎物），请重新选择阵营";
         return null;
     }
     public static String snapshotOptions() {
@@ -236,7 +233,7 @@ public final class BingoBridge {
     public static String validateStart() {
         var runtime = ManhuntRuntime.current();
         if (runtime == null || !runtime.enabled()) return null;
-        if (!preparingRound() || !(boolean) call(state(), "isLobbyMode")) return "请在 Bingo 大厅中开始猎人模式";
+        if (!preparingRound() || !(boolean) call(state(), "isLobbyMode")) return "请在 Bingo 大厅中开始追猎模式";
         String error = rosterError();
         if (error != null) return error;
         String settingsError = runtime.validateRoleSettings();

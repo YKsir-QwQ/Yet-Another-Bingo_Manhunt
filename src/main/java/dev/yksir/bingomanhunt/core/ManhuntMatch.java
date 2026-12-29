@@ -191,7 +191,8 @@ public final class ManhuntMatch {
                 moved.add(next);
             }
             inventoryClaims = moved;
-            applyInventorySeals(true);
+            // A seal can expire on this shuffle tick. Recount held items in syncInventory
+            // before awarding lines, since a locked item may have been discarded meanwhile.
             return;
         }
         // A line formed by the new positions has the same sealing effect as a captured line.
