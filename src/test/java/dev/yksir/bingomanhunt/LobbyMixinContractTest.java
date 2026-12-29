@@ -14,7 +14,9 @@ final class LobbyMixinContractTest {
         ClassNode page = read("dev/yksir/bingomanhunt/LobbyNativePages$MatchOptions");
         var keys = new java.util.HashSet<String>();
         for (MethodNode method : page.methods) for (AbstractInsnNode instruction : method.instructions) {
-            if (instruction instanceof MethodInsnNode call) assertNotEquals("registerGameModes", call.name);
+            if (instruction instanceof MethodInsnNode call)
+                assertFalse(List.of("registerGameModes", "registerWinCondition", "registerSpawnKit",
+                        "registerSpawnDistance", "registerStalemateBehavior", "registerEndGameWhen").contains(call.name));
             if (instruction instanceof LdcInsnNode literal && literal.cst instanceof String key) keys.add(key);
         }
         assertTrue(keys.containsAll(List.of("hardcore", "dizzy", "sealSingle", "sealLines", "sealSeconds")));

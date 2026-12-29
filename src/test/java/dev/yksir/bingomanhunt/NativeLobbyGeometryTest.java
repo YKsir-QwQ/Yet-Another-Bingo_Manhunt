@@ -77,7 +77,12 @@ final class NativeLobbyGeometryTest {
             bind(api, emptyProxy(api));
         }
         for (String api : List.of("me.jfenn.bingo.common.event.InteractionEntityEvents", "me.jfenn.bingo.common.menu.tooltips.TooltipState")) bind(api, allocate(api));
-        bind("net.minecraft.server.MinecraftServer", allocate("net.minecraft.server.dedicated.DedicatedServer"));
+        var server = allocate("net.minecraft.server.dedicated.DedicatedServer");
+        var levels = net.minecraft.server.MinecraftServer.class.getDeclaredField("levels");
+        levels.setAccessible(true); levels.set(server, Map.of());
+        var serverField = ManhuntRuntime.class.getDeclaredField("server");
+        serverField.setAccessible(true); serverField.set(runtime, server);
+        bind("net.minecraft.server.MinecraftServer", server);
     }
     @AfterEach void restore() throws Exception {
         var current = ManhuntRuntime.class.getDeclaredField("current"); current.setAccessible(true); current.set(null, previous);
@@ -144,7 +149,7 @@ final class NativeLobbyGeometryTest {
         for (double x : new double[]{-2.65, 2.65})
             assertEquals("bingo_manhunt.lobby.one_life", labelKey(page, x, -2.83));
         call(field(service, "options"), "setWinCondition", singleton("me.jfenn.bingo.api.options.BingoWinCondition$Infinite"));
-        assertEquals("bingo.options.win_condition.infinite", labelKey(page, 2.65, -.90));
+        assertEquals("bingo_manhunt.lobby.goal", labelKey(page, 2.65, -.90));
         assertEquals("bingo_manhunt.lobby.goal", labelKey(page, -2.65, -.90));
     }
     @Test void manhuntHomeHasSymmetricTeamsAndOnlyNineInteractiveControls() throws Exception {
@@ -175,6 +180,12 @@ final class NativeLobbyGeometryTest {
         for (String role : List.of("hunter", "prey")) {
             Object page = page(); var method = LobbyNativePages.class.getDeclaredMethod("settings", Object.class, Vector3d.class, String.class); method.setAccessible(true); method.invoke(null, page, new Vector3d(), role);
             var entities = entities(page);
+            // The hunter dimension selector is mounted only when the factions spawn separately.
+            if (role.equals("hunter")) {
+                Object separate = page();
+                LobbyNativePages.spawn(separate, new Vector3d(-.5, 0, 0), role, false);
+                entities.addAll(entities(separate));
+            }
             var blocks = entities.stream().filter(e -> e.containsKey("BlockIdentifier") && !e.get("BlockIdentifier").equals("minecraft:air")).toList();
             long topTitles = blocks.stream().filter(e -> e.get("BlockIdentifier").equals("minecraft:lime_concrete") && Math.abs(((Vector3d)e.get("Pos")).y + .5) < .00001).count();
             assertEquals(4, topTitles, "All four primary columns must start at the native title baseline");
@@ -184,6 +195,54 @@ final class NativeLobbyGeometryTest {
                 assertTrue(pos.y >= -3.01 && pos.y + size.m11() <= -.19, "Control outside the menu height");
             }
             assertTrue(blocks.stream().anyMatch(e -> { var size = (Matrix4f)e.get("Transformation"); return Math.abs(size.m00() - .8) < .00001 && Math.abs(size.m11() - 2.4) < .00001; }), "Missing native tall back button");
+        }
+    }
+    private static long buttons(Object page) throws Exception {
+        return entities(page).stream().filter(e -> e.containsKey("Width")).count();
+    }
+    @Test void conditionalSettingsRemoveHiddenInteractionEntities() throws Exception {
+        var center = new Vector3d();
+        for (boolean enabled : List.of(true, false)) {
+            var rules = page();
+            LobbyNativePages.MatchOptions.rules(rules, center, enabled);
+            assertEquals(enabled ? 6 : 4, buttons(rules));
+            for (boolean hunter : List.of(true, false)) {
+                var life = page();
+                LobbyNativePages.lives(life, center, hunter, enabled);
+                assertEquals(enabled ? 0 : 1, buttons(life));
+            }
+            var spawn = page();
+            LobbyNativePages.spawn(spawn, center, "hunter", enabled);
+            assertEquals(enabled, buttons(spawn) == 0);
+        }
+    }
+    @Test void observerSettingsAreOptionalInBothLobbiesAndDoNotCoverAnotherButton() throws Exception {
+        assertNull(LobbyFeatures.observerSettings());
+        for (boolean installed : List.of(false, true)) {
+            java.util.function.Consumer<net.minecraft.server.level.ServerPlayer> hook = installed ? player -> {} : null;
+            var ordinary = page();
+            LobbyFeatures.extras(ordinary, new Vector3d(), 2, hook);
+            checkRows(ordinary, installed ? 5 : 4);
+            var hunt = page();
+            LobbyFeatures.tools(hunt, new Vector3d(3.1, 0, 0), hook);
+            LobbyFeatures.world(hunt, new Vector3d(.4, 0, 0), optionsService());
+            LobbyNativePages.MatchOptions.rules(hunt, new Vector3d(-2.3, 0, 0), true);
+            checkRows(hunt, installed ? 16 : 15);
+        }
+    }
+    private static void checkRows(Object page, int count) throws Exception {
+        var controls = entities(page).stream().filter(e -> e.containsKey("Width")).toList();
+        assertEquals(count, controls.size());
+        for (int i = 0; i < count; i++) for (int j = i + 1; j < count; j++) {
+            var a = controls.get(i);
+            var b = controls.get(j);
+            var pa = (Vector3d) a.get("Pos");
+            var pb = (Vector3d) b.get("Pos");
+            double w = ((Number)a.get("Width")).doubleValue() + ((Number)b.get("Width")).doubleValue();
+            assertTrue(Math.abs(pa.x - pb.x) + 1e-5 >= w / 2
+                    || pa.y + ((Number)a.get("Height")).doubleValue() < pb.y + 1e-5
+                    || pb.y + ((Number)b.get("Height")).doubleValue() < pa.y + 1e-5,
+                    "Overlapping controls " + pa + " and " + pb);
         }
     }
     @Test void returnToBingoUsesTheNativeSecondaryActionScaleAndBrightness() throws Exception {

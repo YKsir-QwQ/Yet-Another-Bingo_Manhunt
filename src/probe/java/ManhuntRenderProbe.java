@@ -187,7 +187,7 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
             if (!java.time.Duration.ofMinutes(30).equals(call(options, "getTimeLimit"))) throw new IllegalStateException("Time limit blocked");
             Object condition = make("me.jfenn.bingo.api.options.BingoWinCondition$Cards", 3);
             call(service, "setWinCondition", condition);
-            if (!Integer.valueOf(3).equals(call(call(options, "getWinCondition"), "getCards"))) throw new IllegalStateException("More win condition blocked");
+            if (!Integer.valueOf(3).equals(call(call(options, "getWinCondition"), "getCards"))) throw new IllegalStateException("Prey card count blocked");
             Field remembered = saved.getClass().getDeclaredField("rulesOptions"); remembered.setAccessible(true);
             String selectedRules = (String) remembered.get(saved);
             if (selectedRules == null || !java.nio.file.Files.exists(probeRules.resolve("rules.json"))) throw new IllegalStateException("Rules were not saved immediately");
@@ -224,7 +224,7 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
             if (!Boolean.FALSE.equals(reasonHook.invoke(results, timer))) throw new IllegalStateException("Hunter timeout treated as forfeit");
             saved.getClass().getField("enabled").set(saved, false);
             if (!Boolean.TRUE.equals(reasonHook.invoke(results, timer))) throw new IllegalStateException("Normal timer result changed");
-            System.out.println("MANHUNT_SETTINGS_OK goals, time, More, locked end/stalemate/spacing, normal settings, timeout result");
+            System.out.println("MANHUNT_SETTINGS_OK goals, time, faction card counts, locked end/stalemate/spacing, normal settings, timeout result");
         } finally {
             current.set(null, previousRuntime); checker.set(null, previousChecker); rulesFile.set(null, previousRulesFile);
             java.nio.file.Files.deleteIfExists(probeRules.resolve("rules.json")); java.nio.file.Files.delete(probeRules);
@@ -601,6 +601,68 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
         }
         System.out.println("MANHUNT_COMMANDS_OK " + mode + " " + paths);
     }
+    static Map<String, Object> configOptions(Object category, String... expectedGroups) throws Exception {
+        var options = new HashMap<String, Object>();
+        var groups = new ArrayList<String>();
+        for (Object group : (List<?>) call(category, "groups")) {
+            // Tier and starting-item lists are independent groups. Only inspect the faction controls.
+            if (group != null && type("dev.isxander.yacl3.api.ListOption").isInstance(group)) continue;
+            var entries = (List<?>) call(group, "options");
+            if (entries.isEmpty()) continue;
+            groups.add((String) call(call(call(group, "name"), "getContents"), "getKey"));
+            for (Object option : entries) {
+                Object contents = call(call(option, "name"), "getContents");
+                if (!contents.getClass().getName().endsWith("TranslatableContents")) continue;
+                String key = ((String) call(contents, "getKey")).replace("bingo_manhunt.", "");
+                if (options.put(key, option) != null) throw new AssertionError("Duplicate config option " + key);
+            }
+        }
+        if (!groups.equals(Arrays.stream(expectedGroups).map(s -> "bingo_manhunt." + s).toList()))
+            throw new AssertionError("Unexpected config groups " + groups);
+        return options;
+    }
+    static void configValue(Map<String, Object> options, String name, Object expected) throws Exception {
+        Object option = options.get(name);
+        if (expected == null ? option != null : option == null || !expected.equals(call(option, "pendingValue")))
+            throw new AssertionError("Expected " + name + " = " + expected + " in " + options.keySet());
+    }
+    static void configPages() throws Exception {
+        Class<?> config = type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig");
+        Method category = config.getMethod("category"), role = config.getMethod("roleCategory", String.class);
+        setViewJson("null");
+        configOptions(category.invoke(null), "defaults");
+        setViewJson("{\"enabled\":false,\"teamChestSize\":18,\"offlineDeathMinutes\":5}");
+        var ordinary = configOptions(category.invoke(null), "current_world");
+        configValue(ordinary, "team_chest_size", null);
+        for (String name : List.of("team_tp", "team_chest")) {
+            if (!Boolean.FALSE.equals(call(call(ordinary.get(name), "binding"), "defaultValue")))
+                throw new AssertionError("Team feature reset must default off: " + name);
+        }
+        // Reopen with the same saved values, first overridden, then available again.
+        String rules = """
+                {"enabled":true,"lobby":true,"mayConfigure":true,"hunterGoal":"items:25","preyGoal":"lines:1",
+                 "hunterDifficulty":"easy","preyDifficulty":"easy","hunterCounts":[0,0,0,0,0],"preyCounts":[0,0,0,0,0],
+                 "hunterItems":[],"preyItems":[],"hunterCards":2,"preyCards":1,"hunterDimension":"minecraft:the_nether",
+                 "preyDimension":"minecraft:overworld","hunterRespawnNearPrey":true,"preyFreeRespawn":true,
+                 "teamChestSize":18,"sealSeconds":135,"shuffleMinutes":25,"offlineDeathMinutes":5,"compassSlot":9,
+                 "hardcore":%b,"spawnRange":"%s","teamChest":%b,"dizzy":%b,"sealSingle":%b,"sealLines":%b}
+                """;
+        for (int scenario = 0; scenario < 3; scenario++) {
+            boolean hidden = scenario == 0;
+            setViewJson(rules.formatted(hidden, hidden ? "same" : "200_400", !hidden, !hidden, scenario == 1, scenario == 2));
+            var world = configOptions(category.invoke(null), "current_world", "hunt_rules");
+            configValue(world, "team_chest_size", hidden ? null : 18);
+            configValue(world, "shuffle_interval", hidden ? null : 25);
+            configValue(world, "seal_seconds", hidden ? null : 135);
+            var hunters = configOptions(role.invoke(null, "hunter"), "hunter_config");
+            var prey = configOptions(role.invoke(null, "prey"), "prey_config");
+            configValue(hunters, "hunter_near_respawn", hidden ? null : true);
+            configValue(prey, "prey_free_respawn", hidden ? null : true);
+            configValue(hunters, "spawn_dimension", hidden ? null : "minecraft:the_nether");
+            configValue(prey, "spawn_dimension", "minecraft:overworld");
+        }
+        System.out.println("MANHUNT_YACL_CONFIG_OK defaults, current world, optional rules, faction overrides and restored values");
+    }
     public void onInitialize() {
         try {
             loader = getClass().getClassLoader();
@@ -608,7 +670,11 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
                 Class<?> respawn = type("dev.yksir.bingomanhunt.ManhuntRespawn");
                 if (Arrays.stream(respawn.getDeclaredMethods()).noneMatch(m -> m.getName().contains("bingospectator$observeInstead")))
                     throw new IllegalStateException("Bingo Spectator did not apply its optional waiting-room hook");
-                System.out.println("MANHUNT_SPECTATOR_ADAPTER_OK");
+                var settings = type("dev.yksir.bingomanhunt.LobbyFeatures").getDeclaredMethod("observerSettings");
+                settings.setAccessible(true);
+                if (!(settings.invoke(null) instanceof java.util.function.Consumer<?>))
+                    throw new IllegalStateException("Missing observer settings entrypoint in the combined pack");
+                System.out.println("MANHUNT_SPECTATOR_ADAPTER_OK lobby settings and waiting-room hook");
             }
             for (String name : List.of("me.jfenn.bingo.common.scoring.ScoredItemCheck", "me.jfenn.bingo.common.state.BingoState", "net.minecraft.server.network.ServerGamePacketListenerImpl", "net.minecraft.server.level.ServerPlayer", "me.jfenn.bingo.common.menu.MenuPageKt", "me.jfenn.bingo.common.menu.TeamsKt", "me.jfenn.bingo.common.menu.CardDifficultyKt",
 
@@ -624,34 +690,7 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
             commands(); voicePlugin(); privacy(); settings(); starterGoals(); starterAdvancements();
             if (FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT")) {
                 iconFont();
-                Method config = type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("category");
-                for (int expected = 1; expected <= 2; expected++) {
-                    setViewJson(expected == 1 ? "null" : "{\"enabled\":false,\"teamChestSize\":9,\"spawnRange\":\"200_400\",\"sealSeconds\":300,\"shuffleMinutes\":10,\"offlineDeathMinutes\":5,\"compassSlot\":9}");
-                    long count = 0;
-                    for (Object group : (List<?>) call(config.invoke(null), "groups"))
-                        if (!((List<?>) call(group, "options")).isEmpty()) count++;
-                    if (count != expected) throw new IllegalStateException("Unexpected settings outside Manhunt: " + count);
-                }
-                setViewJson("{\"enabled\":true,\"hunterGoal\":\"items:25\",\"preyGoal\":\"lines:1\",\"hunterDifficulty\":\"easy\",\"preyDifficulty\":\"easy\",\"hunterDimension\":\"minecraft:overworld\",\"preyDimension\":\"minecraft:overworld\",\"hunterCounts\":[0,0,0,0,0],\"preyCounts\":[0,0,0,0,0],\"hunterItems\":[],\"preyItems\":[],\"spawnRange\":\"200_400\",\"teamChestSize\":9,\"sealSeconds\":300,\"shuffleMinutes\":10,\"offlineDeathMinutes\":5,\"compassSlot\":9,\"hunterCards\":2,\"preyCards\":1}");
-                Object category = config.invoke(null);
-                List<?> groups = ((List<?>) call(category, "groups")).stream().filter(group -> {
-                    try { return !((List<?>) call(group, "options")).isEmpty(); }
-                    catch (Exception e) { throw new RuntimeException(e); }
-                }).toList();
-                if (groups.size() != 3) throw new IllegalStateException("Unexpected add-on config groups: " + groups.size());
-                for (String role : List.of("hunter", "prey")) type("dev.yksir.bingomanhunt.client.ManhuntYaclConfig").getMethod("roleCategory", String.class).invoke(null, role);
-                Set<String> checkedDefaults = new HashSet<>();
-                for (Object group : groups) for (Object option : (List<?>) call(group, "options")) {
-                    Object contents = call(call(option, "name"), "getContents");
-                    if (!contents.getClass().getName().endsWith("TranslatableContents")) continue;
-                    String key = (String) call(contents, "getKey");
-                    if (Set.of("bingo_manhunt.team_tp", "bingo_manhunt.team_chest").contains(key)) {
-                        if (!Boolean.FALSE.equals(call(call(option, "binding"), "defaultValue"))) throw new IllegalStateException("Team feature reset must default off: " + key);
-                        checkedDefaults.add(key);
-                    }
-                }
-                if (checkedDefaults.size() != 2) throw new IllegalStateException("Missing team feature");
-                System.out.println("MANHUNT_YACL_CONFIG_OK");
+                configPages();
                 nativeActions(); cardSelection(); render(); System.out.println("MANHUNT_RENDER_PROBE_COMPLETE");
             } else System.out.println("MANHUNT_SERVER_PROBE_COMPLETE");
             // End the temporary test process before Minecraft opens a window or starts a world.

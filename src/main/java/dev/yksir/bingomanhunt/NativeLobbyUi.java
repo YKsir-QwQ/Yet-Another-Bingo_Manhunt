@@ -150,6 +150,13 @@ public final class NativeLobbyUi {
     public static Object child(Object parent) {
         return new MenuComponent(((MenuComponent) parent).getKoinScope());
     }
+    /** The same shared lobby can change rules while open. Despawn the old hit areas along with the artwork. */
+    public static void variants(Object parent, BooleanSupplier condition, Consumer<Object> whenTrue, Consumer<Object> whenFalse) {
+        Object yes = child(parent), no = child(parent);
+        whenTrue.accept(yes);
+        whenFalse.accept(no);
+        switchChildren(parent, () -> condition.getAsBoolean() ? yes : no, List.of(yes, no));
+    }
     public static void switchChildren(Object parent, Supplier<Object> choose, java.util.Collection<Object> children) {
         Object[] selected = {null};
         Consumer<Object> select = tracker -> {

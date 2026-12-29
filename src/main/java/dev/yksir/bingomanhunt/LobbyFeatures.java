@@ -1,66 +1,101 @@
 package dev.yksir.bingomanhunt;
 
-import java.util.*;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import me.jfenn.bingo.common.options.OptionsService;
+import me.jfenn.bingo.generated.StringKey;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import org.joml.Vector3d;
 import static dev.yksir.bingomanhunt.NativeLobbyUi.Access.*;
 
+/** Independent columns of the hunt settings, plus the add-on area of the ordinary features page. */
 public final class LobbyFeatures {
     private LobbyFeatures() {}
-    public static final List<String> KEYS = List.of("OptionsPreviewCard", "OptionsKeepInventory", "OptionsElytra", "OptionsNightVis", "OptionsAllowPvp", "OptionsUnlockRecipes", "team_chest", "team_tp", "vanilla_locator_bar");
-    private static Component nativeText(String name) {
-        return Component.translatable((String) BingoAccess.call(BingoAccess.staticField("me.jfenn.bingo.generated.StringKey", name), "getKey"));
+    static final double HEIGHT = .3, WIDTH = 2.5;
+    static Vector3d row(Vector3d origin, int index, int rows) {
+        // All columns start beneath their titles and finish flush with the back button.
+        return new Vector3d(origin).add(0, -.9 - index * 1.7 / (rows - 1), 0);
     }
-    public static final double HEIGHT = .3;
-    public static Vector3d position(Vector3d origin, int index) {
-        return new Vector3d(origin).add(index == 8 ? 0 : index % 2 == 0 ? -.65 : .65, -.9 - (index / 2) * .425, 0);
+    private static Component text(String key) { return Component.translatable("bingo_manhunt." + key); }
+
+    /** Fabric discovers this hook only if the standalone mod provides a settings screen. */
+    @SuppressWarnings("unchecked")
+    static Consumer<ServerPlayer> observerSettings() {
+        var hooks = FabricLoader.getInstance().getEntrypoints("bingo:observer_settings", Consumer.class);
+        return hooks.isEmpty() ? null : hooks.getFirst();
     }
-    /** Add-on toggles fit in the free space below Bingo's spawn distance control. */
+    private static void observerButton(Object page, Vector3d position, double width, Consumer<ServerPlayer> open) {
+        NativeLobbyUi.action(page, position, width, HEIGHT, null,
+                () -> text("lobby.observe").copy().withColor(0x9ce8ff), true,
+                handle -> open.accept(NativeLobbyUi.player(handle)),
+                () -> List.of(text("lobby.observe.hint")), width < 1.2 ? .4f : .6f);
+    }
+    /** Ordinary Bingo keeps its native options, with the add-on controls below spawn distance. */
     public static void extras(Object page, Vector3d origin, double width) {
-        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -1.3, 0), width, Component.translatable("bingo_manhunt.extra_modes"));
+        extras(page, origin, width, observerSettings());
+    }
+    static void extras(Object page, Vector3d origin, double width, Consumer<ServerPlayer> open) {
+        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -1.3, 0), width, text("lobby.more"));
         double half = (width - .1) / 2;
-        toggle(page, new Vector3d(origin).add(0, -1.8, 0), width, .4, "hardcore",
+        double offset = (half + .1) / 2;
+        toggle(page, new Vector3d(origin).add(0, -1.8, 0), width, .4, "hardcore", "hardcore",
                 () -> ManhuntRuntime.current().data.hardcore, LobbyLayout.MODE_TEXT_SCALE);
-        for (int i = 6; i < KEYS.size(); i++) {
-            double x = (i == 8 ? 0 : i == 6 ? -1 : 1) * (half + .1) / 2;
-            extra(page, new Vector3d(origin).add(x, i == 8 ? -2.6 : -2.2, 0), i == 8 ? width : half, i);
-        }
+        toggle(page, new Vector3d(origin).add(-offset, -2.2, 0), half, HEIGHT, "team_chest", "teamChest",
+                () -> ManhuntRuntime.current().data.teamChest, .4f);
+        toggle(page, new Vector3d(origin).add(offset, -2.2, 0), half, HEIGHT, "team_tp", "teamTeleport",
+                () -> ManhuntRuntime.current().data.teamTeleport, .4f);
+        locator(page, new Vector3d(origin).add(open == null ? 0 : -offset, -2.6, 0), open == null ? width : half);
+        if (open != null) observerButton(page, new Vector3d(origin).add(offset, -2.6, 0), half, open);
     }
-    private static void toggle(Object page, Vector3d position, double width, double height, String key,
-                               java.util.function.BooleanSupplier active, float scale) {
-        NativeLobbyUi.textOnlyButton(page, position, width, height, () -> Component.translatable("bingo_manhunt." + key),
-                active, player -> {
-                    var runtime = ManhuntRuntime.current();
-                    if (key.equals("vanilla_locator_bar")) runtime.toggleLocatorBar();
-                    else runtime.configure(Map.of(switch (key) {
-                        case "team_chest" -> "teamChest";
-                        case "team_tp" -> "teamTeleport";
-                        default -> key;
-                    }, Boolean.toString(!active.getAsBoolean())));
-                }, () -> List.of(Component.translatable("bingo_manhunt." + key).withColor(key.equals("hardcore") ? 0xff5555 : 0x55ff55),
-                        Component.translatable("bingo_manhunt." + key + ".hint")), scale);
+    private static List<Component> hint(String key) {
+        return List.of(text(key).copy().withColor(key.equals("hardcore") ? 0xff5555 : 0x55ff55), text(key + ".hint"));
     }
-    private static void extra(Object page, Vector3d position, double width, int index) {
-        toggle(page, position, width, HEIGHT, KEYS.get(index),
-                () -> index == 6 ? ManhuntRuntime.current().data.teamChest : index == 7
-                        ? ManhuntRuntime.current().data.teamTeleport : ManhuntRuntime.current().locatorBarEnabled(), .4f);
+    private static void toggle(Object page, Vector3d position, double width, double height, String key, String setting,
+                               BooleanSupplier active, float scale) {
+        NativeLobbyUi.textOnlyButton(page, position, width, height, () -> text(key), active,
+                player -> ManhuntRuntime.current().configure(java.util.Map.of(setting, Boolean.toString(!active.getAsBoolean()))),
+                () -> hint(key), scale);
     }
-    public static void register(Object component, Vector3d origin, Object service) {
-        NativeLobbyUi.title(component, new Vector3d(origin).add(0, -0.5, 0), 2.5, nativeText("OptionsFeatures"));
-        String[] getters = {"getShowPreviewCard", "isKeepInventory", "isElytra", "isNightVision", "isPvpEnabled", "isUnlockRecipes"};
-        String[] toggles = {"togglePreviewCard", "toggleKeepInventory", "toggleElytra", "toggleNightVision", "togglePvp", "toggleUnlockRecipes"};
-        var access = List.of(PREVIEW, CONFIGURE, ELYTRA, NIGHT_VISION, PVP, CONFIGURE);
-        for (int i = 0; i < KEYS.size(); i++) {
-            int index = i; String key = KEYS.get(i);
-            if (index >= 6) {
-                extra(component, position(origin, i), index == 8 ? 2.5 : 1.2, index);
-                continue;
-            }
-            java.util.function.BooleanSupplier selected = () -> (boolean) BingoAccess.call(service, getters[index]);
-            NativeLobbyUi.textOnlyButton(component, position(origin, i), 1.2, HEIGHT, () -> nativeText(key), selected,
-                    player -> BingoAccess.call(service, toggles[index], !selected.getAsBoolean()),
-                    () -> List.of(nativeText(key).copy().withColor(0x55ff55), index == 1
-                            ? Component.translatable("gamerule.minecraft.keep_inventory") : nativeText(key + "Tooltip")), .4f, access.get(index));
-        }
+    private static void locator(Object page, Vector3d position, double width) {
+        NativeLobbyUi.textOnlyButton(page, position, width, HEIGHT, () -> text("vanilla_locator_bar"),
+                () -> ManhuntRuntime.current().locatorBarEnabled(), player -> ManhuntRuntime.current().toggleLocatorBar(),
+                () -> hint("vanilla_locator_bar"), width < 1.2 ? .4f : .6f);
+    }
+    /** The final row is reserved for Bingo's reroll action, which regenerates both boards. */
+    static void tools(Object page, Vector3d origin, Consumer<ServerPlayer> open) {
+        int rows = open == null ? 4 : 5;
+        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -.5, 0), WIDTH, text("lobby.tools"));
+        toggle(page, row(origin, 0, rows), WIDTH, HEIGHT, "team_chest", "teamChest",
+                () -> ManhuntRuntime.current().data.teamChest, .6f);
+        toggle(page, row(origin, 1, rows), WIDTH, HEIGHT, "team_tp", "teamTeleport",
+                () -> ManhuntRuntime.current().data.teamTeleport, .6f);
+        locator(page, row(origin, 2, rows), WIDTH);
+        if (open != null) observerButton(page, row(origin, 3, rows), WIDTH, open);
+    }
+    /** Only native switches that affect play with two independent faction boards. */
+    static void world(Object page, Vector3d origin, OptionsService options) {
+        NativeLobbyUi.title(page, new Vector3d(origin).add(0, -.5, 0), WIDTH, text("lobby.world"));
+        feature(page, row(origin, 0, 5), WIDTH, StringKey.OptionsPreviewCard, StringKey.OptionsPreviewCardTooltip,
+                options::getShowPreviewCard, options::togglePreviewCard, PREVIEW);
+        feature(page, row(origin, 1, 5), WIDTH, StringKey.OptionsKeepInventory, null,
+                options::isKeepInventory, options::toggleKeepInventory, CONFIGURE);
+        feature(page, row(origin, 2, 5), WIDTH, StringKey.OptionsElytra, StringKey.OptionsElytraTooltip,
+                options::isElytra, options::toggleElytra, ELYTRA);
+        feature(page, row(origin, 3, 5), WIDTH, StringKey.OptionsUnlockRecipes, StringKey.OptionsUnlockRecipesTooltip,
+                options::isUnlockRecipes, options::toggleUnlockRecipes, CONFIGURE);
+        feature(page, row(origin, 4, 5).add(-.65, 0, 0), 1.2, StringKey.OptionsNightVisShort, StringKey.OptionsNightVisTooltip,
+                options::isNightVision, options::toggleNightVision, NIGHT_VISION);
+        feature(page, row(origin, 4, 5).add(.65, 0, 0), 1.2, StringKey.OptionsAllowPvpShort, StringKey.OptionsAllowPvpTooltip,
+                options::isPvpEnabled, options::togglePvp, PVP);
+    }
+    private static void feature(Object page, Vector3d pos, double width, StringKey key, StringKey tooltip,
+                                BooleanSupplier selected, Consumer<Boolean> change, NativeLobbyUi.Access access) {
+        NativeLobbyUi.textOnlyButton(page, pos, width, HEIGHT, () -> Component.translatable(key.getKey()), selected,
+                player -> change.accept(!selected.getAsBoolean()),
+                () -> List.of(Component.translatable(key.getKey()).withColor(0x55ff55),
+                        Component.translatable(tooltip == null ? "gamerule.minecraft.keep_inventory" : tooltip.getKey())), .55f, access);
     }
 }

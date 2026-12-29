@@ -117,6 +117,47 @@ final class BingoLobbyIntegrationTest {
         Field path = ManhuntRuntime.class.getDeclaredField("path"); path.setAccessible(true); path.set(runtime, directory.resolve("bingo-manhunt.json"));
         setCurrent(runtime); BingoBridge.configureCards(); return runtime;
     }
+    @Test void enteringTheHuntResetsOnlyNativeOptionPagesAndPreservesStartWarnings() throws Exception {
+        var runtime = hunterMode();
+        String menu = "me.jfenn.bingo.common.menu.MenuState$";
+        for (String nativePage : List.of("Features", "Items", "Goal", "ResetPrompt")) {
+            Object page = singleton(menu + nativePage);
+            call(state, "setMenu", page);
+            runtime.data.enabled = false;
+            runtime.restoreRules();
+            assertSame(page, call(state, "getMenu"));
+            runtime.data.enabled = true;
+            runtime.restoreRules();
+            assertSame(singleton(menu + "Root"), call(state, "getMenu"));
+        }
+        Object warnings = make(menu + "Warnings", List.of());
+        call(state, "setMenu", warnings);
+        runtime.restoreRules();
+        assertSame(warnings, call(state, "getMenu"));
+    }
+    @Test void retiredWinConditionsDoNotOverrideFactionQuotasOrChangeNormalBingo() throws Exception {
+        var runtime = hunterMode();
+        runtime.data.preyCards = 4;
+        for (String kind : List.of("Infinite", "ReplaceGoals")) {
+            var special = singleton("me.jfenn.bingo.api.options.BingoWinCondition$" + kind);
+            call(options, "setWinCondition", special);
+            String ordinary = BingoBridge.snapshotOptions();
+            runtime.data.rulesOptions = ordinary;
+            runtime.restoreRules();
+            assertEquals(4, call(call(options, "getWinCondition"), "getCards"));
+            assertEquals(4, runtime.data.preyCards);
+            BingoBridge.restoreOptions(ordinary);
+            assertEquals(kind, call(options, "getWinCondition").getClass().getSimpleName());
+        }
+    }
+    @Test void sharedSpawnIgnoresAnUnavailableSavedHunterDimension() throws Exception {
+        var runtime = hunterMode();
+        runtime.data.hunterDimension = "test:removed_dimension";
+        runtime.data.spawnRange = "same";
+        assertNull(runtime.validateRoleSettings());
+        runtime.data.spawnRange = "200_400";
+        assertNotNull(runtime.validateRoleSettings());
+    }
     @Test void independentGoalsAndTimerAndWinConditionSurviveDifficultyRegeneration() throws Exception {
         hunterMode();
         Object goal = make("me.jfenn.bingo.api.options.BingoGoal$Items", 17);

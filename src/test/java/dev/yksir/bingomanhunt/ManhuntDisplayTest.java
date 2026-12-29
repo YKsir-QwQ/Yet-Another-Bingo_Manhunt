@@ -48,13 +48,15 @@ final class ManhuntDisplayTest {
             assertEquals(manhunt, value.getString().contains("𖦹"));
         }
     }
-    @Test void nineTextFeaturesFitThePanelWithoutTouchingEachOther() {
-        assertEquals(9, LobbyFeatures.KEYS.size());
+    @Test void shorterColumnsRedistributeTheirRowsWithoutLeavingAnEmptyLastSlot() {
         var origin = new org.joml.Vector3d(30, 70, 12);
-        for (int i = 0; i < 9; i++) for (int j = i + 1; j < 9; j++) {
-            var a = LobbyFeatures.position(origin, i); var b = LobbyFeatures.position(origin, j);
-            double halfWidths = (i == 8 ? 1.25 : 0.6) + (j == 8 ? 1.25 : 0.6);
-            assertTrue(Math.abs(a.x - b.x) >= halfWidths || Math.abs(a.y - b.y) >= LobbyFeatures.HEIGHT);
+        for (int rows : List.of(4, 5)) {
+            assertEquals(69.1, LobbyFeatures.row(origin, 0, rows).y, 1e-6);
+            assertEquals(67.4, LobbyFeatures.row(origin, rows - 1, rows).y, 1e-6);
+            for (int i = 1; i < rows; i++) {
+                double gap = LobbyFeatures.row(origin, i - 1, rows).y - LobbyFeatures.row(origin, i, rows).y;
+                assertTrue(gap >= LobbyFeatures.HEIGHT + .1);
+            }
         }
         assertEquals(origin, new org.joml.Vector3d(30, 70, 12));
     }

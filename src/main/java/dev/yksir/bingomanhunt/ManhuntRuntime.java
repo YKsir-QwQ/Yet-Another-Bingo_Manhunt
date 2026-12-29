@@ -269,7 +269,7 @@ public final class ManhuntRuntime {
         boolean modeChanged = changes.containsKey("enabled") && Boolean.parseBoolean(changes.get("enabled")) != enabled();
         if (modeChanged) setEnabled(Boolean.parseBoolean(changes.get("enabled")));
         else if (regenerate && enabled()) { BingoBridge.configureCards(); BingoBridge.refreshCards(); }
-        if (enabled() && (changes.containsKey("hunterCards") || changes.containsKey("preyCards"))) BingoBridge.useFactionCards();
+        if (enabled() && changes.containsKey("preyCards")) BingoBridge.useFactionCards();
         if (enabled()) BingoBridge.applyFactionGoals();
         rememberRules();
         save();
@@ -295,8 +295,10 @@ public final class ManhuntRuntime {
     }
     public String validateRoleSettings() {
         try {
-            for (String dimension : List.of(data.hunterDimension, data.preyDimension))
-                if (!ManhuntSpawns.dimensions().contains(dimension)) return "出生维度不存在：" + dimension;
+            var worlds = ManhuntSpawns.dimensions();
+            if (!worlds.contains(data.preyDimension)) return "出生维度不存在：" + data.preyDimension;
+            if (!"same".equals(data.spawnRange) && !worlds.contains(data.hunterDimension))
+                return "出生维度不存在：" + data.hunterDimension;
             ManhuntLoadout.validate(server, data.hunterItems); ManhuntLoadout.validate(server, data.preyItems);
             return null;
         } catch (IllegalArgumentException e) { return e.getMessage(); }
@@ -672,6 +674,7 @@ public final class ManhuntRuntime {
     public void restoreRules() {
         if (!enabled()) return;
         if (data.rulesOptions != null) BingoBridge.applyRules(data.rulesOptions);
+        BingoBridge.enterHuntLobby();
         if (data.locatorBar != null && server != null)
             for (var level : server.getAllLevels()) level.getGameRules().set(
                     net.minecraft.world.level.gamerules.GameRules.LOCATOR_BAR, data.locatorBar, server);

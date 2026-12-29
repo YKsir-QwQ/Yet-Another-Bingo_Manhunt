@@ -53,14 +53,16 @@ tasks.withType(AbstractArchiveTask).configureEach {
     reproducibleFileOrder = true
 }
 tasks.withType(JavaCompile).configureEach { options.release = 25; options.encoding = 'UTF-8' }
-// Fabric normally loads Bingo's nested API jar. Plain JUnit needs it explicitly.
-def extractBingoTestApi = tasks.register('extractBingoTestApi', Copy) {
+// Fabric provides this nested API at runtime. Use the same classes for typed lobby callbacks and JUnit.
+def extractBingoApi = tasks.register('extractBingoApi', Copy) {
     from { zipTree(configurations.runtimeClasspath.files.find { it.name == "mHeNceaH-${bingoId}.jar" }) }
     include "META-INF/jars/bingo-api-${bingoApi}.jar"
     into layout.buildDirectory.dir('test-bingo')
 }
 dependencies {
-    testImplementation files(layout.buildDirectory.file("test-bingo/META-INF/jars/bingo-api-${bingoApi}.jar")).builtBy(extractBingoTestApi)
+    def nestedApi = files(layout.buildDirectory.file("test-bingo/META-INF/jars/bingo-api-${bingoApi}.jar")).builtBy(extractBingoApi)
+    compileOnly nestedApi
+    testImplementation nestedApi
 }
 tasks.named('test') {
     useJUnitPlatform()

@@ -32,7 +32,14 @@ public final class ManhuntYaclConfig {
     }
     public static ConfigCategory category() {
         var panel = ConfigCategory.createBuilder().name(text("mode"));
-        if (view() == null) return panel.group(defaults(false)).build();
+        if (view() == null) return panel.group(defaults()).build();
+        // Build the list from the last saved rules when opening the screen. Hidden values
+        // have no bindings here, so resetting visible options cannot overwrite them.
+        panel.group(currentWorld());
+        if (view().enabled()) panel.group(huntRules());
+        return panel.build();
+    }
+    private static OptionGroup currentWorld() {
         var current = OptionGroup.createBuilder().name(text("current_world"))
                 .description(OptionDescription.of(text("current_hint"))).collapsed(false);
         current.option(track(Option.<Boolean>createBuilder().name(text("mode"))
@@ -40,52 +47,54 @@ public final class ManhuntYaclConfig {
                 .binding(false, () -> ManhuntClient.view != null && ManhuntClient.view.enabled(),
                         value -> ManhuntClient.configure("enabled", value.toString()))
                 .controller(BooleanControllerBuilder::create).available(canConfigure()).build(), ManhuntYaclConfig::canConfigure));
-        var hunt = OptionGroup.createBuilder().name(text("hunt_rules")).collapsed(true);
-        hunt.option(track(Option.<Boolean>createBuilder().name(ManhuntUiText.dizzyLabel())
-                .description(OptionDescription.of(text("dizzy.hint")))
-                .binding(false, () -> ManhuntClient.view != null && ManhuntClient.view.dizzy(),
-                        value -> ManhuntClient.configure("dizzy", value.toString()))
-                .controller(BooleanControllerBuilder::create).available(canEdit()).build(), ManhuntYaclConfig::canEdit));
-        hunt.option(track(Option.<Integer>createBuilder().name(text("shuffle_interval"))
-                .description(OptionDescription.of(text("shuffle_interval.hint")))
-                .binding(10, () -> ManhuntClient.view == null ? 10 : ManhuntClient.view.shuffleMinutes(),
-                        value -> ManhuntClient.configure("shuffleMinutes", value.toString()))
-                .controller(option -> IntegerFieldControllerBuilder.create(option).min(1).max(1440))
-                .available(canEdit()).build(), ManhuntYaclConfig::canEdit));
-        hunt.option(integer("seal_seconds", 300, () -> view() == null ? 300 : view().sealSeconds(), value -> ManhuntClient.configure("sealSeconds", value.toString()), 3600, ManhuntYaclConfig::canEdit));
-        hunt.option(toggle("seal_single", () -> view() != null && view().sealSingle(), value -> ManhuntClient.configure("sealSingle", value.toString()), ManhuntYaclConfig::canEdit));
-        hunt.option(toggle("seal_lines", () -> view() != null && view().sealLines(), value -> ManhuntClient.configure("sealLines", value.toString()), ManhuntYaclConfig::canEdit));
         current.option(toggle("team_tp", false, () -> view() != null && view().teamTeleport(), value -> ManhuntClient.configure("teamTeleport", value.toString()), ManhuntYaclConfig::canConfigure));
         current.option(toggle("hardcore", false, () -> view() != null && view().hardcore(), value -> ManhuntClient.configure("hardcore", value.toString()), ManhuntYaclConfig::canConfigure));
         current.option(integer("offline_death_minutes", 5, () -> view() == null ? 5 : view().offlineDeathMinutes(),
                 value -> ManhuntClient.configure("offlineDeathMinutes", value.toString()), 1440, ManhuntYaclConfig::canConfigure));
         current.option(toggle("team_chest", false, () -> view() != null && view().teamChest(), value -> ManhuntClient.configure("teamChest", value.toString()), ManhuntYaclConfig::canConfigure));
-        current.option(track(Option.<Integer>createBuilder().name(text("team_chest_size")).description(OptionDescription.of(text("team_chest_size.hint")))
-                .binding(9, () -> view() == null ? 9 : view().teamChestSize(), value -> ManhuntClient.configure("teamChestSize", value.toString()))
-                .controller(option -> CyclingListControllerBuilder.create(option).values(java.util.List.of(9, 18, 27))
-                        .formatValue(value -> Component.translatable("bingo_manhunt.team_chest_slots", value)))
-                .available(canConfigure()).build(), ManhuntYaclConfig::canConfigure));
+        if (view().teamChest()) {
+            current.option(track(Option.<Integer>createBuilder().name(text("team_chest_size")).description(OptionDescription.of(text("team_chest_size.hint")))
+                    .binding(9, () -> view() == null ? 9 : view().teamChestSize(), value -> ManhuntClient.configure("teamChestSize", value.toString()))
+                    .controller(option -> CyclingListControllerBuilder.create(option).values(java.util.List.of(9, 18, 27))
+                            .formatValue(value -> Component.translatable("bingo_manhunt.team_chest_slots", value)))
+                    .available(canConfigure()).build(), ManhuntYaclConfig::canConfigure));
+        }
+        return current.build();
+    }
+    private static OptionGroup huntRules() {
+        var hunt = OptionGroup.createBuilder().name(text("hunt_rules")).collapsed(false);
+        hunt.option(track(Option.<Boolean>createBuilder().name(ManhuntUiText.dizzyLabel())
+                .description(OptionDescription.of(text("dizzy.hint")))
+                .binding(false, () -> view() != null && view().dizzy(), value -> ManhuntClient.configure("dizzy", value.toString()))
+                .controller(BooleanControllerBuilder::create).available(canEdit()).build(), ManhuntYaclConfig::canEdit));
+        if (view().dizzy())
+            hunt.option(integer("shuffle_interval", 10, () -> view() == null ? 10 : view().shuffleMinutes(),
+                    value -> ManhuntClient.configure("shuffleMinutes", value.toString()), 1440, ManhuntYaclConfig::canEdit));
+        hunt.option(toggle("seal_single", () -> view() != null && view().sealSingle(), value -> ManhuntClient.configure("sealSingle", value.toString()), ManhuntYaclConfig::canEdit));
+        hunt.option(toggle("seal_lines", () -> view() != null && view().sealLines(), value -> ManhuntClient.configure("sealLines", value.toString()), ManhuntYaclConfig::canEdit));
+        if (view().sealSingle() || view().sealLines())
+            hunt.option(integer("seal_seconds", 300, () -> view() == null ? 300 : view().sealSeconds(),
+                    value -> ManhuntClient.configure("sealSeconds", value.toString()), 3600, ManhuntYaclConfig::canEdit));
         hunt.option(integer("compass_slot", 9, () -> view() == null ? 9 : view().compassSlot(), value -> ManhuntClient.configure("compassSlot", value.toString()), 9, ManhuntYaclConfig::canEdit));
         hunt.option(spawnRange(() -> view() == null ? "200_400" : view().spawnRange(), value -> ManhuntClient.configure("spawnRange", value), ManhuntYaclConfig::canEdit));
-        panel.group(current.build());
-        if (view().enabled()) panel.group(hunt.build());
-        return panel.group(defaults(true)).build();
+        return hunt.build();
     }
-    private static OptionGroup defaults(boolean collapsed) {
-        return OptionGroup.createBuilder().name(text("defaults")).collapsed(collapsed).description(OptionDescription.of(text("defaults_hint")))
-                .option(Option.<Boolean>createBuilder().name(ManhuntUiText.dizzyLabel())
-                        .description(OptionDescription.of(text("dizzy.hint")))
-                        .binding(false, () -> ManhuntDefaults.get().dizzy, value -> { ManhuntDefaults.get().dizzy = value; ManhuntDefaults.save(); })
-                        .controller(BooleanControllerBuilder::create).build())
-                .option(Option.<Integer>createBuilder().name(text("shuffle_interval"))
-                        .description(OptionDescription.of(text("shuffle_interval.hint")))
-                        .binding(10, () -> ManhuntDefaults.get().shuffleMinutes, value -> { ManhuntDefaults.get().shuffleMinutes = value; ManhuntDefaults.save(); })
-                        .controller(option -> IntegerFieldControllerBuilder.create(option).min(1).max(1440)).build())
-                .option(integer("seal_seconds", 300, () -> ManhuntDefaults.get().sealSeconds, value -> { ManhuntDefaults.get().sealSeconds = value; ManhuntDefaults.save(); }, 3600, () -> true))
-                .option(toggle("seal_single", () -> ManhuntDefaults.get().sealSingle, value -> { ManhuntDefaults.get().sealSingle = value; ManhuntDefaults.save(); }, () -> true))
-                .option(toggle("seal_lines", () -> ManhuntDefaults.get().sealLines, value -> { ManhuntDefaults.get().sealLines = value; ManhuntDefaults.save(); }, () -> true))
-                .option(integer("compass_slot", 9, () -> ManhuntDefaults.get().compassSlot, value -> { ManhuntDefaults.get().compassSlot = value; ManhuntDefaults.save(); }, 9, () -> true))
-                .option(spawnRange(() -> ManhuntDefaults.get().spawnRange, value -> { ManhuntDefaults.get().spawnRange = value; ManhuntDefaults.save(); }, () -> true)).build();
+    private static OptionGroup defaults() {
+        var rules = ManhuntDefaults.get();
+        var group = OptionGroup.createBuilder().name(text("defaults")).collapsed(false).description(OptionDescription.of(text("defaults_hint")));
+        group.option(Option.<Boolean>createBuilder().name(ManhuntUiText.dizzyLabel())
+                .description(OptionDescription.of(text("dizzy.hint")))
+                .binding(false, () -> rules.dizzy, value -> { rules.dizzy = value; ManhuntDefaults.save(); })
+                .controller(BooleanControllerBuilder::create).build());
+        if (rules.dizzy)
+            group.option(integer("shuffle_interval", 10, () -> rules.shuffleMinutes, value -> { rules.shuffleMinutes = value; ManhuntDefaults.save(); }, 1440, () -> true));
+        group.option(toggle("seal_single", () -> rules.sealSingle, value -> { rules.sealSingle = value; ManhuntDefaults.save(); }, () -> true));
+        group.option(toggle("seal_lines", () -> rules.sealLines, value -> { rules.sealLines = value; ManhuntDefaults.save(); }, () -> true));
+        if (rules.sealSingle || rules.sealLines)
+            group.option(integer("seal_seconds", 300, () -> rules.sealSeconds, value -> { rules.sealSeconds = value; ManhuntDefaults.save(); }, 3600, () -> true));
+        group.option(integer("compass_slot", 9, () -> rules.compassSlot, value -> { rules.compassSlot = value; ManhuntDefaults.save(); }, 9, () -> true));
+        group.option(spawnRange(() -> rules.spawnRange, value -> { rules.spawnRange = value; ManhuntDefaults.save(); }, () -> true));
+        return group.build();
     }
     private static ManhuntRuntime.View view() { return ManhuntClient.view; }
     private static Option<String> spawnRange(java.util.function.Supplier<String> get, java.util.function.Consumer<String> set, BooleanSupplier allowed) {
@@ -120,27 +129,28 @@ public final class ManhuntYaclConfig {
                         value -> ManhuntClient.configure(role + "Cards", value.toString()))
                 .controller(option -> IntegerFieldControllerBuilder.create(option).min(1).max(Integer.MAX_VALUE))
                 .available(canEdit()).build(), ManhuntYaclConfig::canEdit));
-        current.option(track(Option.<Boolean>createBuilder().name(text(hunter ? "hunter_near_respawn" : "prey_free_respawn"))
-                .description(OptionDescription.of(text((hunter ? "hunter_near_respawn" : "prey_free_respawn") + ".hint")))
-                .binding(false, () -> view() != null && (hunter ? view().hunterRespawnNearPrey() : view().preyFreeRespawn()),
-                        value -> ManhuntClient.configure(hunter ? "hunterRespawnNearPrey" : "preyFreeRespawn", value.toString()))
-                .controller(BooleanControllerBuilder::create).available(canEdit()).build(), ManhuntYaclConfig::canEdit));
+        if (view() == null || !view().hardcore())
+            current.option(toggle(hunter ? "hunter_near_respawn" : "prey_free_respawn", false,
+                    () -> view() != null && (hunter ? view().hunterRespawnNearPrey() : view().preyFreeRespawn()),
+                    value -> ManhuntClient.configure(hunter ? "hunterRespawnNearPrey" : "preyFreeRespawn", value.toString()), ManhuntYaclConfig::canEdit));
         current.option(track(Option.<String>createBuilder().name(text(role + "_difficulty"))
                 .description(OptionDescription.of(text("difficulty_hint")))
                 .binding("easy", () -> view() == null ? "easy" : hunter ? view().hunterDifficulty() : view().preyDifficulty(), value -> ManhuntClient.configure(role, value))
                 .controller(option -> CyclingListControllerBuilder.create(option).values(ManhuntDefaults.DIFFICULTIES)
                         .formatValue(value -> Component.translatable("bingo.card_difficulty." + value))).available(canEdit()).build(), ManhuntYaclConfig::canEdit));
-        current.option(track(Option.<String>createBuilder().name(text("spawn_dimension"))
-                .description(OptionDescription.of(text("spawn_dimension.hint")))
-                .binding("minecraft:overworld", () -> view() == null ? "minecraft:overworld" : hunter ? view().hunterDimension() : view().preyDimension(), value -> ManhuntClient.configure(role + "Dimension", value))
-                .controller(option -> CyclingListControllerBuilder.create(option).values(view() == null || view().dimensions() == null ? java.util.List.of("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end") : view().dimensions())
-                        .formatValue(value -> switch (value) {
-                            case "minecraft:overworld" -> text("dimension.overworld");
-                            case "minecraft:the_nether" -> text("dimension.nether");
-                            case "minecraft:the_end" -> text("dimension.end");
-                            default -> Component.literal(value);
-                        }))
-                .available(canEdit()).build(), ManhuntYaclConfig::canEdit));
+        if (!hunter || view() == null || !"same".equals(view().spawnRange())) {
+            current.option(track(Option.<String>createBuilder().name(text("spawn_dimension"))
+                    .description(OptionDescription.of(text("spawn_dimension.hint")))
+                    .binding("minecraft:overworld", () -> view() == null ? "minecraft:overworld" : hunter ? view().hunterDimension() : view().preyDimension(), value -> ManhuntClient.configure(role + "Dimension", value))
+                    .controller(option -> CyclingListControllerBuilder.create(option).values(view() == null || view().dimensions() == null ? java.util.List.of("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end") : view().dimensions())
+                            .formatValue(value -> switch (value) {
+                                case "minecraft:overworld" -> text("dimension.overworld");
+                                case "minecraft:the_nether" -> text("dimension.nether");
+                                case "minecraft:the_end" -> text("dimension.end");
+                                default -> Component.literal(value);
+                            }))
+                    .available(canEdit()).build(), ManhuntYaclConfig::canEdit));
+        }
         var counts = track(ListOption.<Integer>createBuilder().name(text("custom_tiers")).description(OptionDescription.of(text("custom_tiers_hint")))
                 .binding(dev.yksir.bingomanhunt.core.BingoDifficulty.preset("easy"), () -> view() == null ? dev.yksir.bingomanhunt.core.BingoDifficulty.preset("easy") : hunter ? view().hunterCounts() : view().preyCounts(),
                         value -> ManhuntClient.configure(role + "Counts", new Gson().toJson(value)))

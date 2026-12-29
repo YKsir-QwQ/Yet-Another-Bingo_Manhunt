@@ -74,7 +74,7 @@ final class LobbyLayoutTest {
         assertSame(otherDisplay, LobbyLayout.transformation(otherDisplay));
     }
     @Test void featureGridKeepsTheNativeBaselineBelowTheTitle() {
-        assertEquals(-0.6, LobbyFeatures.position(new Vector3d(), 0).y + LobbyFeatures.HEIGHT, 0.00001);
+        assertEquals(-0.6, LobbyFeatures.row(new Vector3d(), 0, 5).y + LobbyFeatures.HEIGHT, 0.00001);
         assertTrue(LobbyLayout.MODE_TEXT_SCALE > LobbyLayout.TEXT_SCALE);
     }
 }

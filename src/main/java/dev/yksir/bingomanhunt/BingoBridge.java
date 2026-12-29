@@ -3,6 +3,8 @@ package dev.yksir.bingomanhunt;
 import dev.yksir.bingomanhunt.core.ManhuntMatch;
 import dev.yksir.bingomanhunt.core.ManhuntMatch.Role;
 import java.util.*;
+import me.jfenn.bingo.common.menu.MenuState;
+import me.jfenn.bingo.common.state.BingoState;
 import net.minecraft.network.chat.Component;
 import static dev.yksir.bingomanhunt.BingoAccess.*;
 
@@ -141,6 +143,16 @@ public final class BingoBridge {
         if (runtime == null || !runtime.enabled() || !available()) return;
         Object condition = call(field(checker, "options"), "getWinCondition");
         if (condition.getClass().getSimpleName().equals("Cards")) runtime.data.preyCards = Math.max(1, (int) call(condition, "getCards"));
+        else useFactionCards(); // Old lobbies can still carry Infinite or ReplaceGoals.
+    }
+    /** Native subpages live outside the root component that Manhunt replaces. Keep start warnings intact. */
+    static void enterHuntLobby() {
+        if (!ManhuntSpawns.active() || !available() || !preparingRound()) return;
+        useFactionCards();
+        var bingo = (BingoState) state();
+        var menu = bingo.getMenu();
+        if (menu instanceof MenuState.Features || menu instanceof MenuState.Goal || menu instanceof MenuState.Items
+                || menu instanceof MenuState.ResetPrompt) bingo.setMenu(MenuState.Root.INSTANCE);
     }
     public static void useFactionCards() {
         call(field(checker, "options"), "setWinCondition", construct("me.jfenn.bingo.api.options.BingoWinCondition$Cards", new Class<?>[]{int.class}, ManhuntRuntime.current().data.preyCards));
