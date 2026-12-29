@@ -12,6 +12,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import com.google.gson.*;
 import dev.yksir.bingomanhunt.core.ManhuntMatch;
+import dev.yksir.bingomanhunt.mixin.GoalOptionsMixin;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import me.jfenn.bingo.common.data.ScopedData;
 import net.minecraft.network.chat.Component;
 
 /** Real Bingo state, presets, roster service and serializers; only the Minecraft platform is simulated. */
@@ -24,6 +27,8 @@ final class BingoLobbyIntegrationTest {
     private Path previousRulesFile;
     private final Map<UUID, Object> handles = new LinkedHashMap<>();
     private final Map<Object, Object> scoreboard = new HashMap<>();
+    private final ScopedData scopedData = new ScopedData();
+    private final List<Set<?>> drawExclusions = new ArrayList<>();
 
     @BeforeEach void lobby() throws Exception {
         previousRulesFile = ManhuntRules.file; ManhuntRules.file = directory.resolve("remembered-rules.json");
@@ -36,7 +41,7 @@ final class BingoLobbyIntegrationTest {
         Object text = proxy("me.jfenn.bingo.platform.text.IText", (p, m, a) -> m.getReturnType().isInstance(p) ? p : null);
         Object textFactory = proxy("me.jfenn.bingo.platform.text.ITextFactory", (p, m, a) -> text);
         Object provider = make("me.jfenn.bingo.common.text.TextProvider", LoggerFactory.getLogger("bingo-test"), textFactory);
-        Object data = make("me.jfenn.bingo.common.data.ScopedData");
+        Object data = scopedData;
         var presets = new LinkedHashMap<Object, Object>();
         for (String id : List.of(BingoBridge.HUNTERS, BingoBridge.PREY)) {
             Object key = Arrays.stream(Class.forName("me.jfenn.bingo.common.team.BingoTeamKey").getMethods())
@@ -279,6 +284,109 @@ final class BingoLobbyIntegrationTest {
             assertEquals(ManhuntMatch.Winner.NONE, runtime.match.winner());
         }
     }
+    private static final String CHALLENGE = "yet-another-minecraft-bingo:challenge/";
+    private static final String DEATHS = CHALLENGE + "stat_custom_deaths", WARDEN = CHALLENGE + "stat_killed_by_warden";
+    private static final String INVERSE = CHALLENGE + "never_killed_by_zombie", MOB_KILL = CHALLENGE + "stat_killed_zombie";
+    private void loadDeathGoals() throws Exception {
+        var definitions = new LinkedHashMap<String, Object>();
+        for (String name : List.of("stat_custom_deaths", "stat_killed_by_warden", "never_killed_by_zombie",
+                "never_killed_by_creeper", "never_killed_by_skeleton", "stat_killed_zombie")) {
+            String path = "/data/yet-another-minecraft-bingo/yet-another-minecraft-bingo/objectives/challenge/" + name + ".json";
+            try (var stream = getClass().getResourceAsStream(path)) {
+                assertNotNull(stream, path);
+                definitions.put(CHALLENGE + name, decode("me.jfenn.bingo.common.card.data.ObjectiveData",
+                        new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)));
+            }
+        }
+        call(scopedData, "setObjectives", definitions);
+    }
+    @Test void preyRerollsExcludeRequiredDeathsAndHardcoreExcludesEvenInverseDeathsForBothTeams() throws Exception {
+        loadDeathGoals();
+        var runtime = hunterMode();
+        var deathOnly = Set.of(DEATHS, WARDEN);
+        var allDeath = Set.of(DEATHS, WARDEN, INVERSE, CHALLENGE + "never_killed_by_skeleton", CHALLENGE + "never_killed_by_creeper");
+        for (boolean hardcore : List.of(false, true, false)) {
+            boolean toggle = runtime.data.hardcore != hardcore;
+            runtime.data.hardcore = hardcore;
+            if (toggle) assertTrue(BingoBridge.rerollFromLobby());
+            var hunter = drawExclusions.get(drawExclusions.size() - 2);
+            var prey = drawExclusions.getLast();
+            assertEquals(hardcore ? allDeath : Set.of(), hunter);
+            assertTrue(prey.containsAll(hardcore ? allDeath : deathOnly));
+            assertEquals(hardcore, prey.contains(INVERSE));
+            assertTrue(prey.contains("test_0"), "Keep the opposing board's exclusions");
+            assertFalse(prey.contains(MOB_KILL));
+            assertFalse(hunter.contains(MOB_KILL));
+            for (var card : BingoBridge.cards()) {
+                assertEquals(25, list(card, "getEntries").size());
+                assertEquals(BingoBridge.role(card) == ManhuntMatch.Role.PREY, DeathObjectives.preyOptions(call(card, "getOptions")));
+            }
+        }
+    }
+    private Object withDeathGoals(Object card) {
+        var entries = new ArrayList<>(list(card, "getEntries"));
+        for (String goal : List.of(DEATHS, WARDEN, INVERSE, MOB_KILL)) {
+            entries.addFirst(make("me.jfenn.bingo.common.card.BingoCardEntry", goal, null, null, null));
+            entries.removeLast();
+        }
+        var updated = cardWithObjectives(card, entries, Map.of());
+        BingoCards.replace(state, card, updated);
+        return updated;
+    }
+    @Test void lobbyToggleReplacesOnlyBlockedCellsAndKeepsTeamAssignmentsInEitherMode() throws Exception {
+        loadDeathGoals();
+        var runtime = hunterMode();
+        var hunter = withDeathGoals(BingoBridge.activeCard(BingoBridge.HUNTERS));
+        var prey = withDeathGoals(BingoBridge.activeCard(BingoBridge.PREY));
+        runtime.rememberRules();
+        assertSame(hunter, BingoBridge.activeCard(BingoBridge.HUNTERS));
+        assertEquals(INVERSE, call(list(BingoBridge.activeCard(BingoBridge.PREY), "getEntries").get(1), "getObjectiveId"));
+        assertEquals("safe_2", call(list(BingoBridge.activeCard(BingoBridge.PREY), "getEntries").get(2), "getObjectiveId"));
+        runtime.data.hardcore = true;
+        runtime.rememberRules();
+        for (var original : List.of(hunter, prey)) {
+            var updated = BingoBridge.activeCard(original == hunter ? BingoBridge.HUNTERS : BingoBridge.PREY);
+            assertEquals(call(original, "getId"), call(updated, "getId"));
+            var entries = list(updated, "getEntries");
+            assertEquals(25, entries.size());
+            assertEquals(MOB_KILL, call(entries.getFirst(), "getObjectiveId"));
+            for (int i = 1; i <= 3; i++) assertEquals("safe_" + i, call(entries.get(i), "getObjectiveId"));
+            assertSame(list(original, "getEntries").get(4), entries.get(4));
+        }
+        runtime.data.enabled = false;
+        runtime.data.hardcore = false;
+        for (var card : List.copyOf(BingoBridge.cards())) withDeathGoals(card);
+        var ordinary = List.copyOf(BingoBridge.cards());
+        assertNull(BingoBridge.validateStart());
+        assertEquals(ordinary, BingoBridge.cards());
+        var originalExclusions = Set.of("already_drawn");
+        assertSame(originalExclusions, DeathObjectives.exclude(scopedData, true, originalExclusions));
+        runtime.data.hardcore = true;
+        assertNull(BingoBridge.validateStart());
+        for (var card : BingoBridge.cards()) {
+            var entries = list(card, "getEntries");
+            assertEquals(25, entries.size());
+            for (int i = 1; i <= 3; i++) assertEquals("safe_" + i, call(entries.get(i), "getObjectiveId"));
+        }
+    }
+    @Test void hardcoreHunterRetryNeverRestoresDeathGoalsWhenTheRemainingPoolRunsOut() throws Exception {
+        loadDeathGoals();
+        var runtime = hunterMode();
+        runtime.data.hardcore = true;
+        var hunter = BingoBridge.team(BingoBridge.HUNTERS);
+        var first = BingoBridge.activeCard(BingoBridge.HUNTERS);
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        for (int i = 0; i < 25; i++) runtime.match.hunterCapture(i);
+        assertTrue(BingoBridge.factionCardCompleted(hunter, first, true, null));
+        emptyObjectivePool = true;
+        drawExclusions.clear();
+        BingoBridge.advanceFactionCards();
+        assertEquals(2, drawExclusions.size());
+        for (var draw : drawExclusions) assertTrue(draw.containsAll(Set.of(DEATHS, WARDEN, INVERSE)));
+        assertTrue(drawExclusions.getFirst().contains("test_0"));
+        assertFalse(drawExclusions.getLast().contains("test_0"));
+        assertEquals(25, list(BingoBridge.activeCard(BingoBridge.HUNTERS), "getEntries").size());
+    }
     @Test void aDepletedPoolRetriesWithoutExclusionsAndAllFreeBoardsCannotAutoCycle() throws Exception {
         var runtime = hunterMode();
         Object hunter = BingoBridge.team(BingoBridge.HUNTERS);
@@ -302,6 +410,7 @@ final class BingoLobbyIntegrationTest {
         assertEquals("test_0", call(list(next, "getEntries").getFirst(), "getObjectiveId"));
     }
     @Test void preyMultipleCardsAdvanceSeparatelyAndOnlyFinalCardDelegatesVictoryToBingo() throws Exception {
+        loadDeathGoals();
         var runtime = hunterMode(); runtime.data.preyCards = 2; BingoBridge.useFactionCards();
         call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
         Object prey = BingoBridge.team(BingoBridge.PREY), hunter = BingoBridge.activeCard(BingoBridge.HUNTERS);
@@ -311,6 +420,7 @@ final class BingoLobbyIntegrationTest {
         assertFalse(BingoBridge.preyHasWon(), "A queued first card must not be counted again at the timeout boundary");
         BingoBridge.advanceFactionCards();
         Object second = BingoBridge.activeCard(BingoBridge.PREY);
+        assertTrue(drawExclusions.getLast().containsAll(Set.of(DEATHS, WARDEN)));
         assertNotEquals(call(first, "getId"), call(second, "getId")); assertSame(hunter, BingoBridge.activeCard(BingoBridge.HUNTERS));
         assertEquals(1, call(prey, "countCards")); assertFalse(runtime.match.completed(ManhuntMatch.Role.PREY, 0));
         assertFalse(BingoBridge.factionCardCompleted(prey, second, true, null));
@@ -322,6 +432,52 @@ final class BingoLobbyIntegrationTest {
         double distance = Math.hypot((int) call(point, "getX") + 123, (int) call(point, "getZ") - 247);
         assertTrue(distance >= 400 && distance <= 600); assertTrue(fixture.updated.isEmpty());
         assertEquals(Set.of("minecraft:the_end"), fixture.spreadPlayersFactory.searched);
+    }
+    @Test void nativeModeCommandCannotEnableLockoutDuringAHunt() throws Exception {
+        var runtime = hunterMode();
+        var hook = new GoalOptionsMixin() {};
+        Object card = BingoBridge.cards().getFirst();
+        for (boolean hunt : List.of(false, true)) {
+            runtime.data.enabled = hunt;
+            for (String mode : List.of("LockoutMode", "InventoryMode", "HiddenItemsMode", "ConsumeItemsMode")) {
+                var ci = new CallbackInfo(BingoVersion.CARD_MODE, true);
+                if (BingoCards.MODERN) {
+                    Object update = call(call(card, "getOptions"), "with" + mode, true);
+                    call(hook, "manhunt$blockLockout", card, update, ci);
+                } else {
+                    Object property = proxy("kotlin.reflect.KMutableProperty1", (p, m, a) -> "is" + mode);
+                    call(hook, "manhunt$blockLegacyLockout", card, property, null, ci);
+                }
+                assertEquals(hunt && mode.equals("LockoutMode"), ci.isCancelled(), mode);
+            }
+        }
+    }
+    @Test void staleLockoutIsRemovedWithoutRerollingOrChangingNormalBingo() throws Exception {
+        var runtime = hunterMode();
+        HuntCardMode.HIDDEN.toggle();
+        var before = BingoBridge.cards().stream().map(card -> call(card, "getId")).toList();
+        for (Object card : BingoBridge.cards()) enableMode(card, "LockoutMode");
+        String ordinary = BingoBridge.snapshotOptions();
+        runtime.data.rulesOptions = ordinary;
+        runtime.restoreRules();
+        assertNoLockout();
+        enableMode(BingoBridge.cards().getFirst(), "LockoutMode");
+        assertNull(BingoBridge.validateStart());
+        assertNoLockout();
+        enableMode(BingoBridge.cards().getLast(), "LockoutMode");
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        BingoBridge.applyFactionGoals();
+        assertNoLockout();
+        assertEquals(before, BingoBridge.cards().stream().map(card -> call(card, "getId")).toList());
+        assertTrue(HuntCardMode.HIDDEN.enabled());
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PREGAME"));
+        runtime.data.enabled = false;
+        BingoBridge.restoreOptions(ordinary);
+        for (Object card : BingoBridge.cards()) assertEquals(true, call(call(card, "getOptions"), "isLockoutMode"));
+    }
+    private void assertNoLockout() {
+        for (Object card : BingoBridge.cards()) assertEquals(false, call(call(card, "getOptions"), "isLockoutMode"));
+        for (Object saved : BingoCards.options(options)) assertEquals(false, call(saved, "isLockoutMode"));
     }
     @Test void specialModesApplyToBothCardsAndSurviveRerollsAndRuleRestoration() throws Exception {
         var runtime = hunterMode();
@@ -1149,13 +1305,26 @@ final class BingoLobbyIntegrationTest {
     private boolean emptyObjectivePool;
     private int emptyDraws;
     public final class Cards {
+        private final ScopedData data = scopedData;
         public Object generate(UUID id, long seed, Object options, Set<?> excluded) {
+            drawExclusions.add(Set.copyOf(excluded));
             var generated = card(id, options);
-            if (!emptyObjectivePool || excluded.isEmpty()) return generated;
+            if (!emptyObjectivePool || !excluded.contains("all") && !excluded.contains("test_0")) return generated;
             emptyDraws++;
             var free = make("me.jfenn.bingo.common.card.objective.BingoObjective$FreeSpace");
             var tile = make("me.jfenn.bingo.common.card.BingoCardEntry", call(free, "getId"), null, null, null);
             return cardWithObjectives(generated, Collections.nCopies(25, tile), Map.of(call(free, "getId"), free));
+        }
+        public Object replaceEntries(Object original, long seed, List<?> replace, Set<?> excluded) {
+            var entries = new ArrayList<>(list(original, "getEntries"));
+            for (var entry : replace) {
+                assertTrue(excluded.contains(call(entry, "getObjectiveId")));
+                int index = entries.indexOf(entry);
+                entries.set(index, make("me.jfenn.bingo.common.card.BingoCardEntry", "safe_" + index, null, null, null));
+            }
+            var updated = cardWithObjectives(original, entries, Map.of());
+            BingoCards.replace(state, original, updated);
+            return updated;
         }
         public void createInitialCards() {
             list(state, "getCards").clear();

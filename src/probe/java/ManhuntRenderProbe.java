@@ -146,7 +146,7 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
         data.getClass().getField("enabled").set(data, true);
         System.out.println("MANHUNT_CARD_NAMES_OK HUD, Y screen, map and memento");
     }
-    public record SettingsFixture(Object state, Object options) {}
+    public record SettingsFixture(Object state, Object options, Object cardService) {}
     // Bingo 2 can recreate goals and win conditions without implementing value equality.
     static String goalValue(Object card) throws Exception {
         return (String) type("dev.yksir.bingomanhunt.ManhuntGoals").getMethod("fromNative", Object.class)
@@ -184,7 +184,10 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
                 ((List<Object>) call(state, "getCards")).addAll(List.of(first, second));
                 call(options, "setCards", new ArrayList<>(List.of(call(first, "getOptions"), call(second, "getOptions"))));
             }
-            bridge.getMethod("attach", Object.class).invoke(null, new SettingsFixture(state, options));
+            Object cardService = uninitialized("me.jfenn.bingo.common.card.CardService");
+            field(cardService, "state", state);
+            field(cardService, "data", defaults("me.jfenn.bingo.common.data.ScopedData"));
+            bridge.getMethod("attach", Object.class).invoke(null, new SettingsFixture(state, options, cardService));
             Object component = type("net.minecraft.network.chat.Component").getMethod("literal", String.class).invoke(null, "probe");
             Object literal = make("me.jfenn.bingo.impl.TextImpl", component);
             Object factory = proxy("me.jfenn.bingo.platform.text.ITextFactory", (p, m, a) -> literal);
@@ -193,10 +196,8 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
             Object service = uninitialized("me.jfenn.bingo.common.options.OptionsService");
             field(service, "state", state); field(service, "options", options); field(service, "text", text);
             if (modern) {
-                Object cards = uninitialized("me.jfenn.bingo.common.card.CardService");
-                field(cards, "state", state);
-                field(cards, "eventBus", noop("me.jfenn.bingo.platform.event.IEventBus"));
-                field(service, "cardService", cards);
+                field(cardService, "eventBus", noop("me.jfenn.bingo.platform.event.IEventBus"));
+                field(service, "cardService", cardService);
             }
             field(service, "eventBus", noop("me.jfenn.bingo.platform.event.IEventBus"));
             field(service, "playerManager", proxy("me.jfenn.bingo.platform.IPlayerManager", (p, m, a) -> m.getName().equals("getPlayers") ? List.of() : null));

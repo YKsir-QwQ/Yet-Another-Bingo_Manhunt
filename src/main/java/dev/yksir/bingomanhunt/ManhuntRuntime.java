@@ -688,6 +688,7 @@ public final class ManhuntRuntime {
     }
     public void rememberRules() {
         if (!BingoBridge.available() || !BingoBridge.phase().equals("PREGAME")) return;
+        BingoBridge.repairDeathGoals();
         if (enabled()) { BingoBridge.syncCardRequirement(); data.rulesOptions = BingoBridge.snapshotOptions(); }
         String profile = GSON.toJson(ManhuntRules.capture(data));
         if (!profile.equals(rememberedProfile)) { ManhuntRules.save(data); rememberedProfile = profile; }

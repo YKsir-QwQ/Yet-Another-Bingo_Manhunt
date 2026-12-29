@@ -4,6 +4,7 @@ import dev.yksir.bingomanhunt.core.ManhuntMatch;
 import dev.yksir.bingomanhunt.core.ManhuntMatch.Role;
 import java.util.*;
 import me.jfenn.bingo.common.card.objective.BingoObjective;
+import me.jfenn.bingo.common.data.ScopedData;
 import me.jfenn.bingo.common.menu.MenuState;
 import me.jfenn.bingo.common.state.BingoState;
 import net.minecraft.network.chat.Component;
@@ -146,6 +147,7 @@ public final class BingoBridge {
     /** Native subpages live outside the root component that Manhunt replaces. Keep start warnings intact. */
     static void enterHuntLobby() {
         if (!ManhuntSpawns.active() || !available() || !preparingRound()) return;
+        HuntLockout.clear(state());
         useFactionCards();
         var bingo = (BingoState) state();
         var menu = bingo.getMenu();
@@ -202,16 +204,48 @@ public final class BingoBridge {
         call(options, "setStalemateBehavior", staticField("me.jfenn.bingo.api.options.StalemateBehavior", "NOTHING"));
         call(options, "setTeamAutoShuffle", false);
         call(options, "setPlayerKit", false); call(options, "setTeamKit", false);
-        Object service = field(checker, "cardService");
         long seed = (long) call(state(), "getRandomSeed");
-        Object hunter = call(service, "generate", UUID.randomUUID(), seed, cardOptions.get(0), Set.of());
+        Object hunter = generateFactionCard(Role.HUNTER, seed, cardOptions.get(0), Set.of());
         Set<String> exclude = new HashSet<>();
         for (Object entry : list(hunter, "getEntries")) exclude.add((String) call(entry, "getObjectiveId"));
-        Object prey = call(service, "generate", UUID.randomUUID(), seed + 31, cardOptions.get(1), exclude);
+        Object prey = generateFactionCard(Role.PREY, seed + 31, cardOptions.get(1), exclude);
         BingoCards.replaceAll(state(), List.of(hunter, prey));
         for (Object card : cards()) call(field(checker, "objectiveManager"), "init", card);
         // Hunt objectives are processed first: a simultaneous capture seals before prey scoring.
         assignCards(); configuredGame = gameId();
+    }
+    private static Object generateFactionCard(Role role, long seed, Object options, Set<String> excluded) {
+        Object service = field(checker, "cardService");
+        // Use the explicit role even before team assignment, including Bingo 2 without seed indices.
+        var filtered = DeathObjectives.exclude((ScopedData) field(service, "data"), role == Role.PREY, excluded);
+        return call(service, "generate", UUID.randomUUID(), seed, options, filtered);
+    }
+
+    /** A lobby can have cards from before the hardcore switch or from an older save. */
+    static void repairDeathGoals() {
+        var runtime = ManhuntRuntime.current();
+        if (runtime == null || !runtime.enabled() && !runtime.data.hardcore || !preparingRound()) return;
+        Object service = field(checker, "cardService");
+        var data = (ScopedData) field(service, "data");
+        boolean changed = false;
+        for (Object card : List.copyOf(cards())) {
+            boolean prey = runtime.enabled() && role(card) == Role.PREY;
+            if (!DeathObjectives.restricted(prey)) continue;
+            var invalid = list(card, "getEntries").stream()
+                    .filter(entry -> DeathObjectives.blocked(data, prey, (String) call(entry, "getObjectiveId"))).toList();
+            if (invalid.isEmpty()) continue;
+            var excluded = new HashSet<String>();
+            if (runtime.enabled()) for (Object other : cards()) {
+                if (other == card) continue;
+                for (Object entry : list(other, "getEntries")) excluded.add((String) call(entry, "getObjectiveId"));
+            }
+            // Bingo replaces only these cells, retaining card IDs, unaffected tiles and team assignments.
+            Object updated = call(service, "replaceEntries", card, call(card, "getSeed"), invalid,
+                    DeathObjectives.exclude(data, prey, excluded));
+            call(field(checker, "objectiveManager"), "init", updated);
+            changed = true;
+        }
+        if (changed) refreshCards();
     }
     static Object newOptions(String difficulty, List<Integer> custom) {
         Object options = construct("me.jfenn.bingo.common.options.BingoCardOptions", new Class<?>[]{});
@@ -232,12 +266,14 @@ public final class BingoBridge {
     }
     public static String validateStart() {
         var runtime = ManhuntRuntime.current();
+        repairDeathGoals();
         if (runtime == null || !runtime.enabled()) return null;
         if (!preparingRound() || !(boolean) call(state(), "isLobbyMode")) return "请在 Bingo 大厅中开始追猎模式";
         String error = rosterError();
         if (error != null) return error;
         String settingsError = runtime.validateRoleSettings();
         if (settingsError != null) return settingsError;
+        HuntLockout.clear(state());
         runtime.rememberRules();
         if (!Objects.equals(configuredGame, gameId())) configureCards();
         if (onlyFreeSpaces(cards().getFirst())) return "猎人棋盘至少需要一项任务，请调整难度或任务分布";
@@ -293,6 +329,7 @@ public final class BingoBridge {
     }
     public static void applyFactionGoals() {
         if (!ManhuntSpawns.active() || !available()) return;
+        if (phase().equals("PLAYING")) HuntLockout.clear(state());
         var data = ManhuntRuntime.current().data;
         for (Object card : cards()) {
             Role role = role(card); if (role == null) continue;
@@ -566,17 +603,16 @@ public final class BingoBridge {
             if (team == null || previous == null || !entry.getValue().equals(call(previous, "getId"))) continue;
             Set<String> exclude = new HashSet<>();
             for (Object current : cards()) for (Object tile : list(current, "getEntries")) exclude.add((String) call(tile, "getObjectiveId"));
-            Object next = call(field(checker, "cardService"), "generate", UUID.randomUUID(), (long) call(previous, "getSeed") + 1,
-                    copyCardOptions(call(previous, "getOptions")), exclude);
+            Role role = entry.getKey().equals(HUNTERS) ? Role.HUNTER : Role.PREY;
+            long nextSeed = (long) call(previous, "getSeed") + 1;
+            Object next = generateFactionCard(role, nextSeed, copyCardOptions(call(previous, "getOptions")), exclude);
             // Small custom pools can be exhausted by excluding both live cards. Free spaces
             // score automatically, so never allow them to generate a chain of instant wins.
-            if (entry.getKey().equals(HUNTERS) && onlyFreeSpaces(next))
-                next = call(field(checker, "cardService"), "generate", UUID.randomUUID(), (long) call(previous, "getSeed") + 1,
-                        copyCardOptions(call(previous, "getOptions")), Set.of());
+            if (role == Role.HUNTER && onlyFreeSpaces(next))
+                next = generateFactionCard(role, nextSeed, copyCardOptions(call(previous, "getOptions")), Set.of());
             call(field(checker, "objectiveManager"), "init", next);
             BingoCards.replace(state(), previous, next);
             BingoCards.syncTeam(state(), team, (UUID) call(next, "getId"));
-            Role role = entry.getKey().equals(HUNTERS) ? Role.HUNTER : Role.PREY;
             for (int i = 0; i < 25; i++) ManhuntRuntime.current().match.resetSlot(role, i);
             rememberObjectives(next, role, false);
             call(team, "setCurrentScore", construct("me.jfenn.bingo.common.team.TeamScore", new Class<?>[]{int.class, int.class, int.class}, 0, 0, call(team, "countCards")));
