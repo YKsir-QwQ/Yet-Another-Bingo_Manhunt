@@ -12,6 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import com.google.gson.*;
 import dev.yksir.bingomanhunt.core.ManhuntMatch;
+import net.minecraft.network.chat.Component;
 
 /** Real Bingo state, presets, roster service and serializers; only the Minecraft platform is simulated. */
 final class BingoLobbyIntegrationTest {
@@ -718,6 +719,7 @@ final class BingoLobbyIntegrationTest {
         assertEquals(ManhuntMatch.Winner.HUNTERS, runtime.match.winner());
         runtime.settleDeaths();
         assertEquals(BingoBridge.HUNTERS, runtime.data.hardcoreAllOutWinner);
+        assertNull(BingoBridge.hunterEliminationMessage(singleton("me.jfenn.bingo.common.game.GameEndReason$Bingo")));
         assertTrue((boolean) call(BingoBridge.team(BingoBridge.HUNTERS), "isFinished"));
         assertFalse((boolean) call(BingoBridge.team(BingoBridge.PREY), "isFinished"));
         assertEquals(0, call(BingoBridge.team(BingoBridge.HUNTERS), "countCards"));
@@ -766,6 +768,24 @@ final class BingoLobbyIntegrationTest {
         for (UUID id : expired) assertTrue(runtime.registerDeath(id));
         runtime.settleDeaths();
         assertEquals("POSTGAME", BingoBridge.phase()); assertEquals(BingoBridge.HUNTERS, runtime.data.hardcoreAllOutWinner);
+    }
+    @Test void lastPreyDeathExplainsTheWinWithoutClaimingTheHuntersCompletedACard() throws Exception {
+        var runtime = hunterMode();
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        BingoBridge.rememberParticipants();
+        Object bingo = singleton("me.jfenn.bingo.common.game.GameEndReason$Bingo");
+        assertNull(BingoBridge.hunterEliminationMessage(bingo));
+        assertTrue(runtime.registerDeath(runtime.match.prey().iterator().next()));
+        BingoBridge.huntersWin();
+        assertEquals(List.of(bingo), game.endReasons);
+        assertEquals(Component.translatable("bingo_manhunt.elimination_win"),
+                BingoBridge.hunterEliminationMessage(game.endReasons.getFirst()));
+        assertNull(BingoBridge.hunterEliminationMessage(singleton("me.jfenn.bingo.common.game.GameEndReason$Timer")));
+        runtime.data.enabled = false;
+        assertNull(BingoBridge.hunterEliminationMessage(bingo));
+        runtime.data.enabled = true;
+        call(state, "setGameId", UUID.randomUUID());
+        assertNull(BingoBridge.hunterEliminationMessage(bingo));
     }
     @Test void oldFreeRespawnOptionCannotPreventElimination() throws Exception {
         var runtime = hunterMode(); UUID prey = runtime.match.prey().iterator().next();
@@ -820,6 +840,7 @@ final class BingoLobbyIntegrationTest {
         assertEquals(ManhuntMatch.Winner.HUNTERS, runtime.match.winner()); assertTrue(runtime.match.timedOut());
         assertEquals(0, runtime.match.items(ManhuntMatch.Role.HUNTER)); assertSame(condition, call(options, "getWinCondition"));
         assertEquals(List.of(timer), game.endReasons);
+        assertNull(BingoBridge.hunterEliminationMessage(timer));
         assertFalse(BingoBridge.timeout(timer), "Do not finalize a timeout twice");
     }
     @Test void configuredLineCountAndCardCountDetermineWhetherPreyBeatTheDeadline() throws Exception {
@@ -838,6 +859,7 @@ final class BingoLobbyIntegrationTest {
         assertTrue(BingoBridge.timeout(singleton("me.jfenn.bingo.common.game.GameEndReason$Timer")));
         assertEquals(ManhuntMatch.Winner.PREY, runtime.match.winner()); assertFalse(runtime.match.timedOut());
         assertEquals("Bingo", game.endReasons.getFirst().getClass().getSimpleName());
+        assertNull(BingoBridge.hunterEliminationMessage(game.endReasons.getFirst()));
     }
     @Test void aSealedLineCannotBeatTheDeadlineAndNativeCardProgressionKeepsItsAssignment() throws Exception {
         var runtime = hunterMode();

@@ -317,10 +317,11 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
             if (call(menu, "spawn", handle) != display) throw new IllegalStateException("Native menu spawn failed");
             Object pos = props.get("Pos"), scaled = props.get("Transformation");
             double x = pos.getClass().getField("x").getDouble(pos), y = pos.getClass().getField("y").getDouble(pos);
-            if (Math.abs(x - 1.76) > .00001 || Math.abs(y - 1.076) > .00001
-                    || Math.abs((float) call(scaled, "m00") - 1.68) > .00001
-                    || Math.abs((float) call(scaled, "m11") - 0.3612) > .00001
-                    || Math.abs((float) call(scaled, "m22") - 0.042) > .00001)
+            double scale = type("dev.yksir.bingomanhunt.LobbyLayout").getField("SCALE").getFloat(null);
+            if (Math.abs(x - (.5 + 1.5 * scale)) > .00001 || Math.abs(y - (2 - 1.1 * scale)) > .00001
+                    || Math.abs((float) call(scaled, "m00") - 2 * scale) > .00001
+                    || Math.abs((float) call(scaled, "m11") - .43 * scale) > .00001
+                    || Math.abs((float) call(scaled, "m22") - .05 * scale) > .00001)
                 throw new IllegalStateException("Menu background lost its native rectangular proportions");
             if (resize.invoke(adapter, transformation) != transformation) throw new IllegalStateException("Menu scaling leaked to other displays");
             existing[0] = true;

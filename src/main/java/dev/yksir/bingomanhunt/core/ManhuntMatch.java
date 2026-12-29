@@ -75,9 +75,16 @@ public final class ManhuntMatch {
         if (winner != Winner.NONE) return;
         ticks++;
         // In inventory mode, check expired seals only after Bingo recounts held items.
-        if (lineSeals && inventoryClaims == null) for (int[] line : LINES)
-            if (Arrays.stream(line).anyMatch(i -> hunterSealedUntil[i] == ticks) && Arrays.stream(line).allMatch(i -> effective(Role.HUNTER, i)))
-                for (int i : line) sealedUntil[i] = Math.max(sealedUntil[i], ticks + sealTicks);
+        if (!lineSeals || inventoryClaims != null) return;
+        // Almost every tick has no expiring tile. Avoid allocating a stream for every line.
+        for (int[] line : LINES) {
+            boolean expired = false;
+            for (int i : line) if (hunterSealedUntil[i] == ticks) { expired = true; break; }
+            if (!expired) continue;
+            boolean complete = true;
+            for (int i : line) if (!effective(Role.HUNTER, i)) { complete = false; break; }
+            if (complete) for (int i : line) sealedUntil[i] = Math.max(sealedUntil[i], ticks + sealTicks);
+        }
     }
     public boolean die(UUID player) {
         if (winner != Winner.NONE || !prey.contains(player) || !dead.add(player)) return false;

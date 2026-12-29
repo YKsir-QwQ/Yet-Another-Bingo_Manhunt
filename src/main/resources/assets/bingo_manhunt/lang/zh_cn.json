@@ -67,6 +67,7 @@
   "bingo_manhunt.mode.win_hint": "所有猎物死亡，或限时结束前猎物未获胜，猎人获胜。",
   "bingo_manhunt.mode.seal_hint": "已开启的单格或整线封印每次持续 %s 秒。",
   "bingo_manhunt.timeout_win": "时间结束，猎物尚未达成目标，猎人阵营获胜！",
+  "bingo_manhunt.elimination_win": "猎物全部出局，猎人获胜！",
   "bingo_manhunt.seal_seconds": "单格与整线封印时长（秒）",
   "bingo_manhunt.seal_seconds.hint": "单格与整线共用时长，默认 600 秒，可设为 1–3600 秒。",
   "bingo_manhunt.seal_single": "单个任务触发封印",

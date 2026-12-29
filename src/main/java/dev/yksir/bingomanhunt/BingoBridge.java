@@ -498,6 +498,16 @@ public final class BingoBridge {
         return runtime != null && runtime.enabled() && runtime.match != null && runtime.match.timedOut()
                 && runtime.match.winner() == ManhuntMatch.Winner.HUNTERS;
     }
+    /** Bingo records an elimination win as a completed card. Only replace the result text. */
+    public static Component hunterEliminationMessage(Object reason) {
+        var runtime = ManhuntRuntime.current();
+        if (runtime == null || !runtime.enabled() || runtime.match == null || !available()
+                || !gameId().equals(runtime.data.game) || hardcoreAllOut()
+                || reason == null || !reason.getClass().getSimpleName().equals("Bingo")) return null;
+        var match = runtime.match;
+        return match.winner() == ManhuntMatch.Winner.HUNTERS && !match.timedOut() && match.livingPrey().isEmpty()
+                ? Component.translatable("bingo_manhunt.elimination_win") : null;
+    }
     public static boolean unsealedAchievement(Object objective, String team) {
         boolean achieved = (boolean) call(objective, "hasTeamAchieved", team);
         var runtime = ManhuntRuntime.current();

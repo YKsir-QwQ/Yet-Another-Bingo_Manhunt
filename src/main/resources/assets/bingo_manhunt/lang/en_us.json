@@ -67,6 +67,7 @@
   "bingo_manhunt.mode.win_hint": "Hunters win when all prey die or the time limit expires before prey win.",
   "bingo_manhunt.mode.seal_hint": "Enabled tile or line seals last %s seconds each.",
   "bingo_manhunt.timeout_win": "Time is up! Prey did not reach the goal. Hunters win!",
+  "bingo_manhunt.elimination_win": "All prey have been eliminated. Hunters win!",
   "bingo_manhunt.seal_seconds": "Tile and line duration (seconds)",
   "bingo_manhunt.seal_seconds.hint": "Tile and line seals share this duration. Choose 1–3600 seconds. Default 600.",
   "bingo_manhunt.seal_single": "Seal individual tasks",
