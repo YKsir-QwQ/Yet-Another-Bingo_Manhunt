@@ -24,6 +24,7 @@
     "LobbyLayoutMixin",
     "LobbyDisplayTransformMixin",
     "EliminationMixin",
+    "ObserverRespawnMixin",
     "CardViewPrivacyMixin",
     "GameMessagePrivacyMixin",
     "ScoreNotificationPrivacyMixin",

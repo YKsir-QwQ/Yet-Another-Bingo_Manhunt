@@ -14,14 +14,14 @@ public abstract class EliminationMixin {
     @Inject(method = "respawnPlayer", at = @At("HEAD"), cancellable = true)
     private void manhunt$skipTeamSpawn(IPlayerHandle player, CallbackInfo ci) {
         var runtime = ManhuntRuntime.current();
-        if (runtime != null && runtime.roundStatus(player.getUuid()) == ManhuntRuntime.RoundStatus.ELIMINATED)
+        if (runtime != null && ManhuntRespawn.respawnStatus(runtime, player.getUuid()) == ManhuntRuntime.RoundStatus.ELIMINATED)
             ci.cancel();
     }
     @Inject(method = "updateGameMode", at = @At("RETURN"))
     private void manhunt$preventReentry(IPlayerHandle player, boolean forceReset, CallbackInfo ci) {
         var runtime = ManhuntRuntime.current();
         if (runtime == null) return;
-        var status = runtime.roundStatus(player.getUuid());
+        var status = ManhuntRespawn.respawnStatus(runtime, player.getUuid());
         if (status == ManhuntRuntime.RoundStatus.ELIMINATED) player.setGameMode(PlayerGameMode.SPECTATOR);
         else if (status == ManhuntRuntime.RoundStatus.UNASSIGNED) player.setGameMode(PlayerGameMode.ADVENTURE);
     }

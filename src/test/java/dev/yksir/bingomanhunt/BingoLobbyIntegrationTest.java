@@ -278,6 +278,28 @@ final class BingoLobbyIntegrationTest {
             assertEquals(ManhuntMatch.Winner.NONE, runtime.match.winner());
         }
     }
+    @Test void aDepletedPoolRetriesWithoutExclusionsAndAllFreeBoardsCannotAutoCycle() throws Exception {
+        var runtime = hunterMode();
+        Object hunter = BingoBridge.team(BingoBridge.HUNTERS);
+        Object first = BingoBridge.activeCard(BingoBridge.HUNTERS);
+        emptyObjectivePool = true;
+        var empty = new Cards().generate((UUID) call(first, "getId"), 0, call(first, "getOptions"), Set.of("all"));
+        BingoCards.replace(state, first, empty);
+        assertTrue(BingoBridge.validateStart().contains("至少需要一项任务"));
+        call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
+        for (int i = 0; i < 25; i++) runtime.match.hunterCapture(i);
+        assertTrue(BingoBridge.factionCardCompleted(hunter, empty, true, null));
+        BingoBridge.advanceFactionCards();
+        assertSame(empty, BingoBridge.activeCard(BingoBridge.HUNTERS));
+        assertEquals(0, call(hunter, "countCards"));
+        BingoCards.replace(state, empty, first);
+        assertTrue(BingoBridge.factionCardCompleted(hunter, first, true, null));
+        BingoBridge.advanceFactionCards();
+        assertEquals(2, emptyDraws);
+        var next = BingoBridge.activeCard(BingoBridge.HUNTERS);
+        assertNotEquals(call(first, "getId"), call(next, "getId"));
+        assertEquals("test_0", call(list(next, "getEntries").getFirst(), "getObjectiveId"));
+    }
     @Test void preyMultipleCardsAdvanceSeparatelyAndOnlyFinalCardDelegatesVictoryToBingo() throws Exception {
         var runtime = hunterMode(); runtime.data.preyCards = 2; BingoBridge.useFactionCards();
         call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
@@ -961,8 +983,17 @@ final class BingoLobbyIntegrationTest {
         public void sendUpdatePackets(Object player) { refreshed++; }
     }
     public final class Objectives { public void init(Object card) { call(card, "setInitialized", true); } }
+    private boolean emptyObjectivePool;
+    private int emptyDraws;
     public final class Cards {
-        public Object generate(UUID id, long seed, Object options, Set<?> excluded) { return card(id, options); }
+        public Object generate(UUID id, long seed, Object options, Set<?> excluded) {
+            var generated = card(id, options);
+            if (!emptyObjectivePool || excluded.isEmpty()) return generated;
+            emptyDraws++;
+            var free = make("me.jfenn.bingo.common.card.objective.BingoObjective$FreeSpace");
+            var tile = make("me.jfenn.bingo.common.card.BingoCardEntry", call(free, "getId"), null, null, null);
+            return cardWithObjectives(generated, Collections.nCopies(25, tile), Map.of(call(free, "getId"), free));
+        }
         public void createInitialCards() {
             list(state, "getCards").clear();
             for (Object opts : list(options, "getCards")) addCard(card(UUID.randomUUID(), opts));

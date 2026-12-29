@@ -6,6 +6,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.phys.Vec3;
 import dev.yksir.bingomanhunt.core.SpawnRing;
 import static dev.yksir.bingomanhunt.BingoAccess.*;
 
@@ -13,8 +15,32 @@ import static dev.yksir.bingomanhunt.BingoAccess.*;
 public final class ManhuntRespawn {
     private static final Queue<Runnable> pending = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private ManhuntRespawn() {}
-    public static void tick() { Runnable task; while ((task = pending.poll()) != null) task.run(); }
+    public static void tick() {
+        Runnable task;
+        while ((task = pending.poll()) != null) task.run();
+        // PLAYING is already covered by ManhuntRuntime.tick. A reconnect can also land in the
+        // old lobby dimension while the results screen is open, before the next round starts.
+        var runtime = ManhuntRuntime.current();
+        if (runtime == null || !BingoBridge.phase().equals("POSTGAME") || !ownsResults(runtime)) return;
+        for (var player : runtime.server.getPlayerList().getPlayers()) {
+            UUID id = player.getUUID();
+            if (player.isAlive() && runtime.isParticipant(id) && runtime.eliminated(id))
+                observeRound(runtime.server, player, false);
+        }
+    }
     public static void clear() { pending.clear(); }
+    private static boolean ownsResults(ManhuntRuntime runtime) {
+        return (runtime.enabled() || runtime.data.hardcore) && runtime.data.participantsLocked
+                && BingoBridge.gameId().equals(runtime.data.participantsGame);
+    }
+    /** The last death may end the match before the client requests a respawn. Keep that
+     * observer in the same world without extending any gameplay rules into the results. */
+    public static ManhuntRuntime.RoundStatus respawnStatus(ManhuntRuntime runtime, UUID id) {
+        if (BingoBridge.phase().equals("POSTGAME") && ownsResults(runtime)
+                && runtime.isParticipant(id) && runtime.eliminated(id))
+            return ManhuntRuntime.RoundStatus.ELIMINATED;
+        return runtime.roundStatus(id);
+    }
     /** Only unassigned players wait in the pregame area. */
     static void waitInLobby(MinecraftServer server, ServerPlayer player) {
         if (player.gameMode() != GameType.ADVENTURE) player.setGameMode(GameType.ADVENTURE);
@@ -30,26 +56,37 @@ public final class ManhuntRespawn {
             return;
         }
     }
+    /** Choose the game world before vanilla sends the respawn packet or spends a respawn anchor. */
+    public static TeleportTransition observerSpawn(MinecraftServer server, ServerPlayer player,
+                                                    TeleportTransition.PostTeleportTransition after) {
+        String lobby = me.jfenn.bingo.common.ConstantsKt.getLOBBY_WORLD_IDENTIFIER();
+        var death = player.getLastDeathLocation().filter(pos -> !pos.dimension().identifier().toString().equals(lobby)).orElse(null);
+        var level = death == null ? null : server.getLevel(death.dimension());
+        var pos = player.blockPosition();
+        if (level != null) pos = death.pos();
+        else if (player.level().dimension().identifier().toString().equals(lobby)) {
+            // An older save may already be in the lobby with no recorded death position.
+            level = server.overworld();
+            pos = level.getRespawnData().pos();
+        } else level = player.level();
+        double y = Math.clamp(pos.getY(), level.getMinY(), level.getMaxY());
+        return new TeleportTransition(level, new Vec3(pos.getX() + 0.5, y, pos.getZ() + 0.5), Vec3.ZERO,
+                player.getYRot(), player.getXRot(), after);
+    }
     /** Vanilla spectator flight. Place a new observer once, then preserve free movement across reconnects. */
     static void observeRound(MinecraftServer server, ServerPlayer player, boolean justRespawned) {
         if (!player.isSpectator() && !player.setGameMode(GameType.SPECTATOR)) return;
         String lobby = me.jfenn.bingo.common.ConstantsKt.getLOBBY_WORLD_IDENTIFIER();
-        boolean inLobby = player.level().dimension().identifier().toString().equals(lobby);
-        if (!justRespawned && !inLobby) return;
-        var death = player.getLastDeathLocation().filter(pos -> !pos.dimension().identifier().toString().equals(lobby)).orElse(null);
-        var level = death == null ? null : server.getLevel(death.dimension());
-        // A save from an earlier version may already have the player in the lobby with no death position.
-        if (level == null && !inLobby) return;
-        var destination = level != null ? level : server.overworld();
-        var pos = level != null ? death.pos() : destination.getRespawnData().pos();
-        double y = Math.clamp(pos.getY(), destination.getMinY(), destination.getMaxY());
-        player.teleportTo(destination, pos.getX() + 0.5, y, pos.getZ() + 0.5,
-                Set.of(), player.getYRot(), player.getXRot(), true);
+        if (!justRespawned && !player.level().dimension().identifier().toString().equals(lobby)) return;
+        var target = observerSpawn(server, player, TeleportTransition.DO_NOTHING);
+        var pos = target.position();
+        if (player.level() == target.newLevel() && player.position().equals(pos)) return;
+        player.teleportTo(target.newLevel(), pos.x(), pos.y(), pos.z(), Set.of(), player.getYRot(), player.getXRot(), true);
     }
     public static void afterRespawn(ServerPlayer player, boolean alive) {
         var runtime = ManhuntRuntime.current();
         if (alive || runtime == null) return;
-        if (runtime.roundStatus(player.getUUID()) == ManhuntRuntime.RoundStatus.ELIMINATED) {
+        if (respawnStatus(runtime, player.getUUID()) == ManhuntRuntime.RoundStatus.ELIMINATED) {
             observeRound(runtime.server, player, true);
             return;
         }

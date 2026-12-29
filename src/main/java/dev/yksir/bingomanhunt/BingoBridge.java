@@ -3,6 +3,7 @@ package dev.yksir.bingomanhunt;
 import dev.yksir.bingomanhunt.core.ManhuntMatch;
 import dev.yksir.bingomanhunt.core.ManhuntMatch.Role;
 import java.util.*;
+import me.jfenn.bingo.common.card.objective.BingoObjective;
 import me.jfenn.bingo.common.menu.MenuState;
 import me.jfenn.bingo.common.state.BingoState;
 import net.minecraft.network.chat.Component;
@@ -228,6 +229,10 @@ public final class BingoBridge {
             BingoCards.syncTeam(state(), team, cardId);
         }
     }
+    private static final String FREE_SPACE = new BingoObjective.FreeSpace().getId();
+    private static boolean onlyFreeSpaces(Object card) {
+        return list(card, "getEntries").stream().allMatch(tile -> FREE_SPACE.equals(call(tile, "getObjectiveId")));
+    }
     public static String validateStart() {
         var runtime = ManhuntRuntime.current();
         if (runtime == null || !runtime.enabled()) return null;
@@ -238,6 +243,7 @@ public final class BingoBridge {
         if (settingsError != null) return settingsError;
         runtime.rememberRules();
         if (!Objects.equals(configuredGame, gameId())) configureCards();
+        if (onlyFreeSpaces(cards().getFirst())) return "猎人棋盘至少需要一项任务，请调整难度或任务分布";
         Object options = field(checker, "options");
         call(options, "setTeamAutoShuffle", false); call(options, "setPlayerKit", false); call(options, "setTeamKit", false);
         call(options, "setEndGameWhen", singleton("me.jfenn.bingo.api.options.EndWhen$FirstWin"));
@@ -516,7 +522,7 @@ public final class BingoBridge {
         UUID cardId = (UUID) call(card, "getId");
         // A stale callback must not seal again or advance the replacement card.
         if (hunter && (!winner || !cardId.equals(call(team, "getCardId"))
-                || active.items(Role.HUNTER) != ManhuntMatch.SIZE)) return true;
+                || active.items(Role.HUNTER) != ManhuntMatch.SIZE || onlyFreeSpaces(card))) return true;
         boolean recorded = history.stream().anyMatch(record -> cardId.equals(call(call(record, "getCard"), "getId")));
         if (!hunter && (!winner || (!kind.equals("Infinite") && completed + (recorded ? 0 : 1) >= quota))) return false;
         if (!recorded) {
@@ -546,6 +552,11 @@ public final class BingoBridge {
             for (Object current : cards()) for (Object tile : list(current, "getEntries")) exclude.add((String) call(tile, "getObjectiveId"));
             Object next = call(field(checker, "cardService"), "generate", UUID.randomUUID(), (long) call(previous, "getSeed") + 1,
                     copyCardOptions(call(previous, "getOptions")), exclude);
+            // Small custom pools can be exhausted by excluding both live cards. Free spaces
+            // score automatically, so never allow them to generate a chain of instant wins.
+            if (entry.getKey().equals(HUNTERS) && onlyFreeSpaces(next))
+                next = call(field(checker, "cardService"), "generate", UUID.randomUUID(), (long) call(previous, "getSeed") + 1,
+                        copyCardOptions(call(previous, "getOptions")), Set.of());
             call(field(checker, "objectiveManager"), "init", next);
             BingoCards.replace(state(), previous, next);
             BingoCards.syncTeam(state(), team, (UUID) call(next, "getId"));
