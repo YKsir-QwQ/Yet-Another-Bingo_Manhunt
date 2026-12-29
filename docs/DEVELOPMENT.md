@@ -1,6 +1,6 @@
 # 开发与构建
 
-[返回首页](../README.md) · [工程结构](ARCHITECTURE.md) · [整合包](MODPACK.md) · [验证范围](VALIDATION.md)
+[返回首页](../README.md) · [工程结构](ARCHITECTURE.md) · [安装说明](MODPACK.md) · [验证范围](VALIDATION.md) · [开发记录](WORKLOG.md)
 
 ## 本地构建
 
@@ -11,7 +11,7 @@
 .\gradlew.bat -p spectator build
 ```
 
-默认目标是 Minecraft 26.4.1。Manhunt 产物在 `build/libs/`，Bingo Spectator 在 `spectator/build/libs/`。安装时选择不带 `-sources` 的 JAR。Manhunt 自带出局后的原版自由旁观，观战设置面板、附身和只读背包由独立的 Bingo Spectator 提供。
+默认目标是 Minecraft 26.4.1。Manhunt 产物在 `build/libs/`，Bingo Spectator 在 `spectator/build/libs/`。安装时选择不带 `-sources` 的 JAR。
 
 | Minecraft | Fabric API | Fabric Loader | Yet Another Bingo（仅 Manhunt） |
 | --- | --- | --- | --- |
@@ -19,6 +19,31 @@
 | 26.4 | 0.169.4+26.4 | 0.20.1 | 3.0.1 |
 
 26.3 的 Manhunt 兼容源码可用 `-Pminecraft_version=26.3` 单独构建，依赖 Bingo 2.15.1。该目标不包含在当前发行文件中。
+
+## 构建整合包
+
+构建两个模组后，使用 Python 3.11 或更高版本运行 `python scripts/pack-manhunt.py --release`。输出目录为 `build/pack-work/`。[上游 Fabric 工程](https://gitlab.com/horrific-tweaks/bingo-modpack/-/tree/9f7d2fda1a4d0a94945c305550a3d2b673ac9a3d/fabric) 的版本与文件校验值见 [pack-baseline.json](pack-baseline.json)。
+
+<details>
+<summary>使用已下载的 JAR 或生成 packwiz 工程</summary>
+
+指定两份发行文件可跳过编译。
+
+```powershell
+python scripts/pack-manhunt.py --release --jar "yet-another-bingo-manhunt-1.3.0+mc26.4.1.jar" --spectator "bingo-spectator-1.1.0+mc26.4.1.jar"
+```
+
+省略 `--release` 可保留上游本地配置。用 `--packwiz` 生成可编辑工程，另加 `--base <官方整合包.mrpack>` 可使用本地整合包。
+
+```powershell
+git clone https://gitlab.com/horrific-tweaks/bingo-modpack.git build/pack-work/upstream
+git -C build/pack-work/upstream checkout --detach 9f7d2fda1a4d0a94945c305550a3d2b673ac9a3d
+python scripts/pack-manhunt.py --packwiz build/pack-work/upstream/fabric
+```
+
+修改前请将 `build/pack-work/packwiz-3.0.1-manhunt.1.3.0/fabric/` 复制到构建目录外，以免重新生成时覆盖。
+
+</details>
 
 ## 回归检查
 
@@ -38,7 +63,8 @@ python scripts/verify-release.py
 
 无界面检查使用临时入口，在所有模组完成通用初始化后，调用 `Commands.createVanilla` 构建并检查实际的命令树，然后在打开游戏窗口或创建世界前退出。主工程探针临时写入 `run/mods/`，请将开发实例和游玩实例分开。日志位于 `build/probes/` 与 `spectator/build/probe/`。JUnit 报告位于两个工程各自的 `build/reports/tests/test/`。
 
-### 游戏内复查
+<details>
+<summary>游戏内复查</summary>
 
 | 场景 | 预期结果 |
 | --- | --- |
@@ -47,8 +73,10 @@ python scripts/verify-release.py
 | 只安装 Manhunt 及其依赖，让一名玩家死亡出局并重连 | 出局玩家留在当前世界自由旁观。再让最后一名猎物出局，确认结算时重生也留在本局世界。 |
 | 双端加装 Bingo Spectator | 从大厅「更多功能」和 Mod Menu 都能打开「观战设置」。普通玩家可调整自己的附身显示，房主或有游戏管理权限的玩家可修改全服模式。 |
 
+</details>
+
 ## 发布
 
-1. 在两个工程各自的 `gradle.properties` 维护版本，并核对整合包依赖清单。版本变更写入 [CHANGELOG](../CHANGELOG.md)。GitHub 发行页读取 `docs/releases/<Manhunt 版本号>.md`，正文介绍模组功能，保留整合包下载链接和资源署名。
-2. 运行回归检查。`verify-release.py` 校验入口、Mixin、图标、模组依赖、版本范围和两个目标的字节码一致性，并输出 SHA-256。
-3. [GitHub Actions](../.github/workflows/build-mod.yml) 在主分支和发布标签上构建两个工程。与主版本相符的 `v*` 标签会执行 `python scripts/pack-manhunt.py --release`，把整合包和两个独立 JAR 放进同一条 Release。复现步骤见[打包说明](MODPACK.md)。
+在两个工程各自的 `gradle.properties` 中维护版本。功能介绍写入 `docs/releases/<版本号>.md`，保留整合包直链和资源署名。版本变更写入 [CHANGELOG](../CHANGELOG.md)。
+
+[GitHub Actions](../.github/workflows/build-mod.yml) 在主分支和 `v*` 标签上构建和测试。推送匹配主模组版本的标签时，工作流会发布整合包和两个 JAR。
