@@ -5,15 +5,21 @@
 <h1 align="center">Yet Another Bingo：Manhunt</h1>
 
 <p align="center">
-  <a href="https://horrific.dev/bingo/">Yet Another Bingo</a> 的追猎附属模组 · Minecraft 26.4 / 26.4.1 · Fabric
+  <a href="https://horrific.dev/bingo/">Yet Another Bingo</a> 的 Fabric 追猎附属模组 · <a href="README.en.md">English</a>
 </p>
 
 <p align="center">
   <strong><a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt.mrpack">下载整合包 · 26.4.1</a></strong>
   · <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest">单独下载模组</a>
   · <a href="docs/MODPACK.md">安装与联机</a>
+  · <a href="docs/VERSIONS.md">版本选择</a>
   · <a href="docs/GAMEPLAY.md">完整规则</a>
   · <a href="#常用指令">常用指令</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-Trailer-1.4.0.mp4"><img src="docs/media/manhunt.jpg" width="720" alt="追猎模式实机宣传片，点击下载 MP4"></a><br>
+  <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-Trailer-1.4.0.mp4">下载实机宣传片 · 40 秒 · 1080p</a>
 </p>
 
 猎物还差右上角一格就能连线。猎人可以沿着指南针追上去，也可以抢先完成自己棋盘右上角的任务，封住猎物的最后一格。双方的任务可以不同，**决定封印位置的是格子在棋盘上的坐标**。

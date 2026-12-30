@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest">下载模组</a>
   · <a href="../docs/MODPACK.md#手动安装">安装说明</a>
+  · <a href="../docs/VERSIONS.md">版本选择</a>
   · <a href="#观战指令">观战指令</a>
   · <a href="../README.md">追猎模式</a>
 </p>
