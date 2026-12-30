@@ -56,8 +56,8 @@ public final class SpectatorClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             SpectatorCameraSync.tick(client);
             while (picker.consumeClick()) {
-                if (active() && client.gui.screen() == null)
-                    client.gui.setScreen(new SpectatorPickerScreen());
+                if (active() && SpectatorGui.screen(client) == null)
+                    SpectatorGui.show(client, new SpectatorPickerScreen());
             }
         });
     }

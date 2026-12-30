@@ -5,7 +5,7 @@
 <h1 align="center">Bingo Spectator</h1>
 
 <p align="center">
-  独立的 Fabric 观战模组 · Minecraft 26.4 / 26.4.1 · 无需安装 Bingo
+  独立的 Fabric 观战模组 · 无需安装 Bingo · <a href="README.en.md">English</a>
 </p>
 
 <p align="center">
@@ -18,9 +18,20 @@
 
 **按 O 选择一名玩家**，飞到对方身边或跟随第一人称视角。跟随时可以查看对方的手持物品、生命值、快捷栏和只读背包。房主决定全服采用哪种观战模式，每位旁观者自行选择显示内容。
 
-## 开始观战
+## 安装与下载
 
-[Yet Another Bingo：Manhunt 整合包](../docs/MODPACK.md) 已包含本模组。单独安装时，在客户端和服务端准备 **Java 25、Fabric Loader 0.20.1、对应版本的 Fabric API**，将 `bingo-spectator-…jar` 放入各自的 `mods` 目录。
+[Yet Another Bingo：Manhunt 整合包](../docs/MODPACK.md) 已包含本模组。单独安装请使用 **Java 25**，按 Minecraft 版本下载一份 JAR，放入客户端和服务端各自的 `mods` 目录。下表给出独立安装时验证过的依赖组合。
+
+| Minecraft | Fabric Loader | Fabric API | 下载 Bingo Spectator 1.1.1 |
+| --- | --- | --- | --- |
+| 26.4 / 26.4.1 | 0.20.1 | 0.169.4+26.4 / 0.170.1+26.4.1 | [26.4 / 26.4.1](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/bingo-spectator-1.1.1%2Bmc26.4.1.jar) |
+| 26.3 | 0.20.1 | 0.167.0+26.3 | [26.3](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/bingo-spectator-1.1.1%2Bmc26.3.jar) |
+| 26.2 | 0.19.3 | 0.157.0+26.2 | [26.2](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/bingo-spectator-1.1.1%2Bmc26.2.jar) |
+| 26.1.2 | 0.19.2 | 0.150.0+26.1.2 | [26.1.2](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/bingo-spectator-1.1.1%2Bmc26.1.2.jar) |
+
+Minecraft 26.4 和 26.4.1 共用文件名含 `mc26.4.1` 的观战模组，Fabric API 仍应匹配各自的游戏版本。升级前移除旧版观战模组。
+
+## 开始观战
 
 1. **在普通世界中**，管理员可用 `/gamemode spectator Steve` 让玩家 Steve 进入旁观者模式。**在追猎模式中**，死亡出局的玩家重生后即可留在本局世界观战。
 2. 旁观者按 **O** 打开 **选择观战目标**，点击在线玩家的名字。再次按 **O** 可以换人。

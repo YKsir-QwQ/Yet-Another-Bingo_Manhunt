@@ -76,7 +76,8 @@ public final class SpectatorMod implements ModInitializer {
         return 0;
     }
     private static int status(CommandSourceStack source) {
-        source.sendSuccess(() -> Component.translatable("bingo_spectator.mode.status", mode.id), false);
+        source.sendSuccess(() -> Component.translatable("bingo_spectator.mode.status",
+                Component.translatable("bingo_spectator.settings." + mode.id)), false);
         return 1;
     }
     private static Path config() { return FabricLoader.getInstance().getConfigDir().resolve("bingo-spectator.properties"); }

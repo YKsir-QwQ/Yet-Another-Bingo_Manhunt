@@ -17,9 +17,9 @@
   "mixins": ["bingo_spectator.mixins.json", {"config": "bingo_spectator.client.mixins.json", "environment": "client"}],
   "suggests": {"modmenu": "*"},
   "depends": {
-    "fabricloader": ">=0.20.1",
-    "minecraft": ["26.4", "26.4.1"],
+    "fabricloader": ">=${loader}",
+    "minecraft": ["${minecraft}"],
     "java": ">=25",
-    "fabric-api": ">=0.169.4+26.4"
+    "fabric-api": ">=${fabricApi}"
   }
 }

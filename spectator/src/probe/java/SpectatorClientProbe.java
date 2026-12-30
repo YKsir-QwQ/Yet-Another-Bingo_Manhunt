@@ -6,39 +6,34 @@ import java.util.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.*;
-import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.spectator.categories.TeleportToPlayerMenuCategory;
 import net.minecraft.client.multiplayer.*;
 import net.minecraft.client.player.*;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.extract.LevelExtractor;
-import net.minecraft.client.renderer.state.level.*;
-import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Relative;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Runs after Fabric transforms the target classes and before Minecraft creates its window. */
 public final class SpectatorClientProbe implements ClientModInitializer {
-    private static Method hook(Class<?> target, String name) {
+    static Method hook(Class<?> target, String name) {
         Method method = Arrays.stream(target.getDeclaredMethods()).filter(m -> m.getName().contains(name))
                 .findFirst().orElseThrow(() -> new AssertionError(target.getName() + " missing " + name));
         method.setAccessible(true);
         return method;
     }
-    private static void set(Class<?> type, Object owner, String name, Object value) throws Exception {
+    static void set(Class<?> type, Object owner, String name, Object value) throws Exception {
         Field field = type.getDeclaredField(name);
         field.setAccessible(true);
         field.set(owner, value);
     }
-    private static <T> T fixture(Class<T> type) throws Exception {
+    static <T> T fixture(Class<T> type) throws Exception {
         // Bypass world, display and network constructors in this isolated test process.
         Class<?> unsafe = Class.forName("sun.misc.Unsafe");
         Field access = unsafe.getDeclaredField("theUnsafe");
@@ -111,28 +106,6 @@ public final class SpectatorClientProbe implements ClientModInitializer {
         if (camera.yRot() == 18f) throw new AssertionError("Old camera pose leaked");
         SpectatorCameraSync.reset(client);
     }
-    private static void hands() throws Exception {
-        var parent = new PlayerRenderState();
-        var access = (SpectatorHandsAccess) parent;
-        var view = access.bingoSpectator$cachedHands();
-        view.hasPlayer = true;
-        view.avatarRenderState = view.avatarSnapshot;
-        access.bingoSpectator$handsVisible(true);
-        var renderer = fixture(GameRenderer.class);
-        var mode = fixture(MultiPlayerGameMode.class);
-        set(MultiPlayerGameMode.class, mode, "localPlayerMode", GameType.SPECTATOR);
-        set(SpectatorPreferences.class, null, "display", SpectatorDisplay.HANDS_HUD);
-        var select = hook(GameRenderer.class, "bingoSpectator$targetHands");
-        var gate = hook(GameRenderer.class, "bingoSpectator$allowHandPass");
-        var camera = new CameraRenderState();
-        if (select.invoke(renderer, parent) != view || gate.invoke(renderer, mode, camera, view, null) != GameType.SURVIVAL)
-            throw new AssertionError("Spectator hands were blocked");
-        if (mode.getPlayerMode() != GameType.SPECTATOR || gate.invoke(renderer, mode, camera, parent, null) != GameType.SPECTATOR)
-            throw new AssertionError("Hand pass changed real game mode");
-        parent.reset();
-        if (select.invoke(renderer, parent) != parent || access.bingoSpectator$visibleHands() != null || view.hasPlayer
-                || access.bingoSpectator$cachedHands() != view) throw new AssertionError("Hand snapshot leaked or reallocated");
-    }
     private static void settings() throws Exception {
         if (FabricLoader.getInstance().getEntrypoints("bingo:observer_settings", java.util.function.Consumer.class)
                 .stream().noneMatch(SpectatorSettingsEntry.class::isInstance)) throw new AssertionError("Missing lobby entrypoint");
@@ -170,23 +143,19 @@ public final class SpectatorClientProbe implements ClientModInitializer {
     @Override public void onInitializeClient() {
         if (!Boolean.getBoolean("bingo.spectator.probe")) return;
         try {
-            var commands = Commands.createVanilla(Commands.CommandSelection.INTEGRATED, Commands.createValidationContext());
-            var root = commands.suggestionBox().dumpReport().getAsJsonObject().getAsJsonObject("children");
-            if (!root.has("bingospectator") || !root.getAsJsonObject("bingospectator").getAsJsonObject("children").has("mode"))
-                throw new AssertionError("Missing /bingospectator mode in integrated server command tree");
+            SpectatorCommandProbe.check();
             System.out.println("SPECTATOR_COMMANDS_OK INTEGRATED");
             settings();
             hook(ServerPlayer.class, "bingospectator$aliveCamera");
             hook(ServerGamePacketListenerImpl.class, "bingospectator$noFreeFlight");
             hook(ServerGamePacketListenerImpl.class, "bingospectator$attachInstead");
             hook(KeyboardInput.class, "bingoSpectator$attachedOnly");
-            hook(LevelExtractor.class, "bingoSpectator$extractHands");
-            hook(Hud.class, "bingoSpectator$targetHud");
+            hook(SpectatorGui.hudType(), "bingoSpectator$targetHud");
             hook(Minecraft.class, "bingoSpectator$viewInventory");
             hook(TeleportToPlayerMenuCategory.class, "bingoSpectator$teamOnly");
             portal();
             camera();
-            hands();
+            SpectatorHandProbe.check();
             System.out.println("SPECTATOR_PROBE_OK input, HUD, inventory, camera, portal, hand pass, target menu and server controls");
             System.exit(0);
         } catch (Throwable failure) {

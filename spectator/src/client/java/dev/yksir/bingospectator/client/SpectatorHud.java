@@ -5,7 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Font;
 import dev.yksir.bingospectator.ManhuntSpectatorInventoryPayload.Stats;
 import java.util.function.IntFunction;
-import net.minecraft.client.gui.GuiPipeline;
+import static dev.yksir.bingospectator.client.SpectatorScreen.hudPipeline;
 import net.minecraft.resources.Identifier;
 
 import net.minecraft.world.item.ItemStack;
@@ -15,7 +15,7 @@ public final class SpectatorHud {
     private SpectatorHud() {}
     public static boolean extract(GuiGraphicsExtractor g) {
         var mc = Minecraft.getInstance();
-        if (!SpectatorInventoryView.valid() || mc.gui.hud.getSpectatorGui().isMenuActive()) return false;
+        if (!SpectatorInventoryView.valid() || SpectatorGui.menuActive(mc)) return false;
         draw(g, SpectatorInventoryView.stats(), SpectatorInventoryView.selected(), SpectatorInventoryView::item, mc.font);
         return true;
     }
@@ -48,11 +48,11 @@ public final class SpectatorHud {
         }
         sprite(g, "experience_bar_background", x, bottom - 29, 182, 5);
         int fill = (int) (Math.clamp(s.experience(), 0, 1) * 182);
-        if (fill > 0) g.blitSprite(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("hud/experience_bar_progress"), 182, 5, 0, 0, x, bottom - 29, fill, 5);
+        if (fill > 0) g.blitSprite(hudPipeline(), Identifier.withDefaultNamespace("hud/experience_bar_progress"), 182, 5, 0, 0, x, bottom - 29, fill, 5);
         if (s.level() > 0) g.centeredText(font, Integer.toString(s.level()), g.guiWidth() / 2, bottom - 35, 0xff80ff20);
     }
     private static void sprite(GuiGraphicsExtractor g, String name, int x, int y, int w, int h) {
-        g.blitSprite(GuiPipeline.TEXTURED, Identifier.withDefaultNamespace("hud/" + name), x, y, w, h);
+        g.blitSprite(hudPipeline(), Identifier.withDefaultNamespace("hud/" + name), x, y, w, h);
     }
     static void item(GuiGraphicsExtractor g, ItemStack stack, int x, int y) {
         item(g, stack, x, y, Minecraft.getInstance().font);

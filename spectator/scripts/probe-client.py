@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1]
 wrapper = "gradlew.bat" if os.name == "nt" else "gradlew"
 gradle = next(path / wrapper for path in (root, root.parent) if (path / wrapper).exists())
 parser = argparse.ArgumentParser()
-parser.add_argument("--mc", default="26.4.1", choices=["26.4", "26.4.1"])
+parser.add_argument("--mc", default="26.4.1", choices=["26.1.2", "26.2", "26.3", "26.4", "26.4.1"])
 parser.add_argument("--offline", action="store_true")
 args = parser.parse_args()
 log = root / f"build/probe/client-{args.mc}.log"

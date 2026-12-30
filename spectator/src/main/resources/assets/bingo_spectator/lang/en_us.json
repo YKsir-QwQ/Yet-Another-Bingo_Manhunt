@@ -15,7 +15,7 @@
   "bingo_spectator.settings.display.clear": "See the world without hands or a HUD.",
   "bingo_spectator.settings.display.hands": "Show the player's hands and held items.",
   "bingo_spectator.settings.display.hands_hud": "Show hands, hotbar and survival stats.",
-  "bingo_spectator.settings.display.all": "Show the HUD and allow read-only inventory access.",
+  "bingo_spectator.settings.display.all": "Show the HUD and a read-only inventory.",
   "bingo_spectator.settings.loading": "Syncing spectator mode…",
   "bingo_spectator.settings.unsupported": "Server settings unavailable",
   "bingo_spectator.settings.personal_only": "You can still set your display preferences.",
@@ -41,5 +41,5 @@
   "bingo_spectator.spectator_backpack": "View backpack",
   "bingo_spectator.backpack.hint": "Attach to a player and select Show all. You can also use your inventory key.",
   "bingo_spectator.spectator_backpack.title": "%s's backpack",
-  "bingo_spectator.spectator_backpack.readonly": "Read only · Items cannot be moved or taken"
+  "bingo_spectator.spectator_backpack.readonly": "Read only · No item transfers"
 }

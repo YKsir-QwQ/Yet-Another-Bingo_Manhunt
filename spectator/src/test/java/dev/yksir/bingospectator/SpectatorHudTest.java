@@ -14,15 +14,13 @@ final class SpectatorHudTest {
         net.minecraft.SharedConstants.tryDetectVersion(); net.minecraft.server.Bootstrap.bootStrap();
     }
     record Sprite(String name, int x, int y, int width, int height) {}
-    static final class Graphics extends GuiGraphicsExtractor {
+    static final class Graphics extends HudTestGraphics {
         List<Sprite> sprites;
         List<String> labels;
         int width, height;
-        Graphics() { super(null, null, 0, 0); }
         @Override public int guiWidth() { return width; }
         @Override public int guiHeight() { return height; }
-        @Override public void blitSprite(GuiPipeline pipeline, Identifier id, int x, int y, int w, int h) { sprites.add(new Sprite(id.getPath(), x, y, w, h)); }
-        @Override public void blitSprite(GuiPipeline pipeline, Identifier id, int sw, int sh, int u, int v, int x, int y, int w, int h) { sprites.add(new Sprite(id.getPath(), x, y, w, h)); }
+        @Override void sprite(Identifier id, int x, int y, int w, int h) { sprites.add(new Sprite(id.getPath(), x, y, w, h)); }
         @Override public void centeredText(Font font, String value, int x, int y, int color) { labels.add(value); }
     }
     static Graphics graphics(int width, int height) throws Exception {

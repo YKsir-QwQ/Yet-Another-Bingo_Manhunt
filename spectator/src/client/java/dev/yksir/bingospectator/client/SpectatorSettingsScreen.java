@@ -16,7 +16,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /** Shared by the lobby and Mod Menu. Personal preferences work even on vanilla servers. */
-public final class SpectatorSettingsScreen extends Screen {
+public final class SpectatorSettingsScreen extends SpectatorScreen {
     private static final int BLUE = 0xff8adcf7, MINT = 0xff92ebbf, MUTED = 0xffbdc9d5, RED = 0xffffad98;
     private final Screen parent;
     private final boolean local;
@@ -48,7 +48,7 @@ public final class SpectatorSettingsScreen extends Screen {
 
     static void receive(Minecraft client, SpectatorSettingsPayload packet) {
         if (client.getConnection() == null) return;
-        Screen parent = client.gui.screen();
+        Screen parent = SpectatorGui.screen(client);
         if (parent instanceof SpectatorSettingsScreen screen && !screen.local) {
             boolean layoutChanged = screen.editable != packet.editable();
             screen.waiting = false;
@@ -58,7 +58,7 @@ public final class SpectatorSettingsScreen extends Screen {
             if (layoutChanged) screen.rebuildWidgets();
             else screen.updateLabels();
         } else if (packet.open() && client.player != null) {
-            client.gui.setScreen(new SpectatorSettingsScreen(parent, false, packet.mode(), packet.editable()));
+            SpectatorGui.show(client, new SpectatorSettingsScreen(parent, false, packet.mode(), packet.editable()));
         }
     }
 
@@ -71,10 +71,10 @@ public final class SpectatorSettingsScreen extends Screen {
     }
     private void updateLabels() {
         modes.forEach((option, button) -> {
-            button.setMessage(choice("settings." + option.id, mode == option, BLUE));
+            SpectatorLabels.set(font, button, choice("settings." + option.id, mode == option, BLUE));
             button.active = editable && !waiting;
         });
-        displays.forEach((option, button) -> button.setMessage(
+        displays.forEach((option, button) -> SpectatorLabels.set(font, button,
                 choice(displayKey(option), SpectatorPreferences.display() == option, MINT)));
     }
     private void select(SpectatorMode option) {
@@ -131,7 +131,7 @@ public final class SpectatorSettingsScreen extends Screen {
         var label = text("settings." + scope);
         g.text(font, label, right - 10 - font.width(label), y + 7, MUTED);
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor g) {
+    @Override protected void drawPanel(GuiGraphicsExtractor g) {
         int center = width / 2;
         g.centeredText(font, title, center, top, 0xffffffff);
         section(g, top + 18, 64, BLUE, "policy", local ? "local" : editable ? "server" : "read_only");
@@ -142,12 +142,11 @@ public final class SpectatorSettingsScreen extends Screen {
         }
         String hint = modeError ? "settings.failed" : waiting && mode != null ? "settings.loading"
                 : mode == null ? "settings.personal_only" : "settings.hint." + mode.id;
-        g.centeredText(font, text(hint), center, top + 66, modeError ? RED : MUTED);
+        g.centeredText(font, SpectatorLabels.fit(font, text(hint), span - 20), center, top + 66, modeError ? RED : MUTED);
         section(g, top + 90, 88, MINT, "display", "personal");
-        g.centeredText(font, text(displayError ? "settings.failed" : "settings." + displayKey(SpectatorPreferences.display())),
-                center, top + 162, displayError ? RED : MUTED);
-        super.extractRenderState(g);
+        var description = text(displayError ? "settings.failed" : "settings." + displayKey(SpectatorPreferences.display()));
+        g.centeredText(font, SpectatorLabels.fit(font, description, span - 20), center, top + 162, displayError ? RED : MUTED);
     }
-    @Override public void onClose() { minecraft.gui.setScreen(parent); }
+    @Override public void onClose() { SpectatorGui.show(minecraft, parent); }
     @Override public boolean isPauseScreen() { return false; }
 }

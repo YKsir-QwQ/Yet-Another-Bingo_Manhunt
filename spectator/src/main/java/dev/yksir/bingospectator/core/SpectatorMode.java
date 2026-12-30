@@ -10,7 +10,7 @@ public enum SpectatorMode {
     public SpectatorMode next() { return values()[(ordinal() + 1) % values().length]; }
     public static SpectatorMode parse(String id) {
         for (var mode : values()) if (mode.id.equals(id)) return mode;
-        throw new IllegalArgumentException("无效的观战模式");
+        throw new IllegalArgumentException("Unknown spectator mode");
     }
     public static SpectatorMode resolve(String id, boolean legacyAttachment) {
         if (id != null) { try { return parse(id); } catch (IllegalArgumentException ignored) {} }

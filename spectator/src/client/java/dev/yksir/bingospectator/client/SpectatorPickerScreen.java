@@ -6,11 +6,10 @@ import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /** Displays only server-approved targets. Paging keeps long rosters usable at minimum GUI size. */
-final class SpectatorPickerScreen extends Screen {
+final class SpectatorPickerScreen extends SpectatorScreen {
     private SpectatorStatePayload shown;
     private int page, rows, top;
     private Button backpack;
@@ -22,7 +21,10 @@ final class SpectatorPickerScreen extends Screen {
         return text("display", text("display." + SpectatorPreferences.display().name().toLowerCase(Locale.ROOT)));
     }
     private Button button(Component title, int x, int y, int w, Button.OnPress action) {
-        return addRenderableWidget(Button.builder(title, action).bounds(x, y, w, 20).build());
+        var button = addRenderableWidget(Button.builder(title, action).bounds(x, y, w, 20).build());
+        SpectatorLabels.set(font, button, title);
+        if (button.getMessage() != title) button.setTooltip(Tooltip.create(title));
+        return button;
     }
     @Override protected void init() {
         shown = SpectatorClient.view;
@@ -48,18 +50,17 @@ final class SpectatorPickerScreen extends Screen {
         button(displayName(), center - 106, y, 212, b -> {
             var next = SpectatorDisplay.of((SpectatorPreferences.display().ordinal() + 1) % SpectatorDisplay.values().length);
             SpectatorPreferences.set(next);
-            b.setMessage(displayName());
+            SpectatorLabels.set(font, b, displayName());
         }).setTooltip(Tooltip.create(text("display.hint")));
         backpack = button(text("spectator_backpack"), center - 142, y + 25, 140,
-                b -> { if (SpectatorInventoryView.backpack()) minecraft.gui.setScreen(new SpectatorBackpackScreen(this)); });
+                b -> { if (SpectatorInventoryView.backpack()) SpectatorGui.show(minecraft, new SpectatorBackpackScreen(this)); });
         backpack.active = SpectatorInventoryView.backpack();
         backpack.setTooltip(Tooltip.create(text("backpack.hint")));
         button(text("detach"), center + 2, y + 25, 140, b -> { SpectatorClient.watch(null); onClose(); })
                 .active = !SpectatorClient.mode().locked() && shown.camera() != null;
         button(Component.translatable("gui.done"), center - 106, y + 50, 212, b -> onClose());
     }
-    @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics);
+    @Override protected void drawOverlay(GuiGraphicsExtractor graphics, int mx, int my) {
         int center = width / 2;
         graphics.centeredText(font, title, center, top, 0xffffffff);
         graphics.centeredText(font, text("mode." + shown.mode()), center, top + 14, 0xff9ed8f0);

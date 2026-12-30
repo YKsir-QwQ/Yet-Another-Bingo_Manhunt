@@ -1,7 +1,15 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version '1.19.7'
 }
-if (!(minecraft_version in ['26.4', '26.4.1'])) throw new GradleException("Unsupported Minecraft version: $minecraft_version")
+def targets = [
+    '26.1.2': [api: '0.150.0+26.1.2', loader: '0.19.2', menu: 'p7gjPPpV'],
+    '26.2': [api: '0.157.0+26.2', loader: '0.19.3', menu: 'njXb639R'],
+    '26.3': [api: '0.167.0+26.3', loader: '0.20.1', menu: 'xckkBHD5'],
+    '26.4': [api: '0.169.4+26.4', loader: '0.20.1', menu: 'YGfRZrvk'],
+    '26.4.1': [api: '0.170.1+26.4.1', loader: '0.20.1', menu: 'YGfRZrvk']
+]
+def target = targets[minecraft_version]
+if (!target) throw new GradleException("Unsupported Minecraft version: $minecraft_version")
 group = 'dev.yksir'
 version = "${mod_version}+mc${minecraft_version}"
 base { archivesName = 'bingo-spectator' }
@@ -13,11 +21,23 @@ loom {
     splitEnvironmentSourceSets()
     mods { bingo_spectator { sourceSet sourceSets.main; sourceSet sourceSets.client } }
 }
+// 26.2 moved screens into Gui, 26.3 added extracted hands, 26.4 changed the draw callback.
+def bindings = [
+    '26.1.2': ['26.1', '26.1-26.2'],
+    '26.2': ['26.1-26.2', '26.2+', '26.2-26.3'],
+    '26.3': ['26.2+', '26.2-26.3', '26.3', '26.3+'],
+    '26.4': ['26.2+', '26.3+', '26.4+'],
+    '26.4.1': ['26.2+', '26.3+', '26.4+']
+][minecraft_version]
+bindings.each { range ->
+    sourceSets.client.java.srcDir("src/compat/${range}/client/java")
+    sourceSets.test.java.srcDir("src/compat/${range}/test/java")
+}
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    implementation 'net.fabricmc:fabric-loader:0.20.1'
-    implementation 'net.fabricmc.fabric-api:fabric-api:' + (minecraft_version == '26.4' ? '0.169.4+26.4' : '0.170.1+26.4.1')
-    clientCompileOnly 'maven.modrinth:modmenu:YGfRZrvk'
+    implementation "net.fabricmc:fabric-loader:${target.loader}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${target.api}"
+    clientCompileOnly "maven.modrinth:modmenu:${target.menu}"
     testImplementation platform('org.junit:junit-bom:6.0.3')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation 'org.ow2.asm:asm-tree:9.9'
@@ -38,13 +58,23 @@ tasks.named('test') {
     classpath += sourceSets.client.runtimeClasspath
 }
 processResources {
-    inputs.property 'version', project.version
-    filesMatching('fabric.mod.json') { expand(version: project.version) }
+    // Only the two 26.4 releases have been verified as binary-compatible.
+    def games = minecraft_version in ['26.4', '26.4.1'] ? ['26.4', '26.4.1'] : [minecraft_version]
+    def metadata = [version: project.version, loader: target.loader,
+                    minecraft: games.join('", "'), fabricApi: targets[games.first()].api]
+    inputs.properties(metadata)
+    filesMatching('fabric.mod.json') { expand metadata }
+    if ('26.1-26.2' in bindings) {
+        filesMatching('bingo_spectator.client.mixins.json') {
+            filter { line -> line.contains('"SpectatorHandStateMixin"') ? null : line }
+        }
+    }
 }
 
 // An opt-in, test-only Fabric entrypoint. Neither it nor its manifest is packaged in the mod.
 def compileSpectatorProbe = tasks.register('compileSpectatorProbe', JavaCompile) {
-    source fileTree('src/probe/java') { include '**/*.java' }
+    source 'src/probe/java'
+    bindings.each { range -> source "src/compat/${range}/probe/java" }
     classpath = sourceSets.client.runtimeClasspath
     destinationDirectory = layout.buildDirectory.dir('probe/classes')
 }
