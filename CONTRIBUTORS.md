@@ -1,6 +1,6 @@
 # 贡献者
 
-[OpenAI Codex](https://github.com/codex)（AI 编程助手）参与模组开发、双客户端测试、文档编写与[实机宣传片](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-Trailer-1.4.0.mp4)制作。
+[OpenAI Codex](https://github.com/codex)（AI 编程助手）参与模组开发、双客户端测试、文档编写与[实机宣传片](https://github.com/user-attachments/assets/0e8bbfa7-602c-4072-9ded-81e5f7fc9243)制作。
 
 ## 项目与资源
 

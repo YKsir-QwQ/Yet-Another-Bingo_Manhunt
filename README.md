@@ -17,10 +17,7 @@
   · <a href="#常用指令">常用指令</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-Trailer-1.4.0.mp4"><img src="docs/media/manhunt.jpg" width="720" alt="追猎模式实机宣传片，点击下载 MP4"></a><br>
-  <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-Trailer-1.4.0.mp4">下载实机宣传片 · 40 秒 · 1080p</a>
-</p>
+https://github.com/user-attachments/assets/0e8bbfa7-602c-4072-9ded-81e5f7fc9243
 
 猎物还差右上角一格就能连线。猎人可以沿着指南针追上去，也可以抢先完成自己棋盘右上角的任务，封住猎物的最后一格。双方的任务可以不同，**决定封印位置的是格子在棋盘上的坐标**。
 

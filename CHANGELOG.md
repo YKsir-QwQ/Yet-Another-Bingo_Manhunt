@@ -2,7 +2,7 @@
 
 ## 1.4.0 — 追猎模式、特殊玩法与管理员测试指令
 
-[实机宣传片 · 1080p](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-Trailer-1.4.0.mp4) · [双客户端验证记录](docs/VALIDATION.md)
+[实机宣传片](https://github.com/user-attachments/assets/0e8bbfa7-602c-4072-9ded-81e5f7fc9243) · [双客户端验证记录](docs/VALIDATION.md)
 
 - 中文模式名统一为「追猎模式」，棋盘与地图分别显示「猎人」「猎物」。普通 Bingo 沿用原队名。
 - 「更多功能」分为特殊玩法、封印规则、世界规则和团队与工具四栏。持有、隐藏任务、消耗、眩晕和极限模式各有对应图标。抢夺模式仅限普通 Bingo。

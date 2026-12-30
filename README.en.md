@@ -4,7 +4,7 @@
 
 [简体中文](README.md) · [Download the Fabric pack for Minecraft 26.4.1](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt.mrpack) · [Other versions](docs/VERSIONS.md) · [Standalone mods](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest)
 
-[![Manhunt gameplay trailer, 40 seconds, MP4](docs/media/manhunt.jpg)](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-Trailer-1.4.0.mp4)
+https://github.com/user-attachments/assets/0e8bbfa7-602c-4072-9ded-81e5f7fc9243
 
 The prey need one more tile in the top row. As a hunter, you can chase them with your compass or finish the top-right tile on your own card to block theirs. **The position matters, even when the tasks differ.**
 
