@@ -20,7 +20,7 @@ public final class TeammateSelectionScreen extends ClientScreen {
             page = Math.min(page, Math.max(0, (count - 1) / capacity));
             for (var target : view.teammates().subList(Math.min(page * capacity, count), Math.min((page + 1) * capacity, count))) {
                 var button = Button.builder(Component.literal(target.name()), b -> {
-                    minecraft.gui.setScreen(null);
+                    Screens.open(null);
                     ManhuntClient.send("team_tp", "target", target.id());
                 }).bounds(x, y, 220, 20).build();
                 button.setTooltip(Tooltip.create(Component.translatable("bingo_manhunt.team_tp.cost")));
@@ -46,6 +46,6 @@ public final class TeammateSelectionScreen extends ClientScreen {
         boolean available = view != null && "PLAYING".equals(view.phase()) && view.teamTeleport() && view.teamTeleportCooldownSeconds() <= 0;
         targets.forEach(button -> button.active = available);
     }
-    @Override public void onClose() { minecraft.gui.setScreen(parent); }
+    @Override public void onClose() { Screens.open(parent); }
     @Override public boolean isPauseScreen() { return false; }
 }

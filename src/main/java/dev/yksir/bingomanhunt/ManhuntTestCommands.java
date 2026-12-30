@@ -7,7 +7,6 @@ import dev.yksir.bingomanhunt.core.ManhuntMatch;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import java.util.*;
-import static net.minecraft.commands.CommandPermissionLevels.LEVEL_ADMINS;
 import static net.minecraft.commands.Commands.*;
 
 /** Native, serializable command permissions. Lobby controls affect the shared lobby, previews never do. */
@@ -15,12 +14,8 @@ final class ManhuntTestCommands {
     private ManhuntTestCommands() {}
 
     static LiteralArgumentBuilder<CommandSourceStack> tree() {
-        var test = literal("test").requires(hasPermission(LEVEL_ADMINS))
-                .executes(c -> reply(c.getSource(), """
-                        /manhunt test status  查看当前规则
-                        /manhunt test seal single|line|full  私人封印预览
-                        /manhunt test panel root|options|hunter|prey  切换共享大厅
-                        /manhunt test mode inventory|hidden|consume on|off  修改赛前玩法"""));
+        var test = literal("test").requires(hasPermission(BingoVersion.adminPermission()))
+                .executes(c -> reply(c.getSource(), Component.translatable("bingo_manhunt.test.help")));
         test.then(literal("status").executes(c -> run(c.getSource(), "status", "", false)));
         var panel = literal("panel");
         for (String name : List.of("root", "options", "hunter", "prey"))
@@ -42,34 +37,39 @@ final class ManhuntTestCommands {
     private static int run(CommandSourceStack source, String action, String name, boolean on) throws CommandSyntaxException {
         var runtime = ManhuntRuntime.current();
         try {
-            if (runtime == null || !BingoBridge.available()) throw new IllegalStateException("Bingo 尚未初始化");
+            if (runtime == null || !BingoBridge.available()) throw new IllegalStateException("bingo_manhunt.error.wait");
             switch (action) {
                 case "panel" -> {
                     runtime.openOptions(source.getPlayer(), name);
-                    return reply(source, "已切换追猎模式大厅面板 · " + name);
+                    return reply(source, Component.translatable("bingo_manhunt.test.panel", name));
                 }
                 case "mode" -> {
                     BingoBridge.requireLobby();
-                    if (!runtime.enabled()) throw new IllegalStateException("请先输入 /manhunt test panel options 启用追猎模式");
+                    if (!runtime.enabled()) throw new IllegalStateException("bingo_manhunt.error.test_lobby");
                     var option = HuntCardMode.valueOf(name.toUpperCase(Locale.ROOT));
                     option.set(on);
                 }
                 case "seal" -> { return reply(source, preview(runtime.data, name)); }
             }
             var d = runtime.data;
-            String modes = runtime.enabled() ? "追猎模式 · 持有模式" + flag(HuntCardMode.INVENTORY.enabled())
-                    + "  隐藏任务" + flag(HuntCardMode.HIDDEN.enabled()) + "  消耗" + flag(HuntCardMode.CONSUME.enabled()) : "普通 Bingo";
-            return reply(source, (BingoBridge.lobby() ? "大厅" : "非大厅") + " · " + modes
-                    + "\n单格" + flag(d.sealSingle) + "  整线" + flag(d.sealLines) + " · " + d.sealSeconds
-                    + " 秒  整盘 " + d.fullSealSeconds + " 秒\n极限" + flag(d.hardcore) + "  离线判死 " + d.offlineDeathMinutes + " 分钟");
+            Component modes = runtime.enabled()
+                    ? Component.translatable("bingo_manhunt.test.modes", flag(HuntCardMode.INVENTORY.enabled()),
+                            flag(HuntCardMode.HIDDEN.enabled()), flag(HuntCardMode.CONSUME.enabled()))
+                    : Component.translatable("bingo_manhunt.test.regular");
+            return reply(source, Component.translatable("bingo_manhunt.test.status",
+                    Component.translatable(BingoBridge.lobby() ? "bingo_manhunt.test.lobby" : "bingo_manhunt.test.outside"),
+                    modes, flag(d.sealSingle), flag(d.sealLines), d.sealSeconds, d.fullSealSeconds,
+                    flag(d.hardcore), d.offlineDeathMinutes));
         } catch (IllegalStateException e) {
-            throw new SimpleCommandExceptionType(Component.literal(e.getMessage())).create();
+            throw new SimpleCommandExceptionType(ManhuntText.problem(e)).create();
         }
     }
 
-    private static String flag(boolean enabled) { return enabled ? " 开" : " 关"; }
-    private static int reply(CommandSourceStack source, String message) {
-        source.sendSuccess(() -> Component.literal(message), false);
+    private static Component flag(boolean enabled) {
+        return Component.translatable(enabled ? "options.on" : "options.off");
+    }
+    private static int reply(CommandSourceStack source, Component message) {
+        source.sendSuccess(() -> message, false);
         return 1;
     }
 
@@ -95,7 +95,7 @@ final class ManhuntTestCommands {
         return match;
     }
 
-    static String preview(ManhuntRuntime.Saved rules, String type) {
+    static Component preview(ManhuntRuntime.Saved rules, String type) {
         var match = simulate(rules, type);
         var grid = new StringBuilder();
         var durations = new TreeSet<Long>();
@@ -108,9 +108,11 @@ final class ManhuntTestCommands {
                 durations.add(match.remainingTicks(i) / 20);
             }
         }
-        String label = switch (type) { case "single" -> "单格"; case "line" -> "整线"; default -> "整盘"; };
-        String seconds = String.join("、", durations.stream().map(String::valueOf).toList());
-        return "猎物棋盘预览 · " + label + " · 已封印 " + sealed + "/25" + grid
-                + (sealed == 0 ? "\n当前规则未触发封印" : "\n■ 剩余 " + seconds + " 秒");
+        var title = Component.translatable("bingo_manhunt.test.preview",
+                Component.translatable("bingo_manhunt.test." + type), sealed);
+        String seconds = String.join(", ", durations.stream().map(String::valueOf).toList());
+        return title.append(grid.toString()).append("\n").append(sealed == 0
+                ? Component.translatable("bingo_manhunt.test.no_seal")
+                : Component.translatable("bingo_manhunt.test.remaining", seconds));
     }
 }

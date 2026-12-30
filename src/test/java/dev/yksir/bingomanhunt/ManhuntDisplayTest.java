@@ -2,13 +2,12 @@ package dev.yksir.bingomanhunt;
 
 import java.util.*;
 import net.minecraft.network.chat.*;
-import dev.yksir.bingomanhunt.core.TrackingInfo;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class ManhuntDisplayTest {
     private static void visit(Component component, FormattedText.StyledContentConsumer<Object> consumer) {
-        BingoAccess.call(component, BingoCards.MODERN ? "visitUnbounded" : "visit", consumer, Style.EMPTY);
+        BingoAccess.call(component, MinecraftApi.VISITOR, consumer, Style.EMPTY);
     }
     @Test void standardModeLabelIsReplacedOnlyInManhunt() {
         var normal = Component.literal("Standard");
@@ -34,10 +33,12 @@ final class ManhuntDisplayTest {
         assertTrue(ManhuntUiText.scoreboardMode(original, Component.literal("正常模式"), false).getString().startsWith("? ☒"));
     }
     @Test void verticalTrackingUsesUpDownAndNoArrowAtTheSameBlockHeight() {
-        assertTrue(TrackingInfo.describe("Alex", true, true, 13, 12).endsWith("13 方块 ↑"));
-        assertTrue(TrackingInfo.describe("Alex", true, true, 13, -12).endsWith("13 方块 ↓"));
-        assertTrue(TrackingInfo.describe("Alex", true, true, 13, 0).endsWith("13 方块"));
-        assertFalse(TrackingInfo.describe("Alex", true, false, 13, 12).contains("↑"));
+        var distance = Component.translatable("bingo_manhunt.track.distance", "Alex", 13L);
+        assertEquals(distance.copy().append(" ↑"), ManhuntTracking.describe("Alex", true, 13, 12));
+        assertEquals(distance.copy().append(" ↓"), ManhuntTracking.describe("Alex", true, 13, -12));
+        assertEquals(distance, ManhuntTracking.describe("Alex", true, 13, 0));
+        assertEquals(Component.translatable("bingo_manhunt.track.dimension", "Alex"),
+                ManhuntTracking.describe("Alex", false, 13, 12));
     }
     @Test void optionalRulesAreOffAndDefaultSealsLastTenMinutes() {
         var saved = new ManhuntRuntime.Saved();

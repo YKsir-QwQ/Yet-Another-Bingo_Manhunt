@@ -2,15 +2,19 @@ plugins {
     id 'net.fabricmc.fabric-loom' version '1.19.7'
 }
 // Keep each game version paired with its upstream binary and nested API.
-def legacy = minecraft_version == '26.3'
-if (!(minecraft_version in ['26.3', '26.4', '26.4.1'])) throw new GradleException("Unsupported Minecraft version: $minecraft_version")
-def bingoId = legacy ? '2tozmqV3' : '9aCJxZ4U'
-def bingoApi = legacy ? '2.15.1' : '3.0.1'
-def kotlinVersion = legacy ? '2.3.21' : '2.4.21'
-def loader = legacy ? '0.19.5' : '0.20.1'
-def fabricApi = legacy ? '0.165.0+26.3' : (minecraft_version == '26.4' ? '0.169.4+26.4' : '0.170.1+26.4.1')
-def modMenu = legacy ? '21.0.0' : 'YGfRZrvk'
-def yacl = legacy ? '3.9.7+26.3-fabric' : 'f3Fh91cl'
+def targets = [
+    '26.1.2': ['3ejMHRvq', '0.150.0+26.1.2', 'p7gjPPpV', 'hzww5Tor', null],
+    '26.2':   ['gPrY3BJs', '0.157.0+26.2', 'njXb639R', 'cnfPzuFU', 'NDqH16LT'],
+    '26.3':   ['w11NomiH', '0.167.0+26.3', 'xckkBHD5', 's9SjoFu1', 'lXytLqWj'],
+    '26.4':   ['9aCJxZ4U', '0.169.4+26.4', 'YGfRZrvk', 'f3Fh91cl', 'JQNA7QrS'],
+    '26.4.1': ['9aCJxZ4U', '0.170.1+26.4.1', 'YGfRZrvk', 'f3Fh91cl', 'JQNA7QrS']
+]
+if (!targets.containsKey(minecraft_version)) throw new GradleException("Unsupported Minecraft version: $minecraft_version")
+def (bingoId, fabricApi, modMenu, yacl, placeholder) = targets[minecraft_version]
+def bingoApi = '3.0.1'
+def loader = '0.20.1'
+def legacy = !(minecraft_version in ['26.4', '26.4.1'])
+def kotlinVersion = '2.4.21'
 group = 'dev.yksir'
 version = "${mod_version}+mc${minecraft_version}"
 base { archivesName = 'yet-another-bingo-manhunt' }
@@ -22,7 +26,11 @@ loom {
     splitEnvironmentSourceSets()
     mods { bingo_manhunt { sourceSet sourceSets.main; sourceSet sourceSets.client } }
 }
-sourceSets.main.java.srcDir(legacy ? 'src/legacy/java' : 'src/modern/java')
+sourceSets.main.java.srcDir('src/modern/java')
+def api262 = minecraft_version == '26.1.2' ? 'pre262' : 'since262'
+sourceSets.main.java.srcDir("src/${api262}/main")
+sourceSets.client.java.srcDir("src/${api262}/client")
+sourceSets.main.java.srcDir(legacy ? 'src/legacyGame/java' : 'src/modernGame/java')
 sourceSets.client.java.srcDir(legacy ? 'src/legacyClient/java' : 'src/modernClient/java')
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
@@ -31,7 +39,7 @@ dependencies {
     implementation "maven.modrinth:mHeNceaH:$bingoId"
     compileOnly "org.jetbrains.kotlin:kotlin-stdlib:$kotlinVersion"
     runtimeOnly('maven.modrinth:D0D7J5Jj:' + (legacy ? 'Cq1cSSdf' : 'yIFidz6B'))
-    runtimeOnly('maven.modrinth:eXts2L7r:' + (legacy ? 'lXytLqWj' : 'JQNA7QrS'))
+    if (placeholder) runtimeOnly("maven.modrinth:eXts2L7r:$placeholder")
     clientImplementation "maven.modrinth:modmenu:$modMenu"
     clientImplementation "maven.modrinth:yacl:$yacl"
     testImplementation platform('org.junit:junit-bom:6.0.3')
@@ -70,9 +78,9 @@ tasks.named('test') {
 }
 processResources {
     // The two 26.4 releases use the same binary. Compile and test on both, ship one JAR.
-    def metadata = [version: project.version, minecraft: legacy ? '26.3' : '26.4',
+    def metadata = [version: project.version, minecraft: legacy ? minecraft_version : '26.4',
                     fabricApi: legacy ? fabricApi : '0.169.4+26.4',
-                    loader: loader, bingo: legacy ? '2.15.1+mc26.3' : bingoApi]
+                    loader: loader, bingo: bingoApi]
     inputs.properties(metadata)
     filesMatching('fabric.mod.json') {
         expand metadata

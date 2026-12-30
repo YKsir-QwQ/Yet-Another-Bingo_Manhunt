@@ -63,7 +63,7 @@ public final class ManhuntTeamChests {
         return null;
     }
     public void open(ServerPlayer player) {
-        if (!available(player)) throw new IllegalStateException("当前无法使用团队宝箱");
+        if (!available(player)) throw new IllegalStateException("bingo_manhunt.error.chest");
         checkRound();
         Object team = BingoBridge.playerTeam(player.getUUID());
         String id = BingoBridge.teamId(team);

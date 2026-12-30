@@ -11,7 +11,7 @@ public final class SpawnRing {
         public final String id; public final int min, max;
         Preset(String id, int min, int max) { this.id = id; this.min = min; this.max = max; }
         public static Preset from(String id) {
-            return Arrays.stream(values()).filter(p -> p.id.equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("无效的猎人出生范围"));
+            return Arrays.stream(values()).filter(p -> p.id.equals(id)).findFirst().orElseThrow(() -> new IllegalArgumentException("bingo_manhunt.error.spawn_range"));
         }
     }
     public record Chunk(int x, int z) {}

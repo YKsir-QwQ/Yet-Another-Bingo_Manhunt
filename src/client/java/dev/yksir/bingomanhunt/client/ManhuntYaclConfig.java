@@ -9,7 +9,6 @@ import dev.yksir.bingomanhunt.core.OfflineDeathClock;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.*;
 import net.minecraft.network.chat.Component;
 
@@ -19,7 +18,7 @@ public final class ManhuntYaclConfig {
     private ManhuntYaclConfig() {}
     public static boolean installed() { return FabricLoader.getInstance().isModLoaded("yet_another_config_lib_v3"); }
     public static Screen open(Screen parent, String ignoredTab) {
-        if (!installed()) return new AlertScreen(() -> Minecraft.getInstance().gui.setScreen(parent), text("config"), text("missing_yacl"));
+        if (!installed()) return new AlertScreen(() -> Screens.open(parent), text("config"), text("missing_yacl"));
         var config = YetAnotherConfigLib.createBuilder().title(text("config")).category(category());
         if (view() != null && view().enabled()) {
             config.category(roleCategory("hunter")).category(roleCategory("prey"));

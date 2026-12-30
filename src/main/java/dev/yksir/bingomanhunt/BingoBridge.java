@@ -51,9 +51,9 @@ public final class BingoBridge {
     public static boolean lobby() { return available() && phase().equals("PREGAME") && (boolean) call(state(), "isLobbyMode"); }
     public static boolean preparingRound() { return available() && Set.of("PREGAME", "STARTING_NEXT_ROUND").contains(phase()); }
     public static void requireLobby() {
-        if (!available()) throw new IllegalStateException("Bingo 尚未初始化");
-        if (!(boolean) call(state(), "isLobbyMode")) throw new IllegalStateException("请先通过原 Bingo 入口进入大厅");
-        if (!phase().equals("PREGAME")) throw new IllegalStateException("追猎模式选项只能在赛前修改");
+        if (!available()) throw new IllegalStateException("bingo_manhunt.error.wait");
+        if (!(boolean) call(state(), "isLobbyMode")) throw new IllegalStateException("bingo_manhunt.error.enter");
+        if (!phase().equals("PREGAME")) throw new IllegalStateException("bingo_manhunt.error.pregame");
     }
     public static boolean mayConfigure(UUID player) { return hasPermission(player, "getOptions", "getCONFIGURE_GAME"); }
     public static boolean mayJoin(UUID player) { return hasPermission(player, "getTeamJoin", "getCOMMAND_JOIN"); }
@@ -87,23 +87,23 @@ public final class BingoBridge {
     /** Joins through Bingo's service on the server thread, without dispatching an asynchronous command. */
     public static void join(UUID uuid, String id) {
         requireLobby();
-        if (!Set.of(HUNTERS, PREY).contains(id)) throw new IllegalArgumentException("无效的追猎模式阵营");
+        if (!Set.of(HUNTERS, PREY).contains(id)) throw new IllegalArgumentException("bingo_manhunt.error.team");
         Object handle = call(field(checker, "playerManager"), "getPlayer", uuid);
-        if (handle == null) throw new IllegalStateException("玩家不在当前 Bingo 服务器中");
+        if (handle == null) throw new IllegalStateException("bingo_manhunt.error.player");
         Object service = teamService();
         Object template = team(id);
         if (template == null) {
             Object preset = null;
             for (var entry : map(field(service, "data"), "getTeamPresets").entrySet())
                 if (id.equals(teamKeyId(entry.getKey()))) preset = entry.getValue();
-            if (preset == null) throw new IllegalStateException("Bingo 缺少阵营预设：" + id);
+            if (preset == null) throw new IllegalStateException("bingo_manhunt.error.preset");
             template = call(staticField("me.jfenn.bingo.common.team.BingoTeam", "Companion"), "fromPreset", id, preset);
         }
         call(service, "joinTeam", handle, template);
         refreshRosters();
         Object actual = call(service, "getPlayerTeam", handle);
         if (actual == null || !id.equals(teamId(actual)) || !players(id).contains(uuid))
-            throw new IllegalStateException("Bingo 未能保存选队，请重新选择阵营");
+            throw new IllegalStateException("bingo_manhunt.error.join");
         assignCards();
     }
     /** Reconcile online scoreboard membership before validating Start, including vanilla /team changes. */
@@ -117,13 +117,13 @@ public final class BingoBridge {
             if (actual != null) call(actual, "addPlayer", call(handle, "getProfile"));
         }
     }
-    static String rosterError() {
+    static Component rosterError() {
         refreshRosters();
         int hunters = players(HUNTERS).size(), prey = players(PREY).size();
-        if (hunters == 0 || prey == 0) return "猎人和猎物阵营都至少需要一名玩家（猎人：" + hunters + "，猎物：" + prey + "）";
+        if (hunters == 0 || prey == 0) return Component.translatable("bingo_manhunt.start.teams", hunters, prey);
         for (Object t : teams())
             if (!List.of(HUNTERS, PREY).contains(teamId(t)) && !((Collection<?>) call(t, "getPlayers")).isEmpty())
-                return "追猎模式仅支持红队（猎人）和蓝队（猎物），请重新选择阵营";
+                return Component.translatable("bingo_manhunt.start.choose");
         return null;
     }
     public static String snapshotOptions() {
@@ -264,19 +264,19 @@ public final class BingoBridge {
     private static boolean onlyFreeSpaces(Object card) {
         return list(card, "getEntries").stream().allMatch(tile -> FREE_SPACE.equals(call(tile, "getObjectiveId")));
     }
-    public static String validateStart() {
+    public static Component validateStart() {
         var runtime = ManhuntRuntime.current();
         repairDeathGoals();
         if (runtime == null || !runtime.enabled()) return null;
-        if (!preparingRound() || !(boolean) call(state(), "isLobbyMode")) return "请在 Bingo 大厅中开始追猎模式";
-        String error = rosterError();
+        if (!preparingRound() || !(boolean) call(state(), "isLobbyMode")) return Component.translatable("bingo_manhunt.start.lobby");
+        Component error = rosterError();
         if (error != null) return error;
-        String settingsError = runtime.validateRoleSettings();
+        Component settingsError = runtime.validateRoleSettings();
         if (settingsError != null) return settingsError;
         HuntLockout.clear(state());
         runtime.rememberRules();
         if (!Objects.equals(configuredGame, gameId())) configureCards();
-        if (onlyFreeSpaces(cards().getFirst())) return "猎人棋盘至少需要一项任务，请调整难度或任务分布";
+        if (onlyFreeSpaces(cards().getFirst())) return Component.translatable("bingo_manhunt.start.tasks");
         Object options = field(checker, "options");
         call(options, "setTeamAutoShuffle", false); call(options, "setPlayerKit", false); call(options, "setTeamKit", false);
         call(options, "setEndGameWhen", singleton("me.jfenn.bingo.api.options.EndWhen$FirstWin"));
@@ -302,7 +302,7 @@ public final class BingoBridge {
         var runtime = ManhuntRuntime.current();
         ManhuntMod.LOG.error("Could not find Manhunt spawnpoints in the selected range", error);
         if (runtime != null && runtime.enabled() && available() && phase().equals("STARTING")) {
-            runtime.server.getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal("所选猎人出生范围内未找到安全位置，已返回大厅；请更换范围、维度或种子。"), false);
+            runtime.server.getPlayerList().broadcastSystemMessage(Component.translatable("bingo_manhunt.start.spawn"), false);
             call(state(), "changeState", field(checker, "eventBus"), staticField("me.jfenn.bingo.api.state.GameState", "PREGAME"));
         }
     }

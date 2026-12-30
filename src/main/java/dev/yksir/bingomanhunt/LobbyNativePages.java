@@ -51,7 +51,8 @@ public final class LobbyNativePages {
             case "clear_items" -> "×";
             default -> null;
         }, () -> text(key), false,
-                handle -> click.accept(NativeLobbyUi.player(handle)), List::of, NativeLobbyUi.NATIVE_TEXT_SCALE);
+                handle -> click.accept(NativeLobbyUi.player(handle)),
+                () -> key.endsWith("_items") ? List.of(text(key + ".hint")) : List.of(), NativeLobbyUi.NATIVE_TEXT_SCALE);
     }
 
     // Both faction cards share a baseline with the clock and start button.
@@ -209,7 +210,7 @@ public final class LobbyNativePages {
 
         cardRules(page, new Vector3d(origin).add(1.6, 0, 0), hunter);
 
-        NativeLobbyUi.title(page, new Vector3d(origin).add(3.5, -0.5, 0), 1.6, text(role + "_difficulty"));
+        NativeLobbyUi.title(page, new Vector3d(origin).add(3.5, -0.5, 0), 1.6, text("lobby.difficulty"));
         List<String> names = ManhuntDefaults.DIFFICULTIES;
         for (int i = 0; i < names.size(); i++) {
             String name = names.get(i);
@@ -316,14 +317,14 @@ public final class LobbyNativePages {
         Object inventory = call(factory, "createSimpleContainer", stacks, 36);
         Object menu = call(factory, "createInventory", inventory, NativeLobbyUi.text(text(role + "_config")), true, NativeLobbyUi.callback(() -> {
             try {
-                if (!BingoBridge.mayConfigure(player.getUUID())) throw new IllegalStateException("你没有修改大厅设置的权限");
+                if (!BingoBridge.mayConfigure(player.getUUID())) throw new IllegalStateException("bingo_manhunt.error.lobby_rights");
                 List<String> items = new ArrayList<>();
                 for (Object wrapped : (Collection<?>) inventory) {
                     ItemStack stack = (ItemStack) call(wrapped, "getStack");
                     if (!stack.isEmpty()) items.add(ManhuntLoadout.serialize(runtime().server, stack));
                 }
                 runtime().configure(Map.of(role + "Items", GSON.toJson(items)));
-            } catch (RuntimeException e) { player.sendSystemMessage(Component.literal("初始物品未保存：" + e.getMessage())); }
+            } catch (RuntimeException e) { player.sendSystemMessage(Component.translatable("bingo_manhunt.message.kit", ManhuntText.problem(e))); }
         }));
         Object handle = call(NativeLobbyUi.service(page, "me.jfenn.bingo.platform.IPlayerManager"), "getPlayer", player.getUUID());
         call(handle, "openMenu", menu);

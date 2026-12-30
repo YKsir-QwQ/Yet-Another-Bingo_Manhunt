@@ -6,9 +6,9 @@ public final class ManhuntGoals {
     private ManhuntGoals() {}
     public static String validate(String value) {
         String[] parts = value.split(":");
-        if (parts.length != 2 || !(parts[0].equals("items") || parts[0].equals("lines"))) throw new IllegalArgumentException("无效的棋盘目标");
+        if (parts.length != 2 || !(parts[0].equals("items") || parts[0].equals("lines"))) throw new IllegalArgumentException("bingo_manhunt.error.goal");
         int count = Integer.parseInt(parts[1]), maximum = parts[0].equals("items") ? 25 : 12;
-        if (count < 1 || count > maximum) throw new IllegalArgumentException("棋盘目标数量超出范围");
+        if (count < 1 || count > maximum) throw new IllegalArgumentException("bingo_manhunt.error.range");
         return parts[0] + ":" + count;
     }
     public static String kind(String value) { return validate(value).split(":")[0]; }

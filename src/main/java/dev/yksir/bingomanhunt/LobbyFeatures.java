@@ -85,7 +85,7 @@ public final class LobbyFeatures {
             NativeLobbyUi.toggle(page, row(origin, i++, 5), WIDTH, HEIGHT,
                     mode::caption, mode::enabled, player -> mode.toggle(),
                     () -> List.of(mode.caption().withColor(0x55ff55),
-                            Component.translatable(mode.hint.getKey())), .70f, MODE);
+                            Component.translatable(mode.hint.getKey())), .64f, MODE);
         }
         NativeLobbyUi.toggle(page, row(origin, 3, 5), WIDTH, HEIGHT, ManhuntUiText::dizzyLabel,
                 () -> ManhuntRuntime.current().data.dizzy, player -> ManhuntRuntime.current().configure(

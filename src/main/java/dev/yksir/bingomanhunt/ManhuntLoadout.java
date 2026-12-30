@@ -59,11 +59,11 @@ public final class ManhuntLoadout {
         return parse(server.registryAccess(), entry);
     }
     static ItemStack parse(net.minecraft.core.HolderLookup.Provider registries, String entry) {
-        if (entry == null || entry.length() > MAX_ENTRY_LENGTH) throw new IllegalArgumentException("初始物品配置过长");
+        if (entry == null || entry.length() > MAX_ENTRY_LENGTH) throw new IllegalArgumentException("bingo_manhunt.error.kit_size");
         try {
             if (entry.trim().startsWith("{")) {
                 ItemStack stack = ItemStack.CODEC.parse(registries.createSerializationContext(JsonOps.INSTANCE), JsonParser.parseString(entry)).getOrThrow();
-                if (stack.isEmpty() || stack.getCount() < 1 || stack.getCount() > 64) throw new IllegalArgumentException("物品数量必须为 1–64");
+                if (stack.isEmpty() || stack.getCount() < 1 || stack.getCount() > 64) throw new IllegalArgumentException("bingo_manhunt.error.kit_count");
                 return stack;
             }
             StringReader reader = new StringReader(entry.trim());
@@ -71,16 +71,16 @@ public final class ManhuntLoadout {
             reader.skipWhitespace();
             int count = reader.canRead() ? reader.readInt() : 1;
             reader.skipWhitespace();
-            if (reader.canRead() || count < 1 || count > 64) throw new IllegalArgumentException("物品数量必须为 1–64");
+            if (reader.canRead() || count < 1 || count > 64) throw new IllegalArgumentException("bingo_manhunt.error.kit_count");
             ItemStack stack = item.createItemStack(count);
-            if (stack.isEmpty()) throw new IllegalArgumentException("初始物品不能是空气");
+            if (stack.isEmpty()) throw new IllegalArgumentException("bingo_manhunt.error.air");
             return stack;
-        } catch (CommandSyntaxException e) { throw new IllegalArgumentException("无效的初始物品：" + entry + "；" + e.getMessage()); }
+        } catch (CommandSyntaxException e) { throw new IllegalArgumentException("bingo_manhunt.error.bad_item", e); }
     }
     public static List<String> validate(MinecraftServer server, List<String> entries) {
-        if (entries == null || entries.size() > MAX_ITEMS) throw new IllegalArgumentException("每个阵营最多配置 32 项初始物品");
+        if (entries == null || entries.size() > MAX_ITEMS) throw new IllegalArgumentException("bingo_manhunt.error.kit_limit");
         if (entries.stream().mapToInt(e -> e == null ? MAX_TOTAL_LENGTH + 1 : e.length()).sum() > MAX_TOTAL_LENGTH)
-            throw new IllegalArgumentException("初始物品组件数据过多，请减少物品或组件");
+            throw new IllegalArgumentException("bingo_manhunt.error.kit_data");
         for (String entry : entries) parse(server, entry);
         return List.copyOf(entries);
     }

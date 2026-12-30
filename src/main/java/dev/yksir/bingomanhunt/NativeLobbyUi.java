@@ -50,7 +50,7 @@ public final class NativeLobbyUi {
             try { click.accept(player); }
             catch (RuntimeException e) {
                 ServerPlayer target = player(player);
-                if (target != null) target.sendSystemMessage(Component.literal("无法修改追猎模式选项：" + e.getMessage()));
+                if (target != null) target.sendSystemMessage(Component.translatable("bingo_manhunt.message.options", ManhuntText.problem(e)));
                 ManhuntMod.LOG.error("Manhunt lobby option failed", e);
             }
             return kotlin.Unit.INSTANCE;

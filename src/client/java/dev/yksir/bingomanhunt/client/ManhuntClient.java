@@ -25,13 +25,13 @@ public final class ManhuntClient implements ClientModInitializer {
             view = GSON.fromJson(packet.json(), ManhuntRuntime.View.class);
             ManhuntRuntime.clientCompassSlot(view.compassSlot());
             if (hasYacl()) ManhuntYaclConfig.onServerState();
-            if (view.openSelector()) context.client().gui.setScreen(new TargetSelectionScreen(context.client().gui.screen()));
+            if (view.openSelector()) Screens.open(new TargetSelectionScreen(Screens.current()));
             else if (view.openOptions()) {
-                try { context.client().gui.setScreen(openConfig(context.client().gui.screen(), view.configTab())); }
+                try { Screens.open(openConfig(Screens.current(), view.configTab())); }
                 catch (RuntimeException e) {
                     ManhuntMod.LOG.error("Could not open the Bingo Manhunt config tab", e);
                     if (context.client().player != null) context.client().player.sendSystemMessage(
-                            Component.literal("无法打开猎人配置：" + e.getMessage()));
+                            Component.translatable("bingo_manhunt.message.config", String.valueOf(e.getMessage())));
                 }
             }
         }));
@@ -57,7 +57,7 @@ public final class ManhuntClient implements ClientModInitializer {
     public static Screen openConfig(Screen parent) { return openConfig(parent, "mode"); }
     public static Screen openConfig(Screen parent, String tab) {
         if (hasYacl()) return ManhuntYaclConfig.open(parent, tab);
-        return new AlertScreen(() -> Minecraft.getInstance().gui.setScreen(parent),
+        return new AlertScreen(() -> Screens.open(parent),
                 Component.translatable("bingo_manhunt.config"), Component.translatable("bingo_manhunt.missing_yacl"));
     }
 }

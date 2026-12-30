@@ -8,7 +8,6 @@ import me.jfenn.bingo.impl.item.ItemStackImpl;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.core.component.*;
-import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityEquipment;
 import net.minecraft.world.entity.player.Inventory;
@@ -27,7 +26,7 @@ final class TeamChestTest {
         }
     }
     @Test void nineEighteenAndTwentySevenSlotsHaveLockedUnavailableRows() {
-        var registry = VanillaRegistries.createWorldLookup();
+        var registry = TestRegistries.world();
         for (int usable : List.of(9, 18, 27)) {
             var chest = ManhuntTeamChests.inventory(registry, usable, List.of(), saved -> {});
             var menu = new TeamChestMenu(1, new Inventory(null, new EntityEquipment()), chest, usable, p -> true);
@@ -44,7 +43,7 @@ final class TeamChestTest {
         }
     }
     @Test void twoViewersShareOneInventoryAndCannotTakeTheSameStackTwice() {
-        var chest = ManhuntTeamChests.inventory(VanillaRegistries.createWorldLookup(), 9, List.of(), saved -> {});
+        var chest = ManhuntTeamChests.inventory(TestRegistries.world(), 9, List.of(), saved -> {});
         var inventoryA = new Inventory(null, new EntityEquipment()); var inventoryB = new Inventory(null, new EntityEquipment());
         var first = new TeamChestMenu(1, inventoryA, chest, 9, p -> true);
         var second = new TeamChestMenu(2, inventoryB, chest, 9, p -> true);
@@ -56,7 +55,7 @@ final class TeamChestTest {
         assertEquals(20, total); assertTrue(inventoryB.isEmpty());
     }
     @Test void savedItemsKeepComponentsAndExcludeBarrierRows() {
-        var registry = VanillaRegistries.createWorldLookup(); var saved = new AtomicReference<List<String>>(List.of());
+        var registry = TestRegistries.world(); var saved = new AtomicReference<List<String>>(List.of());
         var chest = ManhuntTeamChests.inventory(registry, 9, List.of(), saved::set);
         var pickaxe = new ItemStack(Items.IRON_PICKAXE); pickaxe.set(DataComponents.UNBREAKABLE, net.minecraft.util.Unit.INSTANCE);
         pickaxe.set(DataComponents.CUSTOM_NAME, Component.literal("Custom tool")); ManhuntKeepItems.mark(pickaxe);
@@ -68,14 +67,14 @@ final class TeamChestTest {
         assertTrue(restored.getItem(9).is(Items.BARRIER));
     }
     @Test void invalidViewerCannotTakeItemsAfterRoundOrTeamChanges() {
-        var chest = ManhuntTeamChests.inventory(VanillaRegistries.createWorldLookup(), 9, List.of(), saved -> {});
+        var chest = ManhuntTeamChests.inventory(TestRegistries.world(), 9, List.of(), saved -> {});
         chest.setItem(0, new ItemStack(Items.DIAMOND, 5));
         var menu = new TeamChestMenu(1, new Inventory(null, new EntityEquipment()), chest, 9, p -> false);
         menu.clicked(0, 0, ContainerInput.PICKUP, null); assertTrue(menu.quickMoveStack(null, 0).isEmpty());
         assertEquals(5, chest.getItem(0).getCount());
     }
     @Test void scoringReadsOnlyEarnedItemsInUsableSlotsEvenWhenNobodyHasTheChestOpen() {
-        var registry = VanillaRegistries.createWorldLookup();
+        var registry = TestRegistries.world();
         var held = new ItemStackImpl(new ItemStack(Items.IRON_PICKAXE));
         var locked = ManhuntTeamChests.inventory(registry, 9, List.of(), ignored -> {}).getItem(9);
         for (int usable : List.of(9, 18, 27)) {
@@ -98,7 +97,7 @@ final class TeamChestTest {
         }
     }
     @Test void bingoConsumesTheRequiredAmountFromTheChestBeforeTouchingPersonalItems() throws Exception {
-        var registry = VanillaRegistries.createWorldLookup();
+        var registry = TestRegistries.world();
         var saved = new AtomicReference<List<String>>(List.of());
         var chest = ManhuntTeamChests.inventory(registry, 9, List.of(), saved::set);
         chest.setItem(0, new ItemStack(Items.DIAMOND, 2));

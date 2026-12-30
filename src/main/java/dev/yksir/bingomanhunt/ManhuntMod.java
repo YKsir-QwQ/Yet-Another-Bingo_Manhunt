@@ -66,7 +66,7 @@ public final class ManhuntMod implements ModInitializer {
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> {
             var root = literal("manhunt").executes(c -> {
-                c.getSource().sendSuccess(() -> Component.literal("/manhunt lobby | join hunter/prey | difficulty hunter/prey easy/medium/hard/extreme/impossible；在原 Bingo 大厅准备并开始"), false);
+                c.getSource().sendSuccess(() -> Component.translatable("bingo_manhunt.command.help"), false);
                 return 1;
             });
             root.then(literal("lobby").executes(c -> {
@@ -75,15 +75,15 @@ public final class ManhuntMod implements ModInitializer {
                     var runtime = requireRuntime();
                     runtime.openOptions(c.getSource().getPlayer());
                 }
-                catch (IllegalStateException e) { throw error(e.getMessage()); }
-                c.getSource().sendSuccess(() -> Component.literal("已打开追猎模式面板"), true); return 1;
+                catch (IllegalStateException e) { throw new SimpleCommandExceptionType(ManhuntText.problem(e)).create(); }
+                c.getSource().sendSuccess(() -> Component.translatable("bingo_manhunt.command.lobby"), true); return 1;
             }));
             for (String mode : List.of("enable", "disable"))
                 root.then(literal(mode).executes(c -> {
                     requireOperator(c.getSource());
                     try { requireRuntime().setEnabled(mode.equals("enable")); }
-                    catch (IllegalStateException e) { throw error(e.getMessage()); }
-                    c.getSource().sendSuccess(() -> Component.literal(mode.equals("enable") ? "已启用追猎模式" : "已关闭追猎模式，恢复普通 Bingo 设置"), true);
+                    catch (IllegalStateException e) { throw new SimpleCommandExceptionType(ManhuntText.problem(e)).create(); }
+                    c.getSource().sendSuccess(() -> Component.translatable("bingo_manhunt.command." + mode), true);
                     return 1;
                 }));
             var join = literal("join");
@@ -91,7 +91,7 @@ public final class ManhuntMod implements ModInitializer {
             for (String role : List.of("hunter", "prey")) {
                 join.then(literal(role).executes(c -> {
                     try { requireRuntime().join(c.getSource().getPlayerOrException(), role); }
-                    catch (IllegalStateException e) { throw error(e.getMessage()); }
+                    catch (IllegalStateException e) { throw new SimpleCommandExceptionType(ManhuntText.problem(e)).create(); }
                     return 1;
                 }));
                 var team = literal(role);
@@ -99,9 +99,11 @@ public final class ManhuntMod implements ModInitializer {
                     team.then(literal(difficulty).executes(c -> {
                         requireOperator(c.getSource());
                         var runtime = requireRuntime();
-                        if (!runtime.enabled() || !BingoBridge.lobby()) throw error("请先在原大厅启用追猎模式，且只能在赛前修改难度");
+                        if (!runtime.enabled() || !BingoBridge.lobby()) throw error("bingo_manhunt.error.difficulty_lobby");
                         runtime.setDifficulty(role, difficulty);
-                        c.getSource().sendSuccess(() -> Component.literal("已重新生成双方卡片，" + role + " 难度：" + difficulty), true);
+                        c.getSource().sendSuccess(() -> Component.translatable("bingo_manhunt.command.difficulty",
+                                Component.translatable(role.equals("hunter") ? "bingo_manhunt.hunters" : "bingo_manhunt.prey"),
+                                Component.translatable("bingo.card_difficulty." + difficulty)), true);
                         return 1;
                     }));
                 }
@@ -114,12 +116,12 @@ public final class ManhuntMod implements ModInitializer {
     // Bingo host rights depend on the current lobby. 26.4 cannot serialize that predicate into a command tree.
     private static void requireOperator(CommandSourceStack source) throws CommandSyntaxException {
         if (source.getEntity() == null || source.getEntity() instanceof ServerPlayer p && BingoBridge.mayConfigure(p.getUUID())) return;
-        throw error("没有权限修改对局设置");
+        throw error("bingo_manhunt.error.operator");
     }
     private static ManhuntRuntime requireRuntime() throws CommandSyntaxException {
-        var runtime = ManhuntRuntime.current(); if (runtime == null || !BingoBridge.available()) throw error("Bingo 尚未初始化"); return runtime;
+        var runtime = ManhuntRuntime.current(); if (runtime == null || !BingoBridge.available()) throw error("bingo_manhunt.error.wait"); return runtime;
     }
     private static CommandSyntaxException error(String text) {
-        return new SimpleCommandExceptionType(Component.literal(text)).create();
+        return new SimpleCommandExceptionType(Component.translatable(text)).create();
     }
 }

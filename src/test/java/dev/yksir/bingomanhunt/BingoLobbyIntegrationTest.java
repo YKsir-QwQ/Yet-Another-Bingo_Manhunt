@@ -394,7 +394,7 @@ final class BingoLobbyIntegrationTest {
         emptyObjectivePool = true;
         var empty = new Cards().generate((UUID) call(first, "getId"), 0, call(first, "getOptions"), Set.of("all"));
         BingoCards.replace(state, first, empty);
-        assertTrue(BingoBridge.validateStart().contains("至少需要一项任务"));
+        assertEquals(net.minecraft.network.chat.Component.translatable("bingo_manhunt.start.tasks"), BingoBridge.validateStart());
         call(state, "setState", staticField("me.jfenn.bingo.api.state.GameState", "PLAYING"));
         for (int i = 0; i < 25; i++) runtime.match.hunterCapture(i);
         assertTrue(BingoBridge.factionCardCompleted(hunter, empty, true, null));

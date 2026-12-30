@@ -6,6 +6,11 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ManhuntTestCommandsTest {
+    @org.junit.jupiter.api.BeforeAll static void bootstrap() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
     @Test void onlyAdministratorsAndOwnersCanReachAnyTestAction() {
         var test = ManhuntTestCommands.tree().build();
         var predicate = assertInstanceOf(PermissionProviderCheck.class, test.getRequirement());
@@ -38,12 +43,14 @@ class ManhuntTestCommandsTest {
     @Test void disabledSealsAndLongerExistingSealsRemainEffectiveInThePreview() {
         var rules = new ManhuntRuntime.Saved();
         rules.fullSealSeconds = 60;
-        assertTrue(ManhuntTestCommands.preview(rules, "full").contains("600 秒"));
+        assertTrue(ManhuntTestCommands.preview(rules, "full").getSiblings().contains(
+                net.minecraft.network.chat.Component.translatable("bingo_manhunt.test.remaining", "600")));
         rules.sealSingle = false;
-        assertTrue(ManhuntTestCommands.preview(rules, "single").contains(" 0/25"));
-        assertTrue(ManhuntTestCommands.preview(rules, "line").contains(" 5/25"));
+        assertEquals(0, ManhuntTestCommands.preview(rules, "single").getSiblings().getFirst().getString().chars().filter(c -> c == '■').count());
+        assertEquals(5, ManhuntTestCommands.preview(rules, "line").getSiblings().getFirst().getString().chars().filter(c -> c == '■').count());
         rules.sealLines = false;
-        assertTrue(ManhuntTestCommands.preview(rules, "line").contains(" 0/25"));
-        assertTrue(ManhuntTestCommands.preview(rules, "full").contains("60 秒"));
+        assertEquals(0, ManhuntTestCommands.preview(rules, "line").getSiblings().getFirst().getString().chars().filter(c -> c == '■').count());
+        assertTrue(ManhuntTestCommands.preview(rules, "full").getSiblings().contains(
+                net.minecraft.network.chat.Component.translatable("bingo_manhunt.test.remaining", "60")));
     }
 }

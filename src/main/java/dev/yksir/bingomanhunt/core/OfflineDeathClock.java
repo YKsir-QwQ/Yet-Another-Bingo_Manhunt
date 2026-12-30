@@ -11,7 +11,7 @@ public final class OfflineDeathClock {
         return minutes;
     }
     public static long limit(int minutes) {
-        if (minutes < 1 || minutes > 1440) throw new IllegalArgumentException("离线死亡时间必须为 1–1440 分钟");
+        if (minutes < 1 || minutes > 1440) throw new IllegalArgumentException("bingo_manhunt.error.disconnect");
         return minutes * 1200L;
     }
     public static Set<UUID> tick(Map<UUID, Long> ticks, Set<UUID> participants, Set<UUID> online, Set<UUID> eliminated, int minutes) {

@@ -21,11 +21,11 @@ public final class BingoScreenActions {
         this.hud = hud;
         helper = (IMutableScreenHelper) BingoAccess.field(hud, "helper");
         var factory = (IButtonFactory) BingoAccess.field(hud, "buttonFactory");
-        teleport = button(factory, "team_tp.select", () -> Minecraft.getInstance().gui.setScreen(new TeammateSelectionScreen(helper.getScreen())));
+        teleport = button(factory, "team_tp.select", () -> Screens.open(new TeammateSelectionScreen(helper.getScreen())));
         ((ButtonImpl) teleport).getButton().setTooltip(Tooltip.create(Component.translatable("bingo_manhunt.team_tp.cost")));
         chest = button(factory, "team_chest", () -> {
             // The native Y screen may pause an integrated server. Resume before asking it to open a container.
-            Minecraft.getInstance().gui.setScreen(null);
+            Screens.open(null);
             ManhuntClient.send("open_team_chest", "unused", "");
         });
     }
@@ -58,11 +58,26 @@ public final class BingoScreenActions {
         int y = (int) BingoAccess.field(hud, "lastButtonY");
         for (IButton button : List.of(chest, teleport)) {
             if (!ClientScreen.isVisible(((ButtonImpl) button).getButton())) continue;
+            fitLabel(button, width);
             y -= 24; button.setPosition(new Vector2i(x, y)); button.setSize(new Vector2i(width, 20));
         }
         // Reserve a real section of the sidebar instead of covering the message history.
         BingoAccess.call(BingoAccess.field(hud, "messagesWidget"), "setHeight", Math.max(0, y - 10));
     }
+    // The Bingo sidebar shrinks with GUI scale. Measure with the player's active language and font.
+    private void fitLabel(IButton button, int width) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || client.font == null) return;
+        boolean tp = button == teleport;
+        Component caption = Component.translatable(tp ? "bingo_manhunt.team_tp.select" : "bingo_manhunt.team_chest");
+        if (tp && client.font.width(caption) > width - 6) caption = Component.translatable("bingo_manhunt.team_tp");
+        if (client.font.width(caption) > width - 6) {
+            caption = Component.translatable(tp ? "bingo_manhunt.team_tp.tiny" : "bingo_manhunt.team_chest.tiny");
+        }
+        var widget = ((ButtonImpl) button).getButton();
+        if (!caption.equals(widget.getMessage())) widget.setMessage(caption);
+    }
+
     private static void visible(IButton button, boolean visible) {
         ClientScreen.setVisible(((ButtonImpl) button).getButton(), visible);
         button.setActive(visible);

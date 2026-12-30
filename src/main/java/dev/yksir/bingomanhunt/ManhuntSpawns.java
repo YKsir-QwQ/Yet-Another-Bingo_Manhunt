@@ -13,7 +13,7 @@ public final class ManhuntSpawns {
     public static void detach() { attached = null; }
     public static boolean active() { return ManhuntRuntime.current() != null && ManhuntRuntime.current().enabled(); }
     public static Object service() {
-        if (attached == null) throw new IllegalStateException("Bingo 出生服务尚未初始化");
+        if (attached == null) throw new IllegalStateException("bingo_manhunt.error.spawn_service");
         return attached;
     }
     public static List<String> dimensions() {
@@ -38,7 +38,7 @@ public final class ManhuntSpawns {
         String id = BingoBridge.teamId(team).equals(BingoBridge.HUNTERS) && !data.spawnRange.equals("same") ? data.hunterDimension : data.preyDimension;
         for (Object world : (Collection<?>) call(field(service, "serverWorldFactory"), "listWorlds"))
             if (id.equals(call(world, "getIdentifier"))) return world;
-        throw new IllegalStateException("出生维度不存在：" + id);
+        throw new IllegalStateException("bingo_manhunt.error.dimension");
     }
     public static Object worldForPlayer(Object service, Object player) {
         return worldForTeam(service, call(field(service, "teamService"), "getPlayerTeam", player));
@@ -54,7 +54,7 @@ public final class ManhuntSpawns {
         Object factory = field(service, "serverWorldFactory");
         Executor executor = (Executor) field(service, "serverTaskExecutor");
         Object prey = BingoBridge.team(BingoBridge.PREY), hunters = BingoBridge.team(BingoBridge.HUNTERS);
-        if (prey == null || hunters == null) return CompletableFuture.failedFuture(new IllegalStateException("猎人和猎物均须有人才能生成出生点"));
+        if (prey == null || hunters == null) return CompletableFuture.failedFuture(new IllegalStateException("bingo_manhunt.error.spawn_teams"));
         long seed = (long) call(factory, "getSeed");
         Object preyWorld = configuredWorld(service, prey, settings), hunterWorld = configuredWorld(service, hunters, settings);
         Object preySearch = call(field(service, "spreadPlayersFactory"), "forWorld", preyWorld, seed);
@@ -115,7 +115,7 @@ public final class ManhuntSpawns {
                             return;
                         }
                     }
-                    if (!result.isDone()) result.completeExceptionally(new IllegalStateException("所选出生范围内未找到安全位置，请更换范围、种子或出生维度"));
+                    if (!result.isDone()) result.completeExceptionally(new IllegalStateException("bingo_manhunt.error.spawn_safe"));
                 } catch (RuntimeException e) { result.completeExceptionally(e); }
             }
         }

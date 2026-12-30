@@ -23,8 +23,8 @@ public final class TargetSelectionScreen extends ClientScreen {
             int count = targets.size(), capacity = Math.max(1, (height - 120) / 24);
             page = Math.min(page, Math.max(0, (count - 1) / capacity));
             for (var target : targets.subList(Math.min(page * capacity, count), Math.min((page + 1) * capacity, count))) {
-                addRenderableWidget(Button.builder(Component.literal(target.name() + (target.online() ? "" : " · 离线")), b -> {
-                    minecraft.gui.setScreen(null);
+                addRenderableWidget(Button.builder(target.online() ? Component.literal(target.name()) : Component.translatable("bingo_manhunt.track.offline", target.name()), b -> {
+                    Screens.open(null);
                     ManhuntClient.send("select", "target", target.id());
                 }).bounds(x, y, 220, 20).build()); y += 24;
             }
@@ -36,7 +36,7 @@ public final class TargetSelectionScreen extends ClientScreen {
     @Override protected void drawHeader(GuiGraphicsExtractor graphics) {
         graphics.centeredText(minecraft.font, title, width / 2, 20, 0xffffffff);
     }
-    @Override public void onClose() { minecraft.gui.setScreen(parent); }
+    @Override public void onClose() { Screens.open(parent); }
     @Override public void tick() {
         var view = ManhuntClient.view;
         var targets = view == null ? null : view.targets();

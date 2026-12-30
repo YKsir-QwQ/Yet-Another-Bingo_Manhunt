@@ -2,6 +2,11 @@ package dev.yksir.bingomanhunt;
 
 import com.google.gson.*;
 import dev.yksir.bingomanhunt.core.ManhuntMatch;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.client.renderer.item.ClientItem;
+import com.mojang.serialization.JsonOps;
 import java.io.*;
 import java.lang.reflect.*;
 import java.util.*;
@@ -12,6 +17,10 @@ final class PrivacyAndCompassTest {
     private ManhuntRuntime previous;
     private Field current;
     private final UUID hunter = UUID.randomUUID(), prey = UUID.randomUUID();
+    @BeforeAll static void bootstrap() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
     @BeforeEach void setRuntime() throws Exception {
         current = ManhuntRuntime.class.getDeclaredField("current"); current.setAccessible(true);
         previous = ManhuntRuntime.current();
@@ -46,9 +55,29 @@ final class PrivacyAndCompassTest {
         assertFalse(BingoPrivacy.hideMessage(player, new Message(BingoBridge.HUNTERS)));
         assertFalse(BingoPrivacy.hunterCanSeePrey(new Player(hunter), new Team(BingoBridge.PREY)));
     }
+    @Test void movingPreyDoesNotReplayTheHandAnimation() throws Exception {
+        var item = json("assets/bingo_manhunt/items/tracking_compass.json");
+        var properties = ClientItem.Properties.MAP_CODEC.codec().parse(JsonOps.INSTANCE, item).getOrThrow();
+        assertFalse(properties.handAnimationOnSwap());
+        var model = item.getAsJsonObject("model");
+        assertEquals("minecraft:has_component", model.get("property").getAsString());
+        assertEquals("minecraft:lodestone_tracker", model.get("component").getAsString());
+        assertEquals("minecraft:item/compass_16", model.getAsJsonObject("on_false").get("model").getAsString());
+    }
+    @Test void jumpingDoesNotChangeTheNeedleAndInvalidBearingsHaveNoRandomSpin() {
+        var origin = new BlockPos(2, 63, 7);
+        var target = GlobalPos.of(Level.OVERWORLD, new BlockPos(9, 64, 3));
+        var bearing = ManhuntRuntime.compassBearing(origin, true, target);
+        assertNotNull(bearing);
+        assertFalse(bearing.tracked());
+        assertEquals(bearing, ManhuntRuntime.compassBearing(origin, true, GlobalPos.of(Level.OVERWORLD, target.pos().above())));
+        assertNotEquals(bearing, ManhuntRuntime.compassBearing(origin, true, GlobalPos.of(Level.OVERWORLD, target.pos().east())));
+        assertNull(ManhuntRuntime.compassBearing(origin, false, target));
+        assertNull(ManhuntRuntime.compassBearing(origin, true, GlobalPos.of(Level.OVERWORLD, origin.above())));
+    }
     @Test void needleUsesExactlyTheVanillaLodestoneAngleMapping() throws Exception {
         JsonObject vanilla = json("assets/minecraft/items/compass.json").getAsJsonObject("model").getAsJsonObject("on_true");
-        JsonObject tracker = json("assets/bingo_manhunt/items/tracking_compass.json").getAsJsonObject("model");
+        JsonObject tracker = json("assets/bingo_manhunt/items/tracking_compass.json").getAsJsonObject("model").getAsJsonObject("on_true");
         assertEquals(vanilla, tracker, "Frame rotation and half-frame thresholds must match the game");
         assertEquals("lodestone", tracker.get("target").getAsString());
         assertEquals("minecraft:item/compass_16", tracker.getAsJsonArray("entries").get(0).getAsJsonObject().getAsJsonObject("model").get("model").getAsString());

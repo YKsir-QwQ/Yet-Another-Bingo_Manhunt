@@ -10,7 +10,7 @@ public final class ManhuntMatch {
     public static final long SEAL_TICKS = DEFAULT_SEAL_SECONDS * 20;
     public static final long SHUFFLE_TICKS = 10 * 60 * 20;
     public static long shuffleIntervalTicks(int minutes) {
-        if (minutes < 1 || minutes > 1440) throw new IllegalArgumentException("调换间隔必须为 1–1440 分钟");
+        if (minutes < 1 || minutes > 1440) throw new IllegalArgumentException("bingo_manhunt.error.shuffle");
         return minutes * 60L * 20;
     }
     public enum Role { HUNTER, PREY }
@@ -34,11 +34,11 @@ public final class ManhuntMatch {
     private int fullSealSeconds = FULL_BOARD_SEAL_SECONDS;
     private boolean singleSeals = true, lineSeals = true;
     public void configureFullSeal(int seconds) {
-        if (seconds < 1 || seconds > 3600) throw new IllegalArgumentException("整盘封印时长必须为 1–3600 秒");
+        if (seconds < 1 || seconds > 3600) throw new IllegalArgumentException("bingo_manhunt.error.full_duration");
         fullSealSeconds = seconds;
     }
     public void configureSeals(int seconds, boolean single, boolean lines) {
-        if (seconds < 1 || seconds > 3600) throw new IllegalArgumentException("封印时长必须为 1–3600 秒");
+        if (seconds < 1 || seconds > 3600) throw new IllegalArgumentException("bingo_manhunt.error.duration");
         sealTicks = seconds * 20L; singleSeals = single; lineSeals = lines;
     }
 

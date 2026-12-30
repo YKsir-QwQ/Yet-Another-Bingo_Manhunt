@@ -24,8 +24,9 @@ final class LobbySettingsRegressionTest {
         assertEquals(13, TrackingInfo.blocks(0, 0, 0, 3, 12, 4));
         assertEquals(5, TrackingInfo.blocks(0, 0, 0, 3, 0, 4));
         assertEquals(0, TrackingInfo.blocks(-10, 12, -3, -10, 12, -3));
-        assertTrue(TrackingInfo.describe("Alex", true, true, 13).contains("13 方块"));
-        assertFalse(TrackingInfo.describe("Alex", false, true, 13).contains("13"));
-        assertTrue(TrackingInfo.describe("Alex", true, false, 13).contains("不同维度"));
+        assertEquals(net.minecraft.network.chat.Component.translatable("bingo_manhunt.track.distance", "Alex", 13L),
+                ManhuntTracking.describe("Alex", true, 13, 0));
+        assertEquals(net.minecraft.network.chat.Component.translatable("bingo_manhunt.track.dimension", "Alex"),
+                ManhuntTracking.describe("Alex", false, 13, 0));
     }
 }

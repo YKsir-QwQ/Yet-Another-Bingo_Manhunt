@@ -373,23 +373,25 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
         type("dev.yksir.bingomanhunt.ManhuntKeepItems").getMethod("mark", type("net.minecraft.world.item.ItemStack")).invoke(null, starter);
         Object inventory = make("net.minecraft.world.entity.player.Inventory", null, defaults("net.minecraft.world.entity.EntityEquipment"));
         call(inventory, "setItem", 38, starter); call(inventory, "setItem", 0, gem);
+        String triggerType = (String) type("dev.yksir.bingomanhunt.InventoryTrigger").getField("NAME").get(null);
+        String predicatePackage = triggerType.contains(".criterion.") ? "net.minecraft.advancements.criterion." : "net.minecraft.advancements.predicates.";
         List<Object> predicates = new ArrayList<>();
         for (Object item : List.of(chest, diamond)) {
             Object holders = type("net.minecraft.core.HolderSet").getMethod("direct", List.class).invoke(null, List.of(call(item, "builtInRegistryHolder")));
-            predicates.add(make("net.minecraft.advancements.predicates.ItemPredicate", Optional.of(holders),
-                    type("net.minecraft.advancements.predicates.MinMaxBounds$Ints").getField("ANY").get(null),
-                    type("net.minecraft.advancements.predicates.DataComponentMatchers").getField("ANY").get(null)));
+            predicates.add(make(predicatePackage + "ItemPredicate", Optional.of(holders),
+                    type(predicatePackage + "MinMaxBounds$Ints").getField("ANY").get(null),
+                    type(predicatePackage + "DataComponentMatchers").getField("ANY").get(null)));
         }
-        Object slots = type("net.minecraft.advancements.triggers.InventoryChangeTrigger$TriggerInstance$Slots").getField("ANY").get(null);
-        Object single = make("net.minecraft.advancements.triggers.InventoryChangeTrigger$TriggerInstance", Optional.empty(), slots, List.of(predicates.getFirst()));
-        Object multiple = make("net.minecraft.advancements.triggers.InventoryChangeTrigger$TriggerInstance", Optional.empty(), slots, predicates);
+        Object slots = type(triggerType + "$TriggerInstance$Slots").getField("ANY").get(null);
+        Object single = make(triggerType + "$TriggerInstance", Optional.empty(), slots, List.of(predicates.getFirst()));
+        Object multiple = make(triggerType + "$TriggerInstance", Optional.empty(), slots, predicates);
         for (Object changed : List.of(starter, call(starter, "copy")))
             if (!Boolean.FALSE.equals(call(single, "matches", inventory, changed, 0, 0, 0))) throw new IllegalStateException("Starting chestplate awarded the iron-armor inventory criterion");
         if (!Boolean.FALSE.equals(call(multiple, "matches", inventory, gem, 0, 0, 0))) throw new IllegalStateException("Unrelated pickup counted starting armor in a multi-item criterion");
         call(inventory, "setItem", 1, earned);
         if (!Boolean.TRUE.equals(call(single, "matches", inventory, earned, 0, 0, 0)) || !Boolean.TRUE.equals(call(multiple, "matches", inventory, gem, 0, 0, 0)))
             throw new IllegalStateException("Earned ordinary chestplate cannot complete the same advancement");
-        Object trigger = defaults("net.minecraft.advancements.triggers.InventoryChangeTrigger");
+        Object trigger = defaults(triggerType);
         Method slotReader = Arrays.stream(trigger.getClass().getDeclaredMethods()).filter(m -> m.getName().contains("manhunt$earnedSlots")).findFirst().orElseThrow(); slotReader.setAccessible(true);
         if (!Boolean.TRUE.equals(call(slotReader.invoke(trigger, inventory, 38), "isEmpty")) || call(inventory, "getItem", 38) != starter)
             throw new IllegalStateException("Starter slot count changed the real inventory");
@@ -610,9 +612,26 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
         Class<?> commands = type("net.minecraft.commands.Commands");
         Class<?> selection = type("net.minecraft.commands.Commands$CommandSelection");
         String mode = FabricLoader.getInstance().getEnvironmentType().name().equals("CLIENT") ? "INTEGRATED" : "DEDICATED";
-        Object tree = commands.getMethod("createVanilla", selection, type("net.minecraft.commands.CommandBuildContext"))
-                .invoke(null, selection.getField(mode).get(null), commands.getMethod("createValidationContext").invoke(null));
-        Object report = call(call(tree, "suggestionBox"), "dumpReport");
+        Object report;
+        Class<?> context = type("net.minecraft.commands.CommandBuildContext");
+        if (Arrays.stream(commands.getMethods()).anyMatch(m -> m.getName().equals("createVanilla"))) {
+            Object tree = commands.getMethod("createVanilla", selection, context)
+                    .invoke(null, selection.getField(mode).get(null), commands.getMethod("createValidationContext").invoke(null));
+            report = call(call(tree, "suggestionBox"), "dumpReport");
+        } else {
+            // 26.1–26.3 register Fabric commands in the constructor and serialize the dispatcher directly.
+            Class<?> registries = type("net.minecraft.data.registries.VanillaRegistries");
+            Object lookup = Arrays.stream(registries.getMethods())
+                    .filter(m -> m.getName().equals("createWorldLookup") || m.getName().equals("createLookup"))
+                    .findFirst().orElseThrow().invoke(null);
+            Object validation = commands.getMethod("createValidationContext", type("net.minecraft.core.HolderLookup$Provider"))
+                    .invoke(null, lookup);
+            Object tree = commands.getConstructor(selection, context).newInstance(selection.getField(mode).get(null), validation);
+            Object dispatcher = call(tree, "getDispatcher");
+            report = type("net.minecraft.commands.synchronization.ArgumentUtils")
+                    .getMethod("serializeNodeToJson", type("com.mojang.brigadier.CommandDispatcher"), type("com.mojang.brigadier.tree.CommandNode"))
+                    .invoke(null, dispatcher, call(dispatcher, "getRoot"));
+        }
         var paths = new ArrayList<>(List.of("manhunt lobby", "manhunt join hunter", "manhunt difficulty prey impossible"));
         paths.addAll(List.of("manhunt test status", "manhunt test panel options",
                 "manhunt test mode hidden on", "manhunt test seal full"));
@@ -726,6 +745,8 @@ public final class ManhuntRenderProbe implements ClientModInitializer, Dedicated
                     "me.jfenn.bingo.common.map.CardViewService", "me.jfenn.bingo.common.scoring.GameMessageService",
                     "me.jfenn.bingo.common.scoring.ScoreUpdateService", "me.jfenn.bingo.common.scoreboard.ScoreboardController",
                     "me.jfenn.bingo.common.spawn.SpawnService", "me.jfenn.bingo.common.spawn.SpawnPreloadingController", "me.jfenn.bingo.common.spawn.SpawnKitService", "me.jfenn.bingo.common.spawn.PlayerController", "me.jfenn.bingo.common.menu.MenuInstance", "me.jfenn.bingo.impl.DisplayEntityImpl", "me.jfenn.bingo.common.card.objective.ItemObjectiveManager", "me.jfenn.coordshud.common.hud.HudController")) {
+                // Ultimate 26.1.2 only ships Coords HUD on the server. Its mixin is optional.
+                if (name.equals("me.jfenn.coordshud.common.hud.HudController") && !FabricLoader.getInstance().isModLoaded("coords-hud")) continue;
                 Class.forName(name, false, loader); System.out.println("MANHUNT_TARGET_OK " + name);
             }
             commands(); voicePlugin(); privacy(); settings(); starterGoals(); starterAdvancements();

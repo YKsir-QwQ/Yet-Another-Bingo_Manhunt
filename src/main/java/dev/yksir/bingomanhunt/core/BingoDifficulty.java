@@ -17,7 +17,7 @@ public final class BingoDifficulty {
     public static List<Integer> validate(List<Integer> counts) {
         if (counts == null || counts.size() != 5 || counts.stream().anyMatch(n -> n == null || n < 0 || n > 25)
                 || counts.stream().mapToInt(Integer::intValue).sum() > 25)
-            throw new IllegalArgumentException("S、A、B、C、D 各为 0–25，总数不能超过 25");
+            throw new IllegalArgumentException("bingo_manhunt.error.tiers");
         return List.copyOf(counts);
     }
     public static List<Integer> effective(String preset, List<Integer> custom) {

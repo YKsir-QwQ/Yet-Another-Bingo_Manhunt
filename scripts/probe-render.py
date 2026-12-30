@@ -12,7 +12,7 @@ os.chdir(root)
 cache = pathlib.Path(os.environ.get('GRADLE_USER_HOME', pathlib.Path.home() / '.gradle'))
 props = dict(line.split('=', 1) for line in pathlib.Path('gradle.properties').read_text().splitlines() if '=' in line)
 mc = next((arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--mc=')), props['minecraft_version'])
-loader_version = '0.19.5' if mc == '26.3' else '0.20.1'
+loader_version = '0.20.1'
 loader = next((cache / 'caches/modules-2/files-2.1/net.fabricmc/fabric-loader' / loader_version).rglob('fabric-loader-' + loader_version + '.jar'), None)
 if loader is None:
     raise SystemExit('Run the matching Gradle build first.')
@@ -34,7 +34,7 @@ try:
     command = [str(root / ('gradlew.bat' if os.name == 'nt' else 'gradlew')), '-Pminecraft_version=' + mc] + (['runServer', '--args=--initSettings'] if server else ['runClient', '-x', 'downloadAssets'])
     with logfile.open('w') as stream:
         result = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT,
-                                env=dict(os.environ, MANHUNT_PROBE_ONLY='1'))
+                                env=dict(os.environ, MANHUNT_PROBE_ONLY='1', JAVA_TOOL_OPTIONS='-Djava.awt.headless=true'))
 finally:
     probe.unlink(missing_ok=True)
 log = logfile.read_text(encoding='utf-8', errors='replace')

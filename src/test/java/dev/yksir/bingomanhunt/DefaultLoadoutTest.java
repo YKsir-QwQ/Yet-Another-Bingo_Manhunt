@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import java.util.*;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.Items;
@@ -27,7 +26,7 @@ final class DefaultLoadoutTest {
         }
     }
     @Test void requestedKitsParseWithRealVanillaRegistriesAndRetainComponents() {
-        var registries = VanillaRegistries.createWorldLookup();
+        var registries = TestRegistries.world();
         var hunters = ManhuntLoadout.DEFAULT_HUNTER_ITEMS.stream().map(entry -> ManhuntLoadout.parse(registries, entry)).toList();
         var prey = ManhuntLoadout.DEFAULT_PREY_ITEMS.stream().map(entry -> ManhuntLoadout.parse(registries, entry)).toList();
         assertEquals(List.of(Items.IRON_SWORD, Items.IRON_AXE, Items.IRON_PICKAXE, Items.IRON_SHOVEL,
@@ -59,7 +58,7 @@ final class DefaultLoadoutTest {
         restarted.upgradeDefaultLoadout(); assertTrue(restarted.hunterItems.isEmpty());
     }
     @Test void legacyIronDefaultsSavedByTheNativeItemEditorMigrateToStoneTools() {
-        var registries = VanillaRegistries.createWorldLookup();
+        var registries = TestRegistries.world();
         var ops = registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
         var old = new ManhuntRuntime.Saved(); old.loadoutDefaultsVersion = 2;
         old.preyItems = ManhuntLoadout.LEGACY_PREY_ITEMS.stream().map(entry ->

@@ -5,6 +5,7 @@ import dev.yksir.bingomanhunt.core.ManhuntMatch;
 import dev.yksir.bingomanhunt.core.OfflineDeathClock;
 import dev.yksir.bingomanhunt.core.BingoDifficulty;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -88,7 +89,7 @@ public final class ManhuntRuntime {
     }
     public record Target(String id, String name, boolean online) {}
     public record View(boolean enabled, boolean showTrackingBar, boolean lobby, boolean mayConfigure, String phase,
-                       String hunterDifficulty, String preyDifficulty, String role, String tracking, List<Target> targets,
+                       String hunterDifficulty, String preyDifficulty, String role, List<Target> targets,
                        long[] seals, boolean[] completed, boolean openSelector, boolean openOptions, String configTab,
                        String hunterDimension, String preyDimension, List<String> hunterItems, List<String> preyItems, List<String> dimensions, List<Integer> hunterCounts, List<Integer> preyCounts, boolean dizzy, int shuffleMinutes,
                        int sealSeconds, int fullSealSeconds, boolean sealSingle, boolean sealLines, int compassSlot, String spawnRange, int preyCompletedCount, int preyLineCount, boolean hunterRespawnNearPrey,
@@ -218,33 +219,33 @@ public final class ManhuntRuntime {
     }
     public void configure(Map<String, String> changes) {
         BingoBridge.requireLobby();
-        if (!enabled() && !changes.containsKey("enabled") && !Set.of("offlineDeathMinutes", "hardcore", "teamTeleport", "teamChest", "teamChestSize").containsAll(changes.keySet())) throw new IllegalStateException("请先在大厅选择追猎模式");
+        if (!enabled() && !changes.containsKey("enabled") && !Set.of("offlineDeathMinutes", "hardcore", "teamTeleport", "teamChest", "teamChestSize").containsAll(changes.keySet())) throw new IllegalStateException("bingo_manhunt.error.enable");
         for (var entry : changes.entrySet()) {
             if (entry.getKey().equals("offlineDeathMinutes")) {
                 OfflineDeathClock.limit(Integer.parseInt(entry.getValue()));
             } else if (entry.getKey().equals("preyGoal")) {
                 ManhuntGoals.validate(entry.getValue());
             } else if (entry.getKey().equals("teamChestSize")) {
-                if (!Set.of(9, 18, 27).contains(Integer.parseInt(entry.getValue()))) throw new IllegalArgumentException("团队宝箱只能使用 9、18 或 27 格");
+                if (!Set.of(9, 18, 27).contains(Integer.parseInt(entry.getValue()))) throw new IllegalArgumentException("bingo_manhunt.error.chest_size");
             } else if (entry.getKey().equals("spawnRange")) {
                 dev.yksir.bingomanhunt.core.SpawnRing.Preset.from(entry.getValue());
             } else if (entry.getKey().equals("preyCards")) {
-                if (Integer.parseInt(entry.getValue()) < 1) throw new IllegalArgumentException("棋盘数量至少为 1");
+                if (Integer.parseInt(entry.getValue()) < 1) throw new IllegalArgumentException("bingo_manhunt.error.card_count");
             } else if (entry.getKey().equals("shuffleMinutes")) {
                 ManhuntMatch.shuffleIntervalTicks(Integer.parseInt(entry.getValue()));
             } else if (Set.of("sealSeconds", "fullSealSeconds", "compassSlot").contains(entry.getKey())) {
                 int value = Integer.parseInt(entry.getValue()), maximum = entry.getKey().equals("compassSlot") ? 9 : 3600;
-                if (value < 1 || value > maximum) throw new IllegalArgumentException("无效的封印时长或快捷栏槽位");
+                if (value < 1 || value > maximum) throw new IllegalArgumentException("bingo_manhunt.error.seal_slot");
             } else if (Set.of("hunterCounts", "preyCounts").contains(entry.getKey())) {
                 BingoDifficulty.validate(parseCounts(entry.getValue()));
             } else if (Set.of("hunterDimension", "preyDimension").contains(entry.getKey())) {
-                if (!ManhuntSpawns.dimensions().contains(entry.getValue())) throw new IllegalArgumentException("出生维度不存在：" + entry.getValue());
+                if (!ManhuntSpawns.dimensions().contains(entry.getValue())) throw new ManhuntText.InvalidDimension(entry.getValue());
             } else if (Set.of("hunterItems", "preyItems").contains(entry.getKey())) {
                 ManhuntLoadout.validate(server, parseItems(entry.getValue()));
             } else if (Set.of("hardcore", "dizzy", "enabled", "sealSingle", "sealLines", "hunterRespawnNearPrey", "teamTeleport", "teamChest").contains(entry.getKey())) {
-                if (!Set.of("true", "false").contains(entry.getValue())) throw new IllegalArgumentException("无效的开关设置");
+                if (!Set.of("true", "false").contains(entry.getValue())) throw new IllegalArgumentException("bingo_manhunt.error.toggle");
             } else if (!Set.of("hunter", "prey").contains(entry.getKey()) || !ManhuntDefaults.DIFFICULTIES.contains(entry.getValue()))
-                throw new IllegalArgumentException("无效的追猎模式难度设置");
+                throw new IllegalArgumentException("bingo_manhunt.error.difficulty");
         }
         String hunter = changes.getOrDefault("hunter", data.hunterDifficulty), prey = changes.getOrDefault("prey", data.preyDifficulty);
         boolean regenerate = changes.keySet().stream().anyMatch(Set.of("hunter", "prey", "hunterCounts", "preyCounts")::contains);
@@ -313,15 +314,15 @@ public final class ManhuntRuntime {
         JsonParser.parseString(json).getAsJsonArray().forEach(item -> items.add(item.getAsString()));
         return items;
     }
-    public String validateRoleSettings() {
+    public Component validateRoleSettings() {
         try {
             var worlds = ManhuntSpawns.dimensions();
-            if (!worlds.contains(data.preyDimension)) return "出生维度不存在：" + data.preyDimension;
+            if (!worlds.contains(data.preyDimension)) return Component.translatable("bingo_manhunt.error.dimension_id", data.preyDimension);
             if (!"same".equals(data.spawnRange) && !worlds.contains(data.hunterDimension))
-                return "出生维度不存在：" + data.hunterDimension;
+                return Component.translatable("bingo_manhunt.error.dimension_id", data.hunterDimension);
             ManhuntLoadout.validate(server, data.hunterItems); ManhuntLoadout.validate(server, data.preyItems);
             return null;
-        } catch (IllegalArgumentException e) { return e.getMessage(); }
+        } catch (IllegalArgumentException e) { return ManhuntText.problem(e); }
     }
     public void broadcast() {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) send(player, false);
@@ -388,7 +389,7 @@ public final class ManhuntRuntime {
                 if (p != null && p.isAlive() && hunter(p)) {
                     ensureCompass(p); updateCompass(p);
                     if (server.getTickCount() % 20 == 0 && !net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("coords-hud"))
-                        p.sendOverlayMessage(Component.literal(ManhuntTracking.text(p)));
+                        p.sendOverlayMessage(ManhuntTracking.text(p));
                 }
             }
         } else if (phase.equals("POSTGAME")) {
@@ -484,7 +485,7 @@ public final class ManhuntRuntime {
     public static final long TEAM_TP_COOLDOWN_TICKS = 5 * 60 * 20;
     private static final class TeamTeleportCooldown extends IllegalStateException {
         final int seconds;
-        TeamTeleportCooldown(int seconds) { super("团队TP冷却中，剩余 " + seconds + " 秒"); this.seconds = seconds; }
+        TeamTeleportCooldown(int seconds) { super("bingo_manhunt.team_tp.cooldown"); this.seconds = seconds; }
     }
     int teamTeleportCooldownSeconds(String team) {
         if (team == null || !BingoBridge.gameId().equals(data.utilityGame)) return 0;
@@ -500,18 +501,18 @@ public final class ManhuntRuntime {
         teamSeals.checkRound();
         int remaining = teamTeleportCooldownSeconds(team);
         if (remaining > 0) throw new TeamTeleportCooldown(remaining);
-        if (!teleport.getAsBoolean()) throw new IllegalStateException("传送未成功，未产生封印或冷却");
+        if (!teleport.getAsBoolean()) throw new IllegalStateException("bingo_manhunt.error.tp_failed");
         data.teamTeleportReadyAt.put(team, data.utilityTicks + TEAM_TP_COOLDOWN_TICKS);
         seal.run();
     }
     public void teleportToTeammate(ServerPlayer player, UUID targetId) {
-        if (!data.teamTeleport || !BingoBridge.phase().equals("PLAYING")) throw new IllegalStateException("当前未启用团队TP");
+        if (!data.teamTeleport || !BingoBridge.phase().equals("PLAYING")) throw new IllegalStateException("bingo_manhunt.error.tp_disabled");
         if (enabled()) ensureMatch();
         String team = teammateTeam(player.getUUID(), targetId);
         ServerPlayer target = server.getPlayerList().getPlayer(targetId);
         Object card = team == null ? null : BingoBridge.activeCard(team);
         if (card == null || target == null || !target.isAlive() || target.isSpectator() || !player.isAlive() || player.isSpectator())
-            throw new IllegalArgumentException("只能传送至在线且存活的同阵营队友");
+            throw new IllegalArgumentException("bingo_manhunt.error.teammate");
         performTeamTeleport(team,
                 () -> player.teleportTo(target.level(), target.getX(), target.getY(), target.getZ(), Set.of(), target.getYRot(), target.getXRot(), true),
                 () -> {
@@ -546,20 +547,20 @@ public final class ManhuntRuntime {
                 UUID id = UUID.fromString(obj.get("target").getAsString());
                 if (match.select(player.getUUID(), id)) {
                     updateCompass(player); send(player, false); save();
-                    player.sendSystemMessage(Component.literal(ManhuntTracking.text(player)));
+                    player.sendSystemMessage(ManhuntTracking.text(player));
                 }
             } else if (action.equals("join") && BingoBridge.lobby() && enabled()) {
                 String role = obj.get("role").getAsString();
                 if (role.equals("hunter") || role.equals("prey")) join(player, role);
             } else if (action.equals("open_options") || action.equals("enable") || action.equals("set_enabled") || action.equals("configure")) {
                 if (!BingoBridge.mayConfigure(player.getUUID())) {
-                    player.sendSystemMessage(Component.literal("你没有修改 Bingo 大厅选项的权限")); return;
+                    player.sendSystemMessage(Component.translatable("bingo_manhunt.error.lobby_rights")); return;
                 }
                 if (action.equals("open_options")) { openOptions(player); return; }
                 if (action.equals("enable")) { setEnabled(true); return; }
                 if (action.equals("set_enabled")) {
                     String value = obj.get("enabled").getAsString();
-                    if (!Set.of("true", "false").contains(value)) throw new IllegalArgumentException("无效的模式设置");
+                    if (!Set.of("true", "false").contains(value)) throw new IllegalArgumentException("bingo_manhunt.error.mode");
                     setEnabled(Boolean.parseBoolean(value)); return;
                 }
                 BingoBridge.requireLobby();
@@ -570,17 +571,17 @@ public final class ManhuntRuntime {
         } catch (IllegalArgumentException | IllegalStateException | NullPointerException | JsonParseException | ArithmeticException e) {
             ManhuntMod.LOG.debug("Rejected malformed Manhunt request from {}", player.getUUID());
             if (e instanceof TeamTeleportCooldown cooldown) player.sendOverlayMessage(Component.translatable("bingo_manhunt.team_tp.cooldown", cooldown.seconds));
-            else if (action.equals("team_tp")) player.sendOverlayMessage(Component.literal("无法选择目标：" + e.getMessage()));
-            else player.sendSystemMessage(Component.literal("无法修改追猎模式选项：" + e.getMessage()));
+            else if (action.equals("team_tp")) player.sendOverlayMessage(Component.translatable("bingo_manhunt.message.target", ManhuntText.problem(e)));
+            else player.sendSystemMessage(Component.translatable("bingo_manhunt.message.options", ManhuntText.problem(e)));
         }
     }
     public void join(ServerPlayer player, String role) {
-        if (!enabled() || !BingoBridge.lobby()) throw new IllegalStateException("只能在原 Bingo 赛前大厅选择阵营");
-        if (!BingoBridge.mayJoin(player.getUUID())) throw new IllegalStateException("你没有加入 Bingo 阵营的权限");
-        if (!Set.of("hunter", "prey").contains(role)) throw new IllegalArgumentException("阵营只能是 hunter 或 prey");
+        if (!enabled() || !BingoBridge.lobby()) throw new IllegalStateException("bingo_manhunt.error.join_lobby");
+        if (!BingoBridge.mayJoin(player.getUUID())) throw new IllegalStateException("bingo_manhunt.error.join_rights");
+        if (!Set.of("hunter", "prey").contains(role)) throw new IllegalArgumentException("bingo_manhunt.error.role");
         BingoBridge.join(player.getUUID(), role.equals("hunter") ? BingoBridge.HUNTERS : BingoBridge.PREY);
         broadcast();
-        player.sendSystemMessage(Component.literal(role.equals("hunter") ? "已选择猎人（红队）" : "已选择猎物（蓝队）"));
+        player.sendSystemMessage(Component.translatable("bingo_manhunt.team." + role));
     }
     public void ensureCompass(ServerPlayer player) {
         var inv = player.getInventory();
@@ -595,7 +596,7 @@ public final class ManhuntRuntime {
         int free = -1;
         for (int i = 0; i < 36; i++) if (i != reserved && inv.getItem(i).isEmpty()) { free = i; break; }
         if (!displaced.isEmpty() && free < 0) {
-            if (server.getTickCount() % 100 == 0) player.sendSystemMessage(Component.literal("请空出一个物品栏格子，以便恢复第 " + data.compassSlot + " 格追踪指南针"));
+            if (server.getTickCount() % 100 == 0) player.sendSystemMessage(Component.translatable("bingo_manhunt.message.inventory", data.compassSlot));
             return;
         }
         if (!displaced.isEmpty()) inv.setItem(free, displaced);
@@ -614,13 +615,20 @@ public final class ManhuntRuntime {
         ItemStack stack = hunter.getInventory().getItem(compassIndex()); if (!isCompass(stack)) return;
         UUID id = match.target(hunter.getUUID());
         ServerPlayer target = id == null ? null : server.getPlayerList().getPlayer(id);
-        LodestoneTracker tracker = target == null || !match.livingPrey().contains(id) ? null : new LodestoneTracker(
-                Optional.of(GlobalPos.of(target.level().dimension(), target.blockPosition())), false);
+        LodestoneTracker tracker = target == null || !match.livingPrey().contains(id) ? null :
+                compassBearing(hunter.blockPosition(), hunter.level().dimension().equals(target.level().dimension()),
+                        GlobalPos.of(target.level().dimension(), target.blockPosition()));
         if (!Objects.equals(stack.get(DataComponents.LODESTONE_TRACKER), tracker)) {
             if (tracker == null) stack.remove(DataComponents.LODESTONE_TRACKER);
             else stack.set(DataComponents.LODESTONE_TRACKER, tracker);
             hunter.inventoryMenu.broadcastChanges();
         }
+    }
+    // The needle only needs a horizontal bearing. Height is displayed separately by the HUD.
+    static LodestoneTracker compassBearing(BlockPos origin, boolean sameDimension, GlobalPos target) {
+        BlockPos pos = target.pos();
+        if (!sameDimension || (origin.getX() == pos.getX() && origin.getZ() == pos.getZ())) return null;
+        return new LodestoneTracker(Optional.of(GlobalPos.of(target.dimension(), pos.atY(0))), false);
     }
     public void send(ServerPlayer player, boolean openSelector) {
         send(player, openSelector, false);
@@ -642,7 +650,7 @@ public final class ManhuntRuntime {
     }
     private void send(ServerPlayer player, boolean openSelector, boolean openOptions, String configTab) {
         if (!ServerPlayNetworking.canSend(player, ManhuntPayload.TYPE)) return;
-        String role = playerRole(player), tracking = "";
+        String role = playerRole(player);
         boolean active = !role.equals("unassigned") && !role.equals("eliminated");
         var targets = new ArrayList<Target>(); long[] seals = new long[25]; boolean[] completed = new boolean[25];
         var teammates = new ArrayList<Target>(); long[] hunterSeals = new long[25];
@@ -653,7 +661,6 @@ public final class ManhuntRuntime {
                     ServerPlayer target = server.getPlayerList().getPlayer(id);
                     targets.add(new Target(id.toString(), target == null ? id.toString().substring(0, 8) : target.getScoreboardName(), target != null));
                 }
-                tracking = ManhuntTracking.text(player);
             }
             for (int i = 0; i < 25; i++) { seals[i] = (match.remainingTicks(i) + 19) / 20; completed[i] = match.completed(ManhuntMatch.Role.PREY, i); if (completed[i]) preyCompletedCount++; }
             preyLineCount = match.lines();
@@ -666,7 +673,7 @@ public final class ManhuntRuntime {
                     teammates.add(new Target(other.getUUID().toString(), other.getScoreboardName(), true));
         ServerPlayNetworking.send(player, new ManhuntPayload(GSON.toJson(new View(enabled(), true,
                 BingoBridge.lobby(), BingoBridge.mayConfigure(player.getUUID()), BingoBridge.phase(), data.hunterDifficulty,
-                data.preyDifficulty, role, tracking, targets, seals, completed, openSelector, openOptions, configTab,
+                data.preyDifficulty, role, targets, seals, completed, openSelector, openOptions, configTab,
                 data.hunterDimension, data.preyDimension, data.hunterItems, data.preyItems, ManhuntSpawns.dimensions(), counts("hunter"), counts("prey"), data.dizzy, data.shuffleMinutes,
                 data.sealSeconds, data.fullSealSeconds, data.sealSingle, data.sealLines, data.compassSlot, data.spawnRange, preyCompletedCount, preyLineCount, data.hunterRespawnNearPrey,
                 data.teamTeleport, teammates, hunterSeals, data.preyCards, data.teamChest, data.teamChestSize, chests.available(player),
