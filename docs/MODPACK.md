@@ -1,24 +1,27 @@
 # Yet Another Bingo：Manhunt 安装与联机
 
-[下载整合包 · Minecraft 26.4.1](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt.mrpack) · [单独下载模组](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest) · [玩法与指令](GAMEPLAY.md)
+**下载整合包**　[26.4.1](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt.mrpack) · [26.3](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-mc26.3.mrpack) · [26.2](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-mc26.2.mrpack) · [26.1.2](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-mc26.1.2.mrpack)
+
+[模组版本对照](VERSIONS.md) · [单独下载模组](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest) · [玩法与指令](GAMEPLAY.md)
 
 ## 选择下载文件
 
 | 文件 | 适合的场景 | 安装位置 |
 | --- | --- | --- |
 | `Yet-Another-Bingo-Manhunt.mrpack` | 和朋友直接开一局，使用 Minecraft 26.4.1 | 在启动器中导入为新实例 |
+| `Yet-Another-Bingo-Manhunt-mc26.3.mrpack` | 以 26.3 为例，26.2 和 26.1.2 请下载各自的文件 | 在启动器中导入为新实例 |
 | `yet-another-bingo-manhunt-…jar` | 为已有的 Yet Another Bingo 3.0.1 添加追猎模式 | 客户端和服务端的 `mods` 目录 |
 | `bingo-spectator-…jar` | 为普通世界或 Bingo 比赛增加第一人称观战和只读背包 | 客户端和服务端的 `mods` 目录 |
 
-整合包已含两份 JAR。单独下载的两份 JAR 均兼容 **26.4 和 26.4.1**，文件名中的 `mc26.4.1` 表示构建版本。同一局的房主与玩家请使用相同的游戏和模组版本。
+整合包已含两份 JAR。手动安装时，**26.4 和 26.4.1** 共用 `mc26.4.1` 文件，26.3、26.2 和 26.1.2 各用与游戏版本对应的 JAR。同一局的房主与玩家请使用相同的游戏和模组版本。
 
 ## 导入整合包
 
 1. 下载上方的 `.mrpack`，在支持 Modrinth 整合包的启动器中选择 **导入整合包**，选中下载的文件。直接导入即可，无需解压。
-2. 等待启动器下载清单中的模组。为这个实例选择 **Java 25**。整合包指定 **Minecraft 26.4.1** 和 **Fabric Loader 0.20.1**。
+2. 等待启动器下载清单中的模组。为这个实例选择 **Java 25**。启动器会自动安装所选 Minecraft 版本和 **Fabric Loader 0.20.1**。
 3. 启动 **Yet Another Bingo：Manhunt**。房主从 **BINGO!** 进入大厅并选择 **追猎模式**。加入已有对局的玩家从 **多人游戏** 连接房主。
 
-整合包基于 [Yet Another Bingo: Ultimate 3.0.1](https://modrinth.com/modpack/yet-another-bingo-ultimate/version/ExJX9ZVm) 的 [GitLab 工程](https://gitlab.com/horrific-tweaks/bingo-modpack) 制作，默认加入以下四个模组。
+整合包以[各版本对应的 Yet Another Bingo: Ultimate](VERSIONS.md) 为基础，使用上游的 [GitLab 工程](https://gitlab.com/horrific-tweaks/bingo-modpack) 制作，默认加入以下四个模组。
 
 | 模组 | 使用场景 |
 | --- | --- |
@@ -39,7 +42,7 @@
 
 使用支持 Modrinth 服务端安装的工具导入整合包，或按以下步骤部署。
 
-1. 安装 Java 25 和对应 Minecraft 26.4.1 的 Fabric Loader 0.20.1 服务端。
+1. 安装 Java 25 和与客户端 Minecraft 版本一致的 Fabric Loader 0.20.1 服务端。
 2. 在整合包的 `modrinth.index.json` 中，按每个文件的 `env.server` 标记安装依赖。下载标记为 `required` 的文件，放到清单中 `path` 指定的位置。跳过 `unsupported` 的文件，例如 IMBlocker 和 Mod Menu。
 3. 将包内 `overrides/mods` 中的 Manhunt 和 Bingo Spectator 两份 JAR 放到服务端 `mods`。这两份文件随包提供，清单下载列表中没有它们。
 4. 启动服务器，玩家用同一版整合包加入大厅。拥有大厅配置权限的玩家可以通过 `/manhunt lobby` 打开追猎模式，或用 `/manhunt disable` 返回普通 Bingo。
@@ -54,8 +57,8 @@
 
 已有 Fabric 实例时，可按需组合两个模组。单人游戏只需安装到本机实例，多人游戏还需在服务端安装对应文件。
 
-1. 使用 **Java 25**、[Fabric Loader 0.20.1](https://fabricmc.net/use/installer/) 和与游戏版本匹配的 [Fabric API](https://modrinth.com/mod/fabric-api)。26.4 可用 `0.169.4+26.4`，26.4.1 可用 `0.170.1+26.4.1`。
-2. 要玩追猎模式，先安装 [Yet Another Bingo 3.0.1 及其依赖](https://modrinth.com/mod/mHeNceaH/version/9aCJxZ4U)，再加入 Manhunt。只想在普通世界观战时，安装 Bingo Spectator 即可，无需 Bingo 或 Manhunt。
+1. 使用 **Java 25**、[Fabric Loader 0.20.1](https://fabricmc.net/use/installer/) 和与游戏版本匹配的 [Fabric API](https://modrinth.com/mod/fabric-api)。[版本表](VERSIONS.md)列出了实际验证的依赖版本。
+2. 要玩追猎模式，先安装 [对应版本的 Yet Another Bingo 3.0.1](VERSIONS.md) 及其依赖，再加入 Manhunt。只想在普通世界观战时，安装 Bingo Spectator 即可，无需 Bingo 或 Manhunt。
 3. 从[发行页](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest)下载所选 JAR，放入 `mods` 目录。更新时先退出游戏并关闭服务器，每个模组只保留一个版本。
 4. 如需图形配置页，在客户端安装匹配版本的 [Mod Menu](https://modrinth.com/mod/modmenu)。Manhunt 的详细配置还需要 [Yet Another Config Lib](https://modrinth.com/mod/yacl)。整合包已包含两者。
 

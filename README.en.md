@@ -2,7 +2,9 @@
 
 # Yet Another Bingo: Manhunt
 
-[简体中文](README.md) · [Download the Fabric pack for Minecraft 26.4.1](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt.mrpack) · [Other versions](docs/VERSIONS.md) · [Standalone mods](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest)
+[简体中文](README.md) · [Version guide](docs/VERSIONS.md) · [Manual install and standalone mods, including 26.4](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest)
+
+**Fabric modpacks**　[26.4.1](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt.mrpack) · [26.3](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-mc26.3.mrpack) · [26.2](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-mc26.2.mrpack) · [26.1.2](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-mc26.1.2.mrpack)
 
 https://github.com/user-attachments/assets/0e8bbfa7-602c-4072-9ded-81e5f7fc9243
 
@@ -13,7 +15,7 @@ The prey need one more tile in the top row. As a hunter, you can chase them with
 1. Import the pack into a launcher that supports Modrinth packs. Use Java 25 for Minecraft 26.x. All players need the same pack version.
 2. Enter the **BINGO!** lobby and choose **Manhunt**. Hunters join on the left, prey on the right. You need at least one player on each side.
 3. The host sets a time limit and starts the game. Press **Y** to view your team's 5×5 card. Hunters can see both cards. Prey can only see their own.
-4. Hunters can right-click the compass in hotbar slot 9 to select a target. In the same dimension, the HUD shows distance and an arrow indicating whether the target is above or below you.
+4. Hunters can right-click the compass in hotbar slot 9 to select a target. In the same dimension, the HUD shows distance and an arrow indicating whether the target is above or below you. On the prey card, **8T 1L** means eight completed tiles and one active line. Hover over a tile for the full counts.
 
 ## How to win
 
@@ -28,6 +30,10 @@ The prey need one more tile in the top row. As a hunter, you can chase them with
 | All 25 tiles | The entire card. Hunters immediately get a fresh card and can keep playing. |
 
 Sealed tiles cannot score or count toward a winning line. Existing progress counts again when the seal expires. Hover over a red tile to see its timer. Tile and line seals share a timer. Full-card seals have a separate timer. Both default to 10 minutes. Choose 5, 10, 15 or 20 minutes in the lobby, or set 1–3600 seconds in Mod Menu.
+
+## Manual installation
+
+Use Java 25, Fabric Loader 0.20.1 and the [Fabric API](https://modrinth.com/mod/fabric-api) for your Minecraft version. Install the matching [Bingo 3.0.1 build and its dependencies](docs/VERSIONS.md) and the Manhunt JAR on the server and each client. Minecraft 26.4 and 26.4.1 share the `mc26.4.1` JARs. Each earlier version needs its own files. Bingo Spectator also works on its own.
 
 ## Match options
 

@@ -9,8 +9,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt.mrpack">下载整合包 · 26.4.1</a></strong>
-  · <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest">单独下载模组</a>
+  <strong>Fabric 整合包</strong>　<a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt.mrpack">26.4.1</a> · <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-mc26.3.mrpack">26.3</a> · <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-mc26.2.mrpack">26.2</a> · <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt-mc26.1.2.mrpack">26.1.2</a>
+  <br>
+  <a href="https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest">单独下载模组（含 26.4）</a>
   · <a href="docs/MODPACK.md">安装与联机</a>
   · <a href="docs/VERSIONS.md">版本选择</a>
   · <a href="docs/GAMEPLAY.md">完整规则</a>
@@ -23,10 +24,10 @@ https://github.com/user-attachments/assets/0e8bbfa7-602c-4072-9ded-81e5f7fc9243
 
 ## 开始第一局
 
-1. 所有人用支持 Modrinth 的启动器导入[整合包](https://github.com/YKsir-QwQ/Yet-Another-Bingo_Manhunt/releases/latest/download/Yet-Another-Bingo-Manhunt.mrpack)，使用 **Java 25** 启动。已有 Fabric 实例也可[手动安装](docs/MODPACK.md#手动安装)。
+1. 所有人用支持 Modrinth 的启动器导入[同一版本的整合包](docs/VERSIONS.md)，使用 **Java 25** 启动。已有 Fabric 实例也可[手动安装](docs/MODPACK.md#手动安装)。
 2. 房主从 **BINGO!** 进入大厅，选择 **追猎模式**。一起玩的朋友可以通过[局域网或专用服务器](docs/MODPACK.md#局域网联机)加入。
 3. 在左侧加入**猎人**，或在右侧加入**猎物**。悬停在加入按钮上可查看队友。每队至少一人，房主在中间设置时限，点击 **开始**。
-4. 按 **Y** 查看 5×5 棋盘。队友共享进度，猎人能看双方棋盘，猎物只看己方棋盘。猎人手持快捷栏第 9 格的指南针，右键选择或更换追踪目标。
+4. 按 **Y** 查看 5×5 棋盘。队友共享进度，猎人能看双方棋盘，猎物只看己方棋盘。猎物棋盘上的「8 格 1 线」表示完成了 8 格，当前有 1 条有效连线。猎人手持快捷栏第 9 格的指南针，右键选择或更换追踪目标。
 
 ## 胜负与出局
 

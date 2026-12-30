@@ -1,4 +1,4 @@
-"""Check both supported Fabric targets and print the two installable JARs for a release."""
+"""Verify every Fabric build and emit the list of unique installable JARs."""
 import hashlib
 import json
 import os
@@ -7,12 +7,14 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
-TARGETS = ["26.4", "26.4.1"]
+SHARED = ["26.4", "26.4.1"]
+TARGETS = ["26.1.2", "26.2", "26.3", *SHARED]
 
 
 def verify(project, prefix, mod_id):
     props = dict(s.split("=", 1) for s in (project / "gradle.properties").read_text().splitlines() if "=" in s)
     classes = None
+    jars = []
     for mc in TARGETS:
         version = props["mod_version"] + "+mc" + mc
         path = project / "build/libs" / f"{prefix}-{version}.jar"
@@ -20,8 +22,10 @@ def verify(project, prefix, mod_id):
             if jar.testzip() is not None:
                 raise ValueError(f"Damaged archive {path}")
             meta = json.loads(jar.read("fabric.mod.json"))
+            expected = SHARED if mc in SHARED else [mc]
+            supported = meta["depends"]["minecraft"]
             if (meta["version"] != version or meta["id"] != mod_id
-                    or meta["depends"]["minecraft"] != TARGETS or "voicechat" in meta["entrypoints"]):
+                    or (supported if isinstance(supported, list) else [supported]) != expected or "voicechat" in meta["entrypoints"]):
                 raise ValueError(f"Incorrect metadata in {path}")
             if mod_id == "bingo_manhunt":
                 if meta["depends"].get("yet-another-minecraft-bingo") != "3.0.1" or "bingo_spectator" in meta["depends"]:
@@ -40,12 +44,18 @@ def verify(project, prefix, mod_id):
             icon = jar.read(meta["icon"])
             if icon != (project / "src/main/resources" / meta["icon"]).read_bytes():
                 raise ValueError(f"Incorrect icon in {path}")
-            compiled = {n: jar.read(n) for n in jar.namelist() if n.endswith(".class")}
-            if classes is not None and classes != compiled:
-                raise ValueError(f"Different bytecode across Minecraft targets for {mod_id}")
-            classes = compiled
-    print(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}")
-    return props["mod_version"], path, icon
+            strings = [json.loads(jar.read(f"assets/{mod_id}/lang/{lang}.json")) for lang in ("en_us", "zh_cn")]
+            if not strings[0] or strings[0].keys() != strings[1].keys():
+                raise ValueError(f"Missing translations in {path}")
+            if mc in SHARED:
+                compiled = {n: jar.read(n) for n in jar.namelist() if n.endswith(".class")}
+                if classes is not None and classes != compiled:
+                    raise ValueError(f"Different bytecode across shared targets for {mod_id}")
+                classes = compiled
+        if mc == expected[-1]:
+            print(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}")
+            jars.append(str(path))
+    return props["mod_version"], " ".join(jars), icon
 
 
 version, main, icon = verify(Path("."), "yet-another-bingo-manhunt", "bingo_manhunt")

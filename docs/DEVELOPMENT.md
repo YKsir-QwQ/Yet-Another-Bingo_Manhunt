@@ -17,12 +17,17 @@
 | --- | --- | --- | --- |
 | 26.4.1 | 0.170.1+26.4.1 | 0.20.1 | 3.0.1 |
 | 26.4 | 0.169.4+26.4 | 0.20.1 | 3.0.1 |
+| 26.3 | 0.167.0+26.3 | 0.20.1 | 3.0.1 |
+| 26.2 | 0.157.0+26.2 | 0.20.1 | 3.0.1 |
+| 26.1.2 | 0.150.0+26.1.2 | 0.20.1 | 3.0.1 |
 
-26.3 的 Manhunt 兼容源码可用 `-Pminecraft_version=26.3` 单独构建，依赖 Bingo 2.15.1。该目标不包含在当前发行文件中。
+对两个工程传入同一参数，例如 `"-Pminecraft_version=26.3"`。26.4 与 26.4.1 仍分别构建，校验字节码一致后共用 26.4.1 的发行文件。
 
 ## 构建整合包
 
-构建两个模组后，使用 Python 3.11 或更高版本运行 `python scripts/pack-manhunt.py --release`。输出目录为 `build/pack-work/`。[上游 Fabric 工程](https://gitlab.com/horrific-tweaks/bingo-modpack/-/tree/9f7d2fda1a4d0a94945c305550a3d2b673ac9a3d/fabric) 的版本与文件校验值见 [pack-baseline.json](pack-baseline.json)。
+26.1.2、26.2、26.3 先分别构建两个模组，再执行 `python scripts/pack-ultimate.py --mc 26.3 --verify-downloads`，将版本号替换为目标版本。输出目录为 `build/compat-packs/`。脚本按 GitLab 提交和清单哈希核对官方包，再选用对应的 Bingo 3.0.1、IMBlocker 与 mcwifipnp。`--check-only` 只检查上游版本与依赖，不生成追猎包。
+
+26.4.1 构建两个模组后，使用 Python 3.11 或更高版本运行 `python scripts/pack-manhunt.py --release`。输出目录为 `build/pack-work/`。[上游 Fabric 工程](https://gitlab.com/horrific-tweaks/bingo-modpack/-/tree/9f7d2fda1a4d0a94945c305550a3d2b673ac9a3d/fabric) 的版本与文件校验值见 [pack-baseline.json](pack-baseline.json)。
 
 <details>
 <summary>使用已下载的 JAR 或生成 packwiz 工程</summary>
@@ -30,7 +35,7 @@
 指定两份发行文件可跳过编译。
 
 ```powershell
-python scripts/pack-manhunt.py --release --jar "yet-another-bingo-manhunt-1.4.0+mc26.4.1.jar" --spectator "bingo-spectator-1.1.0+mc26.4.1.jar"
+python scripts/pack-manhunt.py --release --jar "yet-another-bingo-manhunt-1.4.1+mc26.4.1.jar" --spectator "bingo-spectator-1.1.1+mc26.4.1.jar"
 ```
 
 省略 `--release` 可保留上游本地配置。用 `--packwiz` 生成可编辑工程，另加 `--base <官方整合包.mrpack>` 可使用本地整合包。
@@ -41,16 +46,16 @@ git -C build/pack-work/upstream checkout --detach 9f7d2fda1a4d0a94945c305550a3d2
 python scripts/pack-manhunt.py --packwiz build/pack-work/upstream/fabric
 ```
 
-修改前请将 `build/pack-work/packwiz-3.0.1-manhunt.1.4.0/fabric/` 复制到构建目录外，以免重新生成时覆盖。
+修改前请将 `build/pack-work/packwiz-3.0.1-manhunt.1.4.1/fabric/` 复制到构建目录外，以免重新生成时覆盖。
 
 </details>
 
 ## 回归检查
 
-使用 Python 3.11 或更高版本。下列命令在两个目标上执行 JUnit、核心规则测试、Fabric 加载和独立观战客户端检查。
+使用 Python 3.11 或更高版本。下列命令在五个目标上执行 JUnit、核心规则测试、Fabric 加载和独立观战客户端检查。
 
 ```powershell
-foreach ($mc in '26.4', '26.4.1') {
+foreach ($mc in '26.1.2', '26.2', '26.3', '26.4', '26.4.1') {
     .\gradlew.bat "-Pminecraft_version=$mc" build coreTest
     .\gradlew.bat -p spectator "-Pminecraft_version=$mc" build
     python scripts/probe-render.py "--mc=$mc" --server
@@ -120,4 +125,4 @@ python scripts/verify-release.py
 
 在两个工程各自的 `gradle.properties` 中维护版本。功能介绍写入 `docs/releases/<版本号>.md`，保留整合包直链和资源署名。版本变更写入 [CHANGELOG](../CHANGELOG.md)。
 
-[GitHub Actions](../.github/workflows/build-mod.yml) 在主分支和 `v*` 标签上构建和测试。推送匹配主模组版本的标签时，工作流会发布整合包和两个 JAR。
+[GitHub Actions](../.github/workflows/build-mod.yml) 在主分支和 `v*` 标签上构建和测试。推送匹配主模组版本的标签时，工作流会发布四份整合包和两组各四份 JAR。
